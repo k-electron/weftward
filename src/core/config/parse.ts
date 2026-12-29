@@ -199,6 +199,9 @@ class Reader {
       case 'feed':
         out.feed = this.flag(value, where, name);
         return true;
+      case 'owed':
+        out.owed = value === 'off' || value === false ? null : this.share(value, where, name);
+        return true;
       case 'show':
         out.show = this.oneOf(value, ['line', 'phrase'], where, name);
         return true;
@@ -430,6 +433,7 @@ const BLANK: Settings = {
   pairs: 'none',
   extra: {},
   feed: true,
+  owed: null,
   size: 0,
   show: 'line',
   sound: true,
@@ -535,7 +539,7 @@ export function parsePhase(text: string): Phase {
   }
   const reader = new Reader();
   const top = reader.map(document, 'file', 'the file');
-  reader.only(top, ['phase', 'recipes', 'defaults', 'levels'], 'file', 'part');
+  reader.only(top, ['phase', 'recipes', 'defaults', 'levels', 'filling'], 'file', 'part');
   const settings = phaseSettings(reader, top.phase);
   for (const [name, raw] of Object.entries(reader.map(top.recipes ?? {}, 'file', 'recipes'))) {
     reader.addRecipe(name, raw);
@@ -552,6 +556,7 @@ export function parsePhase(text: string): Phase {
     reader.say('levels', 'they need to be numbered 1, 2, 3 and so on');
   }
   const levels = Object.values(written).map((value, i) => level(reader, defaults, value, i + 1));
+  const filling = reader.step(top.filling ?? {}, 'filling');
   if (reader.problems.length > 0) throw new ConfigError([...new Set(reader.problems)]);
-  return { ...settings, levels };
+  return { ...settings, levels, filling };
 }

@@ -107,7 +107,9 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
   const isle = choice.filling ? phase.levels.length : level;
   const definition = phase.levels[level - 1] as Level;
   const noMixups = definition.pass.pairs === 'own' && weakerWays(opened).length === 0;
-  const plan = planRun(definition, mode === 'level' ? opened.failedRuns : 0, noMixups);
+  const planned = planRun(definition, mode === 'level' ? opened.failedRuns : 0, noMixups);
+  // Practice owed has its own recipe. A cold start still comes first, as in any sitting.
+  const plan = choice.filling ? { ...planned, steps: [phase.filling] } : planned;
   const volume = phase.levels.at(-1)?.pass;
   const pass: PassRules = choice.filling
     ? { total: volume?.total, sessions: volume?.sessions }
@@ -189,13 +191,13 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     const index = lines.length;
     const isCold = coldLeft > 0;
     const last = lines.at(-1);
-    const planned = isCold
+    const due = isCold
       ? { step: definition.start as NonNullable<Level['start']>, number: 0 }
       : stepAt(plan.steps, index - coldTyped);
     const { settings, why } = lineSettings(
       definition,
       plan,
-      planned.step,
+      due.step,
       {
         lastClean: last && last.judged > 0 ? last.clean : null,
         handMoved: (last?.offHome ?? 0) > 0,
@@ -212,7 +214,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     ];
     if (choice.forStars) reasons.push('A replay for stars, to open the next isle');
     if (isCold) reasons.push('Cold start: keys you have typed, with no help');
-    else if (plan.steps.length > 1) reasons.push(`Step ${planned.number} of ${plan.steps.length}`);
+    else if (plan.steps.length > 1) reasons.push(`Step ${due.number} of ${plan.steps.length}`);
     reasons.push(...why, ...ordered);
     if (!line.goalMet) reasons.push(`The goal “${order.goal}” gave way`);
 

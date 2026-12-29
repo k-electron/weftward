@@ -126,6 +126,15 @@ const LEVELS: Record<string, LineOrder> = {
     goal: 'readable',
   }),
   'level 10': order({ read: 0.6, kinds: { piece: 1, nonsense: 3, word: 3, phrase: 1 } }),
+  'filling, one key owed': order({
+    size: 34,
+    weights: { ...Object.fromEntries(ALL.map((key) => [key, 0.35])), ';': 1 },
+    moves: { rock: 1, roll: 2, mirror: 2, cross: 2 },
+    read: 0.4,
+    kinds: { nonsense: 2, word: 3, phrase: 2 },
+    longest: 5,
+    mixed: true,
+  }),
 };
 
 const BANNED = /ass|kkk|kak|fak|lsd|kaff/;
@@ -166,6 +175,11 @@ describe.each(Object.entries(LEVELS))('%s', (name, base) => {
       o.keys.some((k) => Math.abs(line.text.split(k).length - 1 - (budget[k] ?? 0)) > room),
     );
     expect(off.length, off[0]?.line.text).toBeLessThanOrEqual(runs.length * 0.02);
+  });
+
+  it('never makes a group of one key alone, where that was ordered', () => {
+    if (!base.mixed) return;
+    for (const { line } of runs) expect(line.text).not.toMatch(/(^| )(.)\2+( |$)/);
   });
 
   it('meets its goal', () => {
