@@ -187,6 +187,12 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   /** New keys come after the warm-up, so their introduction waits until it is over. */
   let later = plan?.cold && intro?.keys.length ? intro : null;
 
+  /** As many lines as the thread shows: no more than the rules will ask for, as things stand. */
+  const lineCount = (knots: readonly Requirement[], next: number): number =>
+    knots.length > 0 && knots.every((k) => k.met || k.kind === 'runs')
+      ? Math.min(run.length.most, Math.max(run.length.fewest, next))
+      : run.length.most;
+
   const withColours = (ids: readonly CharmId[]): HeldCharm[] =>
     ids.flatMap((id, i) => {
       const charm = charmById(id);
@@ -215,7 +221,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     dust: 0,
     pull: null,
     woven: 0,
-    lines: run.length.most,
+    lines: lineCount(requirementsBefore, 0),
     early: false,
     marks: crossing.marks && { ...crossing.marks },
     charms: withColours(crossing.loom.charms),
@@ -485,7 +491,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       tip: null,
     });
     setNavEnabled(false);
-    if (view.value.woven === 0) {
+    const { f, j } = view.value.homed;
+    if (view.value.woven === 0 && !(f && j)) {
       set({ phase: 'ready' });
       greet();
     } else {
@@ -625,6 +632,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     set({
       ...paid(events),
       woven,
+      lines: lineCount(crossing.knots, plan ? woven + 1 : woven),
       marks: crossing.marks && { ...crossing.marks },
       dust: crossing.dust,
       knots: crossing.knots,
@@ -912,7 +920,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       set({ homed });
       if (homed.f && homed.j) {
         set({ phase: 'typing', bark: null, tip: null });
-        activate();
+        // The new keys have been seen, so a pick held back for them is made now.
+        if (!(view.value.intro?.keys.length && offerDraft())) activate();
       }
       return;
     }
@@ -982,7 +991,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   audio.value?.music('crossing');
   setNavEnabled(false);
 
-  if (!offerDraft()) greet();
+  // New keys are shown before a charm is picked: the pick then waits until F and J are pressed.
+  if (view.value.intro?.keys.length || !offerDraft()) greet();
 
   session.value = self;
   return self;

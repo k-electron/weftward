@@ -67,25 +67,25 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-weave',
     trigger: 'crossing1-line2',
     title: 'Weave, your score',
-    text: 'Each line you finish makes Weave. Right letters and clean words make more. A miss takes nothing away.',
+    text: 'Each line you finish makes Weave. The more you get right first time, the more it makes. A miss takes nothing away.',
   },
   {
     id: 'tut-sum',
     trigger: 'second-crossing',
     title: 'Thread times Tension',
-    text: "Weave is Thread, this line's right letters, times Tension. Each clean word adds 1 Tension, and it keeps growing until the crossing ends.",
+    text: "Weave is Thread, this line's right letters, times Tension. A clean word, every letter right first time with no help showing, adds 1 Tension until the crossing ends.",
   },
   {
     id: 'tut-knots',
     trigger: 'first-results',
     title: 'Knots and guardians',
-    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show, such as a key filled up: right nearly every time. Finish with them all undone and it leaves.',
+    text: 'A big moth guards each isle, tied there with knots. Turn the keys it asks for green to untie them, and the moth lets go.',
   },
   {
     id: 'tut-stars',
     trigger: 'first-stars',
     title: 'Stars',
-    text: 'Each mended isle gives up to three stars, for moving on, untying every knot and very clean typing, and some isles ahead only open once you have enough.',
+    text: 'Each isle can give three stars: for moving on, for untying every knot and for hardly any slips. Some isles ahead open only once you have enough.',
   },
   {
     id: 'tut-gate',
@@ -97,19 +97,19 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-voyage',
     trigger: 'first-draft',
     title: 'Charms',
-    text: 'A charm adds to your score. Pick one each crossing. They stay until you rest, so your set grows. Next visit starts a new one.',
+    text: 'A charm adds to your score. Pick one each crossing. They stay until you stop for the day, so your set grows.',
   },
   {
     id: 'tut-dust',
     trigger: 'first-market',
     title: 'Spending dust',
-    text: 'The moths you caught left dust. Spend it here at the stalls. It is all for fun, and none of it makes typing easier.',
+    text: 'Letters typed right with no help catch moths, and the moths leave dust. Spend it here. It is all for fun, and none of it makes typing easier.',
   },
   {
     id: 'tut-book',
     trigger: 'first-book',
     title: 'The Pattern Book',
-    text: 'It looks at each of your keys and says what to work on next. Have a look?',
+    text: 'It is on your home screen now. It looks at each key and says what to practise next.',
   },
   {
     id: 'tut-loose',
@@ -120,8 +120,8 @@ export const TUTORIAL: readonly TutorialStep[] = [
   {
     id: 'tut-kept',
     trigger: 'second-sitting',
-    title: 'Kept strands',
-    text: 'Welcome back. The first lines have no help, unless you get stuck. A solid key that holds up today becomes Kept: that one stays with you.',
+    title: 'Kept keys',
+    text: 'Welcome back. The first lines have no help, unless you get stuck. A green key you still get right today is Kept, and lights a lantern.',
   },
   {
     id: 'tut-silent',
@@ -151,7 +151,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-marks',
     trigger: 'marks',
     title: 'Three marks',
-    text: 'The gold thread at the top fills with the Weave of your first lines. Pass a mark and a bell rings. Nothing depends on them.',
+    text: 'The gold thread at the top fills as your first lines weave. Each mark you reach gives you extra moth dust to spend.',
   },
 ];
 

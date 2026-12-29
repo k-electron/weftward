@@ -7,6 +7,7 @@ import { byWeakness, confusedPairs } from '../core/learner/record.ts';
 import type { Key, LearnerRecord, LineScore, RunSummary, StarGate } from '../core/types.ts';
 import type { GameSave } from '../game/types.ts';
 import { isleFor } from './isles.ts';
+import { healthy, keyTruth } from './keytruth.ts';
 import { introLevel, PHASE, SKILL_LEVEL } from './phase.ts';
 import { strandFor } from './strands.ts';
 
@@ -92,17 +93,20 @@ const SIGNALS = {
   practice: ({ summary }) =>
     summary?.mode === 'practice' && summary.isle === summary.level ? {} : null,
   'no-dust': ({ game }) => (game.dust === 0 ? {} : null),
-  'new-solid': ({ summary }) => {
-    const change = summary?.changes.find((c) => c.to === 'solid');
+  // Praise is only for a key that is still in good shape by the end.
+  'new-solid': ({ record, summary }) => {
+    const change = summary?.changes.find(
+      (c) => c.to === 'solid' && healthy(keyTruth(record.keys[c.key])),
+    );
     return change ? keySlots(change.key) : null;
   },
-  'new-kept': ({ summary }) => {
-    const key = summary?.newlyKept[0];
+  'new-kept': ({ record, summary }) => {
+    const key = summary?.newlyKept.find((k) => healthy(keyTruth(record.keys[k])));
     return key === undefined ? null : keySlots(key);
   },
   slipped: ({ record, praised }) => {
     const hit = byWeakness(record).find(
-      (key) => record.keys[key]?.slipped && !praised?.includes(key),
+      (key) => keyTruth(record.keys[key]).standing === 'slipped' && !praised?.includes(key),
     );
     return hit === undefined ? null : keySlots(hit);
   },
@@ -448,7 +452,7 @@ export const TIPS: readonly Tip[] = [
     78,
     2,
     { signal: 'new-kept' },
-    '{key} is Kept. It held up after a rest, which is the real test.',
+    '{key} is Kept. It held up on a later visit, which is the real test.',
   ),
   tip(
     'bob-results-solid',

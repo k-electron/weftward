@@ -1,4 +1,6 @@
 /** The one picture of progress: the nine keys, and how full each is. Pure. */
+
+import { figure, healthy, keyTruth } from '../../content/keytruth.ts';
 import { metKeys } from '../../core/index.ts';
 import { HOME, keyName } from '../../core/layout.ts';
 import type { Key, KeyRecord, LearnerRecord, Requirement } from '../../core/types.ts';
@@ -9,8 +11,11 @@ export interface Spool {
   key: Key;
   /** Taught by now, or typed. */
   met: boolean;
-  /** Right among its latest tries. */
+  /** Right among its latest `of` tries. */
   right: number;
+  of: number;
+  /** Still solid, but short of the bar. */
+  dipped: boolean;
   /** 0..1 of what solid needs. Full once solid, for as long as it stays solid. */
   fill: number;
   solid: boolean;
@@ -59,12 +64,15 @@ export function spools(keys: Keys, { level, asked, pending }: SpoolOptions): Spo
   const taught = new Set([' ', ...metKeys(PHASE, level)]);
   return [...HOME, ' '].map((key) => {
     const rec = keys[key] as KeyRecord;
-    const { last, solid, kept } = typed(rec, pending?.[key] ?? []);
-    const right = count(last);
+    const now = typed(rec, pending?.[key] ?? []);
+    const { last, solid, kept } = now;
+    const { right, of, standing } = keyTruth({ ...rec, ...now });
     return {
       key,
       met: taught.has(key) || last.length > 0,
       right,
+      of,
+      dipped: standing === 'dipped',
       fill: solid ? 1 : Math.min(1, right / BARS.solid),
       solid,
       kept: kept && solid,
@@ -74,47 +82,56 @@ export function spools(keys: Keys, { level, asked, pending }: SpoolOptions): Spo
   });
 }
 
-/** A key that filled up, with its share right before and after. */
+/** A key that got better: how many of its latest tries are right, then and now. */
 export interface Rise {
   key: Key;
   from: number;
   to: number;
+  of: number;
 }
 
-/** Fewer tries than this before are too few to say where a key came from. */
-const ENOUGH_BEFORE = 10;
-/** A smaller rise than this is not worth a sentence. */
-const WORTH_SAYING = 0.05;
+/** A smaller rise than this many tries is not worth a sentence. */
+const WORTH_SAYING = 2;
 
-/** The keys that filled most, the best one or two. */
+/**
+ * The keys that rose most, the best one or two. Only like is set against like: the same number of
+ * latest tries, then and now. A key that now wants care, or has slipped, is not praised.
+ */
 export function rises(before: Keys, after: Keys): Rise[] {
-  const share = (rec: KeyRecord) => count(rec.last) / rec.last.length;
-  const fill = (rec: KeyRecord) => (rec.solid ? 1 : Math.min(1, count(rec.last) / BARS.solid));
   return HOME.concat(' ')
     .flatMap((key) => {
-      const was = before[key] as KeyRecord;
-      const now = after[key] as KeyRecord;
-      const gain = fill(now) - fill(was);
-      if (was.last.length < ENOUGH_BEFORE || gain <= 0) return [];
-      const rise = { key, from: share(was), to: share(now), gain };
-      return rise.to - rise.from >= WORTH_SAYING - 1e-9 ? [rise] : [];
+      const was = keyTruth(before[key]);
+      const now = keyTruth(after[key]);
+      if (was.of !== now.of || now.of < BARS.solid) return [];
+      if (now.standing !== 'filling' && !healthy(now)) return [];
+      return now.right - was.right >= WORTH_SAYING
+        ? [{ key, from: was.right, to: now.right, of: now.of }]
+        : [];
     })
-    .sort((a, b) => b.gain - a.gain)
-    .slice(0, 2)
-    .map(({ gain: _gain, ...rise }) => rise);
+    .sort((a, b) => b.to - b.from - (a.to - a.from))
+    .slice(0, 2);
 }
 
-export const riseWords = ({ key, from, to }: Rise): string =>
-  `${sentence(keyName(key))} went from ${Math.round(from * 100)}% to ${Math.round(to * 100)}% right.`;
+export const riseWords = ({ key, from, to, of }: Rise): string =>
+  `${sentence(keyName(key))}: ${figure({ right: to, of })} right now, up from ${from}.`;
 
 /** Each mark on the picture, explained the first time it is on screen. */
 const MARKS: { id: string; text: string; on: (all: readonly Spool[]) => boolean }[] = [
-  { id: 'seen-keys', text: 'Keys fill as you learn them.', on: () => true },
-  { id: 'seen-solid', text: 'Full and green is solid.', on: (all) => all.some((s) => s.solid) },
+  { id: 'seen-keys', text: 'Keys fill as you get them right.', on: () => true },
+  {
+    id: 'seen-solid',
+    text: `Green is solid: right ${BARS.solid} of the last ${BARS.of} times.`,
+    on: (all) => all.some((s) => s.solid),
+  },
   {
     id: 'seen-kept',
-    text: 'A lantern: it held after a rest.',
+    text: 'A lantern: still right on a later visit.',
     on: (all) => all.some((s) => s.kept),
+  },
+  {
+    id: 'seen-dipped',
+    text: 'A small dot: still solid, but it wants a little care.',
+    on: (all) => all.some((s) => s.dipped),
   },
   {
     id: 'seen-asked',
@@ -131,8 +148,9 @@ export const legendFor = (all: readonly Spool[], told: readonly string[]) =>
 export function spoolWords(s: Spool, helped = false): string {
   const name = sentence(keyName(s.key));
   if (!s.met) return `${name}: not met yet`;
-  const how = s.solid ? 'solid' : `${Math.min(s.right, BARS.solid)} of ${BARS.solid}`;
-  return `${name}: ${how}${s.kept ? ', kept' : ''}${s.asked ? ', asked for here' : ''}${
-    helped ? ', help showing, so not counting' : ''
-  }`;
+  const count = s.of ? `${figure(s)} right` : 'not typed yet';
+  const how = s.solid ? `solid, ${count}` : count;
+  return `${name}: ${how}${s.kept ? ', kept' : ''}${s.dipped ? ', wants a little care' : ''}${
+    s.asked ? ', asked for here' : ''
+  }${helped ? ', help showing, so not counting' : ''}`;
 }

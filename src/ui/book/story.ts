@@ -1,12 +1,15 @@
-/** The news at the top of the results, and what to work on next. Pure. */
+/** The news at the top of the results, the one line of what got better, and what's next. Pure. */
 import type { RunLog } from '../../app/profile.ts';
 import { isleFor } from '../../content/isles.ts';
+import { healthy, keyTruth } from '../../content/keytruth.ts';
 import { strandFor } from '../../content/strands.ts';
 import { byWeakness } from '../../core/index.ts';
 import { ALL } from '../../core/layout.ts';
+import { runShare } from '../../core/scorer/measures.ts';
 import type { Key, LearnerRecord, LetterVerdict, RunSummary } from '../../core/types.ts';
+import { type Rise, rises, riseWords } from '../components/keyrow.ts';
 import { list, sentence } from '../components/words.ts';
-import { keyName, roughKeys, toldApart } from './analysis.ts';
+import { dippedKeys, keyName, toldApart } from './analysis.ts';
 import { findings } from './findings.ts';
 import { BARS, introLevel, PHASE } from './phase.ts';
 
@@ -17,8 +20,6 @@ export interface Better {
   /** The keys the text praises, which nothing on the same screen may then fault. */
   keys: Key[];
 }
-
-const SHARE_RISE = 0.03;
 
 const names = (keys: readonly Key[]): string => list(keys.map(keyName));
 const inOrder = (keys: Iterable<Key>): Key[] => {
@@ -34,40 +35,24 @@ const fingers = (keys: readonly Key[]): string =>
     ? `use your ${finger(keys[0] as Key)}`
     : keys.map((k) => `${finger(k)} for ${keyName(k)}`).join(', ');
 
-interface Share {
-  right: number;
-  of: number;
-}
-
-/** Each key's presses in this crossing that were typed without help. */
-export function keyShares(summary: RunSummary): Map<Key, Share & { helped: number }> {
-  const shares = new Map<Key, Share & { helped: number }>();
+/** How often each key was typed in this crossing, help or none. */
+function presses(summary: RunSummary): Map<Key, number> {
+  const count = new Map<Key, number>();
   const letters: LetterVerdict[] = summary.lines.flatMap((line) => line.letters);
-  for (const { key, verdict } of letters) {
-    const s = shares.get(key) ?? { right: 0, of: 0, helped: 0 };
-    if (verdict === 'helped') s.helped++;
-    else {
-      s.of++;
-      if (verdict === 'clean') s.right++;
-    }
-    shares.set(key, s);
-  }
-  return shares;
+  for (const { key } of letters) count.set(key, (count.get(key) ?? 0) + 1);
+  return count;
 }
 
-/** `only` narrows it to the isle's own keys, where it has any. */
-function practised(summary: RunSummary, only: readonly Key[]): string {
-  const typed = [...keyShares(summary)];
-  const shares = new Map(only.length ? typed.filter(([k]) => only.includes(k)) : typed);
-  const keys = inOrder(shares.keys());
+/** What they did, which is true and theirs however much help was showing. */
+function practised(summary: RunSummary, only: readonly Key[], before: readonly RunLog[]): string {
+  const typed = presses(summary);
+  const own = only.filter((k) => typed.has(k));
+  const keys = inOrder(own.length ? own : typed.keys());
+  const total = keys.reduce((n, k) => n + (typed.get(k) ?? 0), 0);
+  if (!total) return 'You made the crossing';
   const what = keys.length === ALL.length ? 'all nine keys' : names(keys);
-  const judged = [...shares.values()].reduce((n, s) => n + s.of, 0);
-  const right = [...shares.values()].reduce((n, s) => n + s.right, 0);
-  if (!judged) return `You practised ${what}, with help showing`;
-  const all = judged + [...shares.values()].reduce((n, s) => n + s.helped, 0);
-  if (judged < PHASE.stars.judged * all) return `You practised ${what}, mostly with help showing`;
-  if (right === judged) return `${sentence(what)}: every letter without help was right`;
-  return `You practised ${what}`;
+  const first = before.some((r) => r.level === summary.isle) ? '' : ', first time out';
+  return `${total.toLocaleString('en-GB')} presses on ${what}${first}`;
 }
 
 /**
@@ -80,74 +65,93 @@ const aboutKeys = (summary: RunSummary): Key[] =>
 /** Something that got better for one of `keys`, or null. */
 function newsOf(
   summary: RunSummary,
+  record: LearnerRecord,
   rising: readonly Key[],
   keys: readonly Key[],
 ): { text: string; keys: Key[] } | null {
-  const among = (found: Iterable<Key>) => inOrder(found).filter((k) => keys.includes(k));
+  // A key is only praised if it is still in good shape, or still filling, now.
+  const truth = (k: Key) => keyTruth(record.keys[k]);
+  const among = (found: Iterable<Key>, fair: (k: Key) => boolean) =>
+    inOrder(found).filter((k) => keys.includes(k) && fair(k));
+  const good = (k: Key) => healthy(truth(k));
+  const filling = (k: Key) => truth(k).standing === 'filling';
   const are = (some: readonly Key[]) => `${names(some)} ${some.length === 1 ? 'is' : 'are'}`;
   const say = (some: Key[], text: string) => (some.length ? { text, keys: some } : null);
-  const kept = among(summary.newlyKept);
   const moved = (to: 'solid' | 'settling') =>
-    among(
-      summary.changes
-        .filter((c) => c.to === to && c.from !== 'solid')
-        .filter((c) => to === 'solid' || c.from === 'new')
-        .map((c) => c.key),
-    );
-  const solid = moved('solid');
-  const settling = moved('settling');
-  const filling = among(rising);
+    summary.changes
+      .filter((c) => c.to === to && c.from !== 'solid')
+      .filter((c) => to === 'solid' || c.from === 'new')
+      .map((c) => c.key);
+  const kept = among(summary.newlyKept, good);
+  const solid = among(moved('solid'), good);
+  const settling = among(moved('settling'), filling);
+  const risen = among(rising, filling);
   return (
-    say(kept, `${names(kept)} held up after a rest`) ??
+    say(kept, `${names(kept)} held up on a later visit`) ??
     say(solid, `${are(solid)} solid`) ??
     say(settling, `${are(settling)} getting steady`) ??
-    say(filling, `${are(filling)} filling up`)
+    say(risen, `${are(risen)} filling up`)
   );
 }
 
-/** How some keys did in this crossing, going by the letters typed without help. */
-function howDid(summary: RunSummary, keys: readonly Key[]): string {
-  const shares = keyShares(summary);
-  const of = keys.reduce((n, k) => n + (shares.get(k)?.of ?? 0), 0);
-  const right = keys.reduce((n, k) => n + (shares.get(k)?.right ?? 0), 0);
-  if (!of) return `You practised ${names(keys)}, with help showing`;
-  return `${names(keys)}: right first time on ${right} of ${of}`;
-}
-
 /**
- * `before` holds the crossings that came before this one, oldest first. `rising` are the keys that
- * filled up, whose figures are said under the picture.
+ * The news for the headline. `before` holds the crossings that came before this one, oldest first,
+ * `record` the keys as they are now, and `rising` the keys that rose.
  */
 export function better(
   summary: RunSummary,
   before: readonly RunLog[],
+  record: LearnerRecord,
   rising: readonly Key[] = [],
 ): Better {
-  const yes = (text: string, keys: Key[] = []): Better => ({
-    improved: true,
-    text: sentence(text),
-    keys,
-  });
-  const no = (text: string): Better => ({ improved: false, text, keys: [] });
-  const shares = keyShares(summary);
+  const typed = presses(summary);
   // An isle whose keys never came up has nothing to say about them.
-  const about = aboutKeys(summary).some((k) => shares.has(k)) ? aboutKeys(summary) : [];
-  const news = newsOf(summary, rising, about.length ? about : ALL);
-  if (news) return yes(news.text, news.keys);
-  // Someone who asked for a key hears how it went.
-  if (summary.focus && about.length) return no(sentence(howDid(summary, about)));
-  const last = before.findLast((r) => r.level === summary.isle && toldApart(r));
-  const told = [...shares.values()];
-  const judged = told.reduce((n, s) => n + s.of, 0);
-  const all = told.reduce((n, s) => n + s.of + s.helped, 0);
-  if (last && judged >= PHASE.stars.judged * all && summary.clean - last.clean >= SHARE_RISE)
-    return yes(`More right first time than last time here`);
-  return no(practised(summary, about));
+  const about = aboutKeys(summary).some((k) => typed.has(k)) ? aboutKeys(summary) : [];
+  const news = newsOf(summary, record, rising, about.length ? about : ALL);
+  if (news) return { improved: true, text: sentence(news.text), keys: news.keys };
+  return { improved: false, text: practised(summary, about, before), keys: [] };
 }
 
-/** Up to two of these to name, weakest first. A key just praised is only kept going. */
+/** Shares closer than this are about the same. */
+const SAME = 2;
+
+/**
+ * The one line that answers "am I getting better?". Only like is set against like: the share right
+ * first time against the last crossing of the same kind at this isle, or a key against itself. A
+ * fall is not pointed at: the figure stands alone. Empty where the isle asks for a share and no key
+ * rose, as that ask already gives the figure and a second one could differ from it.
+ */
+export function betterLine(
+  summary: RunSummary,
+  before: readonly RunLog[],
+  risen: readonly Rise[],
+): string {
+  const { enough } = runShare(summary.lines, PHASE.stars.judged);
+  const whole = (share: number) => Math.round(share * 100);
+  const last =
+    summary.mode === 'level' && !summary.focus
+      ? before.findLast((r) => r.level === summary.isle && r.mode === 'level' && toldApart(r))
+      : undefined;
+  const now = whole(summary.clean);
+  const then = last && whole(last.clean);
+  const share = `${now}% right first time`;
+  const asked = summary.requirements.some((r) => r.kind === 'score');
+  if (!asked && enough && then !== undefined && now - then >= SAME)
+    return `${share}, up from ${then}% last time here.`;
+  const [rise] = risen;
+  if (rise) return riseWords(rise);
+  if (asked) return '';
+  if (!enough) return 'Help was on for most letters. It steps back by itself as they stick.';
+  if (then !== undefined && Math.abs(now - then) < SAME)
+    return `${share}, about the same as last time here.`;
+  return `${share}.`;
+}
+
+/** Up to two of these to name, weakest first. A key just praised, or in good shape, is only kept
+ * going.
+ */
 function workOn(record: LearnerRecord, keys: readonly Key[], praised: readonly Key[] = []): string {
-  const faulty = keys.filter((k) => !praised.includes(k));
+  const faulty = keys.filter((k) => !praised.includes(k) && !healthy(keyTruth(record.keys[k])));
   if (!faulty.length) {
     const two = byWeakness(record, keys).slice(0, 2);
     return `Keep ${names(two)} going next: ${fingers(two)}.`;
@@ -165,6 +169,36 @@ function canKeepNow(record: LearnerRecord, key: Key): boolean {
   return k.sittingFirst.length < BARS.of && missed <= BARS.of - BARS.solid;
 }
 
+/**
+ * What the results say about a crossing just ended. `runs` includes it, `before` holds the keys as
+ * they were on setting out, and `told` is the summary as the words about what's next should read
+ * it. Whatever is praised in the news or in a key's rise is not faulted in the next step.
+ */
+export function crossingWords(
+  record: LearnerRecord,
+  before: LearnerRecord['keys'],
+  summary: RunSummary,
+  told: RunSummary,
+  runs: readonly RunLog[],
+): { news: string; better: string; next: string; praised: Key[] } {
+  const risen = rises(before, record.keys);
+  // The crossing just ended is already the newest in the record.
+  const earlier = runs.slice(0, -1);
+  const news = better(
+    summary,
+    earlier,
+    record,
+    risen.map((r) => r.key),
+  );
+  const praised = [...news.keys, ...risen.map((r) => r.key)];
+  return {
+    news: news.text,
+    better: betterLine(summary, earlier, risen),
+    next: nextUp(record, told, runs, praised),
+    praised,
+  };
+}
+
 /** While the check waits for a rest: what the keys still owe it. Null when they owe nothing. */
 export function waitingWords(record: LearnerRecord): string | null {
   const owed = byWeakness(record).filter((k) => !record.keys[k]?.kept);
@@ -177,7 +211,7 @@ export function waitingWords(record: LearnerRecord): string | null {
   if (loose.length)
     return `${sentence(who)} ${one ? 'has' : 'have'} to be solid again first.${how}`;
   if (some.some((k) => canKeepNow(record, k)))
-    return `${sentence(who)} still ${one ? 'has' : 'have'} to hold up after a rest. The check can do that, at your next visit.`;
+    return `${sentence(who)} still ${one ? 'has' : 'have'} to hold up on a later visit. The check can do that, next time you play.`;
   return `${sentence(who)} ${one ? 'gets its' : 'get their'} next chance at your next visit.${how}`;
 }
 
@@ -191,7 +225,7 @@ function owedWords(record: LearnerRecord): string {
     .sort((a, b) => clean(a) - clean(b))
     .slice(0, 2);
   if (!two.length)
-    return 'Nothing to practise first. Another visit, after a rest, finishes Phase 1.';
+    return 'Nothing to practise first. One more visit, on another day or after a long break, finishes Phase 1.';
   return `Your next crossing has more ${names(two)} in it: ${fingers(two)}.`;
 }
 
@@ -205,14 +239,22 @@ function fromKnots(
   const of = (...kinds: string[]) =>
     unmet.filter((r) => kinds.includes(r.kind)).flatMap((r) => r.missing);
 
-  const keys = inOrder(of('solid', 'unslipped', 'kept'));
-  if (keys.length) return workOn(record, keys, praised);
-  const move = of('moves')[0];
+  const loose = inOrder(of('solid', 'unslipped'));
+  if (loose.length) return workOn(record, loose, praised);
+  // Solid, and only waiting for a later visit to say so: nothing is wrong with these.
+  const unkept = inOrder(of('kept'));
+  if (unkept.length) {
+    const who = unkept.length > 3 ? `${unkept.length} keys` : names(unkept);
+    return `${sentence(who)} still ${unkept.length === 1 ? 'has' : 'have'} to hold up on a later visit.`;
+  }
+  // A move or a pair is not named where one of its keys was just praised.
+  const fair = (id: string) => !id.split(/[>/]/).some((k) => praised.includes(k));
+  const move = of('moves').find(fair);
   if (move) {
     const [from = '', to = ''] = move.split('>');
     return `Work on the move ${keyName(from)} then ${keyName(to)} next: ${finger(from)}, then ${finger(to)}.`;
   }
-  const pair = of('pairs')[0];
+  const pair = of('pairs').find(fair);
   if (pair) {
     const [a = '', b = ''] = pair.split(/[>/]/);
     return `Work on telling ${keyName(a)} from ${keyName(b)} next: ${fingers([a, b])}.`;
@@ -258,19 +300,19 @@ export function nextUp(
     if (knot) return knot;
   }
   const about = aboutKeys(summary);
-  const wobbly = roughKeys(record).filter((r) => !praised.includes(r.key));
-  const roughOne = wobbly.find((r) => about.includes(r.key));
+  const dipped = dippedKeys(record).filter((r) => !praised.includes(r.key));
+  const ownDipped = dipped.find((r) => about.includes(r.key));
   const found = findings(record, runs, Number.POSITIVE_INFINITY).filter(
     (f) => !f.keys.some((k) => praised.includes(k)),
   );
   const ofThese = found.find((f) => f.keys.some((k) => about.includes(k)));
   // A crossing picked for a key answers about that key before anything else.
-  if (summary.focus && !roughOne) {
+  if (summary.focus && !ownDipped) {
     if (ofThese) return `${ofThese.title}: ${fingers(ofThese.keys.slice(0, 2))}.`;
     return `Keep ${names(about)} going next time: ${fingers(about)}.`;
   }
-  const rough = roughOne ?? wobbly[0];
-  if (rough) return `Take care with ${keyName(rough.key)} next: ${fingers([rough.key])}.`;
+  const care = ownDipped ?? dipped[0];
+  if (care) return `Give ${keyName(care.key)} a little care next: ${fingers([care.key])}.`;
   if (summary.gate) return 'Replay any isle you like to win more stars.';
   if (moved && !record.phaseDone) {
     const coming = newKeys(summary.nextLevel);

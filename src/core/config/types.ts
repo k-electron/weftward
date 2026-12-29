@@ -84,7 +84,7 @@ export interface Settings {
   say: string;
   help: Help;
   rescue: Rescue | null;
-  /** The fewest lines a run takes after its cold start, and the most in all, cold lines included. */
+  /** The fewest lines a run takes and the most, its cold start counted in both. */
   lines: [number, number];
 }
 

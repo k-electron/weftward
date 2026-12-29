@@ -48,7 +48,7 @@ export function Draft(props: DraftProps) {
     focusFirst();
   }, [cards, chosen]);
 
-  let about = 'Yours until you rest. Next visit starts a new set.';
+  let about = 'Yours until you stop for the day.';
   if (full) about = 'Five is all you can hold. Swap one in, or keep your five.';
   if (tip) about = tip.text;
 

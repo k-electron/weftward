@@ -290,7 +290,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         `A charm adds to your score. After ${phase.showsFrom.charms} crossings you pick one each crossing, and keep up to five. With five, you may swap one or keep them.`,
       ),
       p(
-        `They stay until you rest for ${phase.sittingGapHours} hours. Next visit starts a new set.`,
+        `They stay until you stop for ${phase.sittingGapHours} hours or more. Then you start a new set.`,
       ),
     ),
     entry(
@@ -415,7 +415,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       list(
         `A key fills as you get it right. It is full at ${bars.solid} of its last ${bars.of}.`,
         'Full and green: solid.',
-        'A lit lantern: it held up after a rest.',
+        'A lit lantern: still right on a later visit.',
         'A gold edge: the isle you are on asks for it.',
         'An open hand: help is showing, so that letter does not count.',
         'A faint outline: not met yet.',
@@ -483,7 +483,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'The practice total',
       ['learn-states', 'q-today'],
       p(
-        `Phase 1 asks for ${presses} clean presses on each of the nine keys. A press is clean when you get it first go, from memory.`,
+        `Phase 1 asks for ${presses} clean presses on each of the nine keys. A press is clean when you get it first go, with no help showing.`,
       ),
       p('Your lowest key decides, so a pile of F cannot cover for a thin semicolon.'),
       p(
@@ -699,7 +699,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       table(
         ['Word', 'Meaning'],
         ['Bobbin', 'The brass spool-bird who gives advice'],
-        ['Charm', 'A score rule, yours until you rest'],
+        ['Charm', 'A score rule, yours until you stop for the day'],
         ['Clean', 'Right first time, with no help showing'],
         ['Crossing', `One round of lines, ${fewest} to ${most} of them`],
         ['Dust', 'What moths leave behind, and what you spend'],

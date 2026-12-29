@@ -191,7 +191,8 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
   function ran(knots: readonly Requirement[]): boolean {
     const [fewest, most] = plan.settings.lines;
     if (lines.length >= most) return true;
-    if (lines.length - coldTyped < fewest) return false;
+    // The warm-up counts towards the fewest too, but is never the whole crossing.
+    if (lines.length < fewest || lines.length <= coldTyped) return false;
     const unmet = choice.filling
       ? knots.filter((r) => !r.met)
       : holding(phase, level, knots).filter((r) => r.kind !== 'runs');
@@ -388,7 +389,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     level,
     isle,
     mode,
-    length: { fewest: Math.min(warmup + fewest, most), most, warmup },
+    length: { fewest: Math.min(Math.max(fewest, warmup + 1), most), most, warmup },
     nextLine() {
       if (result) return null;
       if (current && !current.done) return current.plan;

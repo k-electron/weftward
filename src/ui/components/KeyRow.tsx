@@ -59,6 +59,7 @@ export function KeyRow(props: KeyRowProps) {
       s.met ? 'met' : 'unmet',
       s.solid && 'solid',
       s.kept && 'kept',
+      s.dipped && 'dipped',
       s.asked && !(s.solid && s.kept) && 'asked',
       KEYS[key]?.bump && 'bump',
       was && 'moved',
@@ -130,7 +131,7 @@ export function KeyRow(props: KeyRowProps) {
 }
 
 /** The last stretch of the phase has its own words for the thread under each key. */
-export const KEY_STRETCH = `Last stretch: Phase 1 asks for ${BARS.total} clean presses on every key. The thread under each one fills towards that.`;
+export const KEY_STRETCH = `Last stretch: Phase 1 asks for ${BARS.total} presses of every key, right with no help. The thread under each one fills towards that.`;
 
 /**
  * What the marks on screen mean, each said the first time it shows. It stays up for this visit to

@@ -9,7 +9,7 @@ import type {
   RunSummary,
 } from '../../core/types.ts';
 import { headline, subline } from '../components/words.ts';
-import { better, nextUp, waitingWords } from './story.ts';
+import { better, betterLine, nextUp, waitingWords } from './story.ts';
 
 const letters = (key: string, clean: number, missed = 0, helped = 0): LetterVerdict[] =>
   [
@@ -40,6 +40,16 @@ function summary(typed: LetterVerdict[], rest: Partial<RunSummary> = {}): RunSum
   };
 }
 
+const tries = (right: number) => Array.from({ length: 20 }, (_, i) => i >= 20 - right);
+
+/** A record with these keys solid and in good shape. */
+function holding(...keys: string[]): LearnerRecord {
+  const record = newRecord();
+  for (const key of keys)
+    Object.assign(record.keys[key] as KeyRecord, { solid: true, last: tries(19) });
+  return record;
+}
+
 const run = (key: string, clean: number, missed: number): RunLog =>
   ({ level: 1, keys: { [key]: [clean, missed, 0, 0] } }) as unknown as RunLog;
 
@@ -64,6 +74,7 @@ describe('what got better', () => {
         ],
       }),
       [],
+      holding('f', 'j'),
     );
     expect(said.improved).toBe(true);
     expect(said.text).toBe('F and J are solid');
@@ -73,23 +84,29 @@ describe('what got better', () => {
     const worse = summary([...letters('f', 6, 6), ...letters('j', 8, 4)], {
       changes: [{ key: 'f', from: 'solid', to: 'settling' }],
     });
-    expect(better(worse, [run('f', 11, 1)])).toEqual({
+    expect(better(worse, [run('f', 11, 1)], newRecord())).toEqual({
       improved: false,
-      text: 'You practised F and J',
+      text: '24 presses on F and J',
       keys: [],
     });
   });
 
-  it('owns up to having nothing to judge when help showed throughout', () => {
-    expect(better(summary(letters(' ', 0, 0, 9)), []).text).toBe(
-      'You practised space, with help showing',
-    );
+  it('leads with what was done, not with the help the game chose to show', () => {
+    const helped = summary(letters('f', 3, 0, 30));
+    expect(better(helped, [], newRecord()).text).toBe('33 presses on F, first time out');
+    expect(betterLine(helped, [], [])).toContain('steps back by itself');
   });
 
-  it('does not sum up a crossing off the few letters typed without help', () => {
-    expect(better(summary(letters('f', 3, 0, 30)), []).text).toBe(
-      'You practised F, mostly with help showing',
+  it('sets the share right against the last crossing here only when it rose', () => {
+    const at = summary(letters('f', 20), { clean: 0.88 });
+    const last = (clean: number) => [{ ...run('f', 20, 0), mode: 'level' as const, clean }];
+    expect(betterLine(at, last(0.83), [])).toBe(
+      '88% right first time, up from 83% last time here.',
     );
+    // A fall is not pointed at, and another isle or a replay is not like for like.
+    expect(betterLine(at, last(0.95), [])).toBe('88% right first time.');
+    expect(betterLine({ ...at, isle: 2 }, last(0.5), [])).toBe('88% right first time.');
+    expect(betterLine({ ...at, mode: 'practice' }, last(0.5), [])).toBe('88% right first time.');
   });
 
   it('leads with the isle it was typed on, not with whatever else got better', () => {
@@ -97,17 +114,24 @@ describe('what got better', () => {
       level: 3,
       newlyKept: ['d'],
     });
-    expect(better(at, []).text).toBe('You practised S');
+    expect(better(at, [], holding('d')).text).toBe('10 presses on S, first time out');
   });
 
-  it('says how a key asked for did', () => {
+  it('does not call a key solid that slipped under the bar before the end', () => {
+    const record = holding('f');
+    Object.assign(record.keys.f as KeyRecord, { last: tries(15) });
+    const at = summary(letters('f', 20), { changes: [{ key: 'f', from: 'new', to: 'solid' }] });
+    expect(better(at, [], record).improved).toBe(false);
+  });
+
+  it('keeps a key asked for in the next step', () => {
     const at = summary([...letters('d', 9, 1), ...letters('k', 10)], {
       mode: 'practice',
       level: 2,
       focus: ['d'],
       changes: [{ key: 'k', from: 'settling', to: 'solid' }],
     });
-    expect(better(at, []).text).toBe('D: right first time on 9 of 10');
+    expect(better(at, [], newRecord()).text).toBe('10 presses on D, first time out');
     expect(nextUp(newRecord(), at, [])).toBe(
       'Keep D going next time: use your left middle finger.',
     );
@@ -167,17 +191,19 @@ describe('while the check waits', () => {
 });
 
 describe('the headline', () => {
+  const isle = { here: 'Pinfold', next: 'Deepwell' };
+
   it('only says a guardian has gone when it was seen to go', () => {
     const passed = summary([], { outcome: 'passed' });
-    expect(headline(passed, 'Hush', false, '')).toBe('You passed the check');
-    expect(headline(passed, 'Hush', true, '')).toBe('Hush has gone');
+    expect(headline(passed, isle, false, '')).toBe('You passed the check');
+    expect(headline(passed, isle, true, '')).toBe('You freed Pinfold');
     const replay = summary([], { mode: 'practice' });
-    expect(headline(replay, 'Vell', true, 'F is solid')).toBe('Vell has gone');
+    expect(headline(replay, isle, true, 'F is solid')).toBe('You freed Pinfold');
   });
 
   it('says the news where nothing is over, and leaves what is left to the list', () => {
     const at = summary([], { requirements: [tied(' ')] });
-    expect(headline(at, 'Hush', false, 'F and J are solid')).toBe('F and J are solid');
+    expect(headline(at, isle, false, 'F and J are solid')).toBe('F and J are solid');
     expect(subline(at, 'Hush', false)).toBe('');
   });
 });

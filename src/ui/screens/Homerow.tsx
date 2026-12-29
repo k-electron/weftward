@@ -6,6 +6,7 @@ import { audio, go, lastResult, profile, stage, updateProfile } from '../../app/
 import { pickTip } from '../../content/advisor.ts';
 import { homeIsles, ISLES, type Isle, isleFor } from '../../content/isles.ts';
 import { bookShown, shows, starsTold } from '../../content/shows.ts';
+import { starsBelow } from '../../core/engine/stars.ts';
 import { startRun } from '../../core/index.ts';
 import type { LearnerRecord, Requirement } from '../../core/types.ts';
 import { CHART } from '../../render/chart.ts';
@@ -18,6 +19,7 @@ import { KeyHint } from '../components/KeyHint.tsx';
 import { KEY_STRETCH, KeyRow, Legend } from '../components/KeyRow.tsx';
 import { askedKeys, spools } from '../components/keyrow.ts';
 import { asks } from '../components/knotwords.ts';
+import { newlyAffordable } from '../components/nextBuy.ts';
 import { Portrait } from '../components/Portrait.tsx';
 import {
   gateAhead,
@@ -78,7 +80,15 @@ function Keys({
 }
 
 /** An isle still ahead says one thing: what opens it. */
-function LockedCard({ isle, stars }: { isle: Isle; stars: boolean }) {
+function LockedCard({
+  record,
+  isle,
+  stars,
+}: {
+  record: LearnerRecord;
+  isle: Isle;
+  stars: boolean;
+}) {
   const before = isleFor(isle.level - 1);
   const needs = PHASE.levels[isle.level - 1]?.needsStars ?? 0;
   return (
@@ -90,7 +100,7 @@ function LockedCard({ isle, stars }: { isle: Isle; stars: boolean }) {
       <p>
         It opens when you mend {before?.name}, isle {isle.level - 1}.
       </p>
-      {stars && needs > 0 && <p>It also needs {needs} stars.</p>}
+      {stars && needs > starsBelow(record, isle.level) && <p>It also needs {needs} stars.</p>}
     </section>
   );
 }
@@ -98,7 +108,8 @@ function LockedCard({ isle, stars }: { isle: Isle; stars: boolean }) {
 function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
   const record = p.learner;
   const stars = starsTold(PHASE, record, p.game);
-  if (unreached(record, isle.level)) return <LockedCard isle={isle} stars={stars} />;
+  if (unreached(record, isle.level))
+    return <LockedCard record={record} isle={isle} stars={stars} />;
   const state = stateOf(record, isle.level);
   const current = state === 'current';
   const requirements = current ? askedHere(record) : [];
@@ -124,7 +135,10 @@ function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
           <strong>{isle.guardian.name}</strong>
           <span class="muted">{state === 'home' ? 'has gone home' : isle.guardian.title}</span>
         </p>
-        {stars && <Stars count={starsOn(record, isle.level)} />}
+        {/* Empty stars on an isle still to be won only read as a mark against. */}
+        {stars && (state === 'home' || starsOn(record, isle.level) > 0) && (
+          <Stars count={starsOn(record, isle.level)} />
+        )}
       </div>
       {!record.phaseDone && <Keys record={record} requirements={requirements} legend />}
       {list.length > 0 && (
@@ -228,6 +242,17 @@ export function Homerow() {
       : null,
   );
   const { start, warning } = useCheckGuard(p?.learner);
+  // A thing newly within reach of the dust is said on this one visit.
+  const [buy] = useState(() =>
+    p && shows(PHASE, p.learner).market ? newlyAffordable(p.game, p.learner, 'home') : null,
+  );
+  useEffect(() => {
+    if (buy)
+      updateProfile((now) => ({
+        ...now,
+        game: { ...now.game, tips: [...now.game.tips, ...buy.ids] },
+      }));
+  }, [buy]);
   useHomeScene();
   useScreenFocus();
 
@@ -376,7 +401,7 @@ export function Homerow() {
         </p>
 
         {open.market && (
-          <DustLine earned={lastResult.value?.dust ?? null} game={p.game} learner={record} />
+          <DustLine earned={lastResult.value?.dust ?? null} game={p.game} buy={buy?.name ?? null} />
         )}
 
         <nav class="hr-menu" aria-label="Homerow">

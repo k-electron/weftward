@@ -37,6 +37,9 @@ async function toTheLine(
 ): Promise<void> {
   const save = playedSave((r) => r.level >= level);
   change?.(save);
+  // Not the first crossing at this isle, so no new keys hold the charms back until F and J.
+  const last = save.runs.at(-1);
+  if (last) save.runs.push({ ...last, level: save.learner.level });
   await plant(page, url, save);
   await open(page, url);
   await choose(page, /^Continue$/);
@@ -260,6 +263,9 @@ test('a reload at the charms deals the same ones', async ({ page, baseURL }) => 
     await open(page, url);
     await choose(page, /^Continue$/);
     await setOut(page);
+    // The isle's new keys are shown first, and F and J bring the charms.
+    await page.keyboard.press('f');
+    await page.keyboard.press('j');
     await expect(page.locator('.charm-card')).not.toHaveCount(0);
     return page.locator('.charm-card strong').allInnerTexts();
   };
@@ -316,6 +322,8 @@ test('a move made straight after the pause is heeded, so Space takes the card me
   await open(page, baseURL as string);
   await choose(page, /^Continue$/);
   await setOut(page);
+  await page.keyboard.press('f');
+  await page.keyboard.press('j');
   const cards = page.locator('.draft-cards button');
   await expect(cards.first()).toBeFocused();
   await pause(page);

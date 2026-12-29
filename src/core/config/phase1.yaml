@@ -71,7 +71,7 @@ defaults:
   # the run
   start: { use: cold }
   steps: [{}]
-  # The fewest lines after the warm-up, and the most in all, the warm-up's included.
+  # The fewest lines and the most, the warm-up's lines included in both.
   lines: [5, 10]
   opens: any time
   # reactions

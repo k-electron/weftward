@@ -122,10 +122,8 @@ for (const viewport of SIZES) {
 
       // What is opened from the results goes back to them.
       const headline = await page.locator('.results-head h1').innerText();
-      await choose(page, /^Pattern Book$/);
-      await onScreen(page, 'book');
-      await page.keyboard.press('Escape');
-      await onScreen(page, 'results');
+      await visit(page, /^More$/, 'results-more');
+      await choose(page, /^Close$/);
       await expect(page.locator('.results-head h1')).toHaveText(headline);
     });
   });

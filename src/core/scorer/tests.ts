@@ -235,7 +235,7 @@ function kept({ pass, record, bars }: RequirementInput): Requirement[] {
   if (pass.kept !== 'all') return [];
   const missing = ALL.filter((key) => !record.keys[key]?.kept);
   const waiting = (key: Key) => (record.keys[key]?.sittingFirst.length ?? 0) < bars.of;
-  return [tally('kept', 'Every key held up after a rest', ALL, missing, waiting)];
+  return [tally('kept', 'Every key held up on a later visit', ALL, missing, waiting)];
 }
 
 function total({ pass, record, totalTarget }: RequirementInput): Requirement[] {

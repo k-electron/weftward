@@ -89,6 +89,18 @@ button.spool[aria-pressed="true"] {
 .spool.solid .spool-key {
   border-color: var(--verdigris-soft);
 }
+/* Solid, but it wants a little care. */
+.spool.dipped .spool-key::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: calc(var(--w) * 0.2);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--linen);
+  box-shadow: 0 0 2px #000;
+}
 .spool.unmet .spool-key {
   border-style: dashed;
   border-color: #efe6d24d;
