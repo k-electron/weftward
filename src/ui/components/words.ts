@@ -33,7 +33,7 @@ export function looseWords(end: LooseEnd): string {
     case 'pace':
       return 'A steady pace';
     case 'score':
-      return 'More letters right first time';
+      return 'More right first time';
     case 'fade':
       return 'Holding on through the second half';
   }
@@ -129,6 +129,6 @@ export function nextStarWords(stars: number, rules: { fine: number; judged: numb
   if (stars <= 0) return 'Move on from this isle to win the first star.';
   if (stars === 1) return 'Untie every knot here to win the second star.';
   if (stars === 2)
-    return `For the third, get ${percent(rules.fine)} of letters right first time in one crossing here. Only letters typed without help count, and they must be at least ${percent(rules.judged)} of the crossing.`;
+    return `For the third, get ${percent(rules.fine)} of letters and spaces right first time in one crossing here. Only those typed without help count, and they must be at least ${percent(rules.judged)} of the crossing.`;
   return 'All three stars. Nothing left to win here.';
 }

@@ -76,6 +76,7 @@ describe('what got better', () => {
     expect(better(worse, [run('f', 11, 1)])).toEqual({
       improved: false,
       text: 'You practised F and J',
+      keys: [],
     });
   });
 
@@ -111,17 +112,21 @@ describe('what got better', () => {
       'Keep D going next time: use your left middle finger.',
     );
   });
-
-  it('compares a key with the last crossing that typed it enough', () => {
-    const said = better(summary(letters('d', 11, 1)), [run('d', 8, 8), run('d', 1, 0)]);
-    expect(said).toEqual({
-      improved: true,
-      text: 'D went from 50% to 92% right',
-    });
-  });
 });
 
 describe('what to work on next', () => {
+  it('never faults a key the same screen has praised', () => {
+    const at = summary([], { requirements: [tied('j'), tied('f')] });
+    expect(nextUp(newRecord(), at, [], ['j'])).toBe('Work on F next: use your left index finger.');
+    expect(nextUp(newRecord(), at, [], ['j', 'f'])).toContain('Keep F and J going');
+  });
+
+  it('points to no isle ahead once the phase is done', () => {
+    const done = { ...newRecord(), phaseDone: true, level: 10 };
+    const at = summary([], { level: 10, isle: 9, outcome: 'passed', nextLevel: 10 });
+    expect(nextUp(done, at, [])).not.toContain('Morrow');
+  });
+
   it('names the key a knot is waiting on, with its finger', () => {
     const at = summary([], { requirements: [tied('j')] });
     expect(nextUp(newRecord(), at, [])).toBe('Work on J next: use your right index finger.');

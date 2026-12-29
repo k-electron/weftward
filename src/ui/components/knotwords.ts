@@ -1,17 +1,15 @@
-/** How far a knot has got, in words. The play screen and the results both say it with these. */
-import type { RunLog } from '../../app/profile.ts';
+/**
+ * What an isle asks besides its keys, one plain line each with how far it has got. The keys show
+ * what is asked of them themselves. The crossing, the results and Homerow all say it with these.
+ */
 import { keyName } from '../../core/layout.ts';
 import type { Requirement } from '../../core/types.ts';
 import { BARS } from '../book/phase.ts';
 
 const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
-/** The one way the game says what "solid" asks of a key, wherever a key's count shows. */
-export const SOLID_RULE = `A key is solid with ${BARS.solid} of its last ${BARS.of} right.`;
-
-/** Whether a list of knots has a count that needs that said. */
-export const asksSolid = (knots: readonly Requirement[]): boolean =>
-  knots.some((k) => !k.met && k.kind === 'solid');
+/** The one way the game says what "solid" asks of a key. */
+export const SOLID_RULE = `A key is solid once ${BARS.solid} of its last ${BARS.of} are right, and stays solid unless that falls to ${BARS.slipped}.`;
 
 /** A mix-up "s/d" as "S with D", a move "s>d" as "S then D". */
 export function pairNames(id: string): string {
@@ -19,62 +17,65 @@ export function pairNames(id: string): string {
   return `${keyName(a)} ${id.includes('>') ? 'then' : 'with'} ${keyName(b)}`;
 }
 
-/**
- * The knots worth showing: what is left, and what has just been done. Done before the last crossing
- * here is old news, and a knot about slips says nothing until a key slips.
- */
-export function openKnots<K extends Requirement>(
-  knots: readonly K[],
-  done: ReadonlySet<string>,
-): K[] {
-  return knots.filter((k) => !k.met || (k.kind !== 'unslipped' && !done.has(k.id)));
+export interface Ask {
+  /** The requirements it speaks for. */
+  ids: string[];
+  text: string;
+  met: boolean;
 }
 
-/**
- * Ids of the knots that are old news: met by the end of the crossing before the latest one at
- * `isle`. Before the first crossing there, whatever is met already (`now`) was not done here.
- */
-export function oldKnots(
-  runs: readonly RunLog[],
-  isle: number,
-  now: readonly Requirement[] = [],
-): Set<string> {
-  const here = runs.filter((r) => r.level === isle && r.mode === 'level');
-  const before = here.length ? (here.at(-2)?.requirements ?? []) : now;
-  return new Set(before.filter((r) => r.met).map((r) => r.id));
-}
+const some = (ids: readonly string[]) =>
+  ids.length > 3 ? `${ids.length} of them` : listed.format(ids.map(pairNames));
 
-/** "1 of the 8 needed". Empty where there is nothing sensible to count. */
-export function knotCount(knot: Requirement): string {
-  const { kind, need } = knot;
-  const have = Math.min(knot.have, need);
-  if (need <= 1 || !Number.isInteger(have) || !Number.isInteger(need)) return '';
-  // Staying steady has no count, and neither has a share or a pace before anything is typed.
-  if (kind === 'fade' || (have === 0 && (kind === 'score' || kind === 'pace'))) return '';
-  // The practice total is a share out of 100, not a count of anything.
-  if (kind === 'total') return `${have}% done`;
-  return `${have} of the ${need} needed`;
-}
-
-/** What a knot still lacks: "A and S to go", "7 keys short". Empty when its label says it all. */
-export function knotShort(knot: Requirement): string {
-  const { kind, label } = knot;
-  const missing = knot.missing;
-  // A slipped key's label already names it.
-  if (missing.length === 0 || kind === 'unslipped') return '';
-  if (kind === 'moves') {
-    return missing.length > 3
-      ? `${missing.length} moves to go`
-      : `${listed.format(missing.map(pairNames))} to go`;
+function words(r: Requirement): string {
+  const { kind, met, need, missing } = r;
+  const have = Math.min(r.have, need);
+  const of = met ? '' : `: ${have} of ${need}`;
+  switch (kind) {
+    case 'pairs':
+      return met
+        ? 'Your mix-ups are sorted'
+        : `Sort your mix-ups, ${some(missing)}: ${have} of ${need} right`;
+    case 'moves':
+      return met ? 'Loose moves are tied off' : `Moves to tie off: ${some(missing)}`;
+    case 'even':
+      return `Every key found about as easily${of}`;
+    case 'noticed':
+      return met ? 'You catch slips fast' : `Catch slips within two presses${of}`;
+    case 'score':
+      return met || !have
+        ? `${need} in 100 right first time`
+        : `Right first time: ${have} in 100, needs ${need}`;
+    case 'pace':
+      return met || !have
+        ? `A gentle pace of ${need} words a minute`
+        : `A gentle pace: ${have} of ${need} words a minute`;
+    case 'fade':
+      return 'Stay as steady to the end';
+    case 'runs':
+      return `Crossings at this isle: ${have} of ${need}`;
+    case 'sessions':
+      return `Separate visits practised: ${have} of ${need}`;
+    default:
+      return r.label;
   }
-  if (kind === 'pairs' || missing.some((m) => m.includes('/'))) {
-    return `${listed.format(missing.map(pairNames))} to go`;
-  }
-  const names = missing.map(keyName);
-  // "S is solid" needs no "S to go" after it.
-  // "Space is solid" starts with a capital; the key's name in mid-sentence doesn't.
-  if (names.length === 1 && label.toLowerCase().startsWith(`${names[0]?.toLowerCase()} `))
-    return '';
-  if (names.length > 3) return `${names.length} keys short`;
-  return `${listed.format(names)} ${kind === 'total' ? 'short' : 'to go'}`;
+}
+
+/** Keys, kept keys and the practice total are drawn on the keys, so they have no line here. */
+const DRAWN: ReadonlySet<Requirement['kind']> = new Set(['solid', 'unslipped', 'kept', 'total']);
+
+export function asks(requirements: readonly Requirement[]): Ask[] {
+  const tried = requirements.find((r) => r.id === 'moves:tried');
+  const steady = requirements.find((r) => r.id === 'moves:steady');
+  return requirements.flatMap((r): Ask[] => {
+    if (DRAWN.has(r.kind) || r === steady) return [];
+    if (r !== tried || !steady) return [{ ids: [r.id], text: words(r), met: r.met }];
+    // The two halves of one thing: try every move, and leave none shaky.
+    const shaky = steady.need - steady.have;
+    const met = r.met && steady.met;
+    const how = met
+      ? 'all tried, none shaky'
+      : `${r.have} of ${r.need} tried${shaky ? `, ${shaky} shaky` : ''}`;
+    return [{ ids: [r.id, steady.id], text: `Moves between two fingers: ${how}`, met }];
+  });
 }

@@ -138,12 +138,7 @@ test('a guardian beaten in practice is announced', async ({ page, baseURL }) => 
 
 /** A save one crossing short of the end of the phase, played to where that crossing leaves you. */
 async function endThePhase(page: Page, url: string): Promise<Profile> {
-  const runs = playedSave((r) => r.phaseDone).runs.length;
-  await plant(
-    page,
-    url,
-    playedSave((_, n) => n === runs - 1),
-  );
+  await plant(page, url, beforeTheCheck());
   await open(page, url);
   // The save is one crossing short, and that crossing is the check, which wants a new sitting.
   await newSitting(page);
@@ -152,6 +147,16 @@ async function endThePhase(page: Page, url: string): Promise<Profile> {
   await playCrossing(page);
   await onScreen(page, 'finale');
   return saved(page);
+}
+
+/** One crossing short of passing the check, with every key's practice already in. */
+function beforeTheCheck(): Profile {
+  const runs = playedSave((r) => r.checkPassed).runs.length;
+  const save = playedSave((_, n) => n === runs - 1);
+  for (const key of Object.values(save.learner.keys)) {
+    key.clean = Math.max(key.clean, PHASE.total.presses);
+  }
+  return save;
 }
 
 /** Presses on as a player would: past the finale and its page, to the results. */
@@ -229,8 +234,7 @@ test('passing the check with practice still owed leads to more of the last isle'
   baseURL,
 }) => {
   const url = baseURL as string;
-  const runs = playedSave((r) => r.phaseDone).runs.length;
-  const save = playedSave((_, n) => n === runs - 1);
+  const save = beforeTheCheck();
   (save.learner.keys.s as { clean: number }).clean = 100;
   await plant(page, url, save);
   await open(page, url);
@@ -246,7 +250,8 @@ test('passing the check with practice still owed leads to more of the last isle'
 
   await choose(page, /^Next crossing$/);
   await expectCrossing(page, FINAL);
-  await expect(page.locator('.guardian-knots')).toContainText('S short');
+  // What is still owed shows on the keys: a thread under each, filling with its clean presses.
+  await expect(page.locator('.guardian-knots [data-key="s"] .spool-total')).toBeVisible();
   await leaveCrossing(page);
 
   // Homerow offers the same crossing, and it is not taken as a replay picked by hand.

@@ -84,7 +84,7 @@ export interface Settings {
   say: string;
   help: Help;
   rescue: Rescue | null;
-  /** A run's shortest and longest length in lines, the cold start aside. */
+  /** The fewest lines a run takes after its cold start, and the most in all, cold lines included. */
   lines: [number, number];
 }
 
@@ -151,10 +151,9 @@ export interface PhaseSettings {
   behind: number;
   sittingGapHours: number;
   /** The isle the learner has to reach before the screens first speak of each of these. */
-  showsFrom: Record<
-    'advisor' | 'marks' | 'story' | 'charms' | 'book' | 'total' | 'flavour',
-    number
-  >;
+  showsFrom: Record<'advisor' | 'marks' | 'story' | 'charms' | 'book' | 'flavour', number>;
+  /** Crossings finished before the Pattern Book opens. */
+  bookAfter: number;
 }
 
 export interface Phase extends PhaseSettings {

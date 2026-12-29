@@ -1,7 +1,15 @@
 /** What the crossing controller shows. The play screen reads this and nothing else. */
 import type { Intro } from '../content/intro.ts';
 import type { Explained } from '../content/tutorial.ts';
-import type { HelpCue, LinePart, Requirement, RunSummary, StarGate } from '../core/types.ts';
+import type {
+  HelpCue,
+  Key,
+  LearnerRecord,
+  LinePart,
+  Requirement,
+  RunSummary,
+  StarGate,
+} from '../core/types.ts';
 import type { Charm, Marks, PullSize } from '../game/types.ts';
 
 /** 'card': a tutorial card is up, between lines, and waits to be read. */
@@ -76,8 +84,10 @@ export interface CrossingView {
   charms: readonly HeldCharm[];
   knots: readonly Requirement[];
   loosened: ReadonlySet<string>;
-  /** Knots done before the last crossing here: no longer listed. */
-  old: ReadonlySet<string>;
+  /** Each key as of the last finished line. */
+  keys: LearnerRecord['keys'];
+  /** How the letters of the line under way have counted so far. Helped ones are left out. */
+  pending: Record<Key, readonly boolean[]>;
   /** The mix-ups this crossing's lines work on, as two keys each: "sd". */
   drilling: readonly string[];
   /** The guardian is on its way off. */
@@ -99,6 +109,8 @@ export interface CrossingView {
 /** What the results screen shows about the crossing that just ended. */
 export interface CrossingResult {
   summary: RunSummary;
+  /** Each key as it was on setting out. */
+  before: LearnerRecord['keys'];
   dust: number;
   weave: number;
   bestLine: number;

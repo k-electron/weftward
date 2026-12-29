@@ -3,7 +3,7 @@
  * Append the returned id to `GameSave.tips`: cooldowns are counted from that list.
  */
 import { ALL, keyName } from '../core/layout.ts';
-import { confusedPairs } from '../core/learner/record.ts';
+import { byWeakness, confusedPairs } from '../core/learner/record.ts';
 import type { Key, LearnerRecord, LineScore, RunSummary, StarGate } from '../core/types.ts';
 import type { GameSave } from '../game/types.ts';
 import { isleFor } from './isles.ts';
@@ -24,6 +24,8 @@ export interface TipContext {
   line?: LineScore;
   /** For a newcomer, who has enough to meet: only a change of plan is explained. */
   quiet?: boolean;
+  /** Keys praised on the same screen, which no tip may then fault. */
+  praised?: readonly Key[];
   /** Epoch ms. */
   now: number;
   seed: number;
@@ -98,26 +100,31 @@ const SIGNALS = {
     const key = summary?.newlyKept[0];
     return key === undefined ? null : keySlots(key);
   },
-  slipped: ({ record }) => {
-    const hit = Object.entries(record.keys).find(([, k]) => k.slipped && !k.solid);
-    return hit ? keySlots(hit[0]) : null;
+  slipped: ({ record, praised }) => {
+    const hit = byWeakness(record).find(
+      (key) => record.keys[key]?.slipped && !praised?.includes(key),
+    );
+    return hit === undefined ? null : keySlots(hit);
   },
-  mixup: ({ record }) => {
+  mixup: ({ record, praised }) => {
     // Only pairs the game still counts as unsorted, the most swapped first.
     for (const [a = '', b = ''] of confusedPairs(record)) {
       const missed = (asked: Key, hit: Key) =>
         record.mixups[`${asked}/${hit}`]?.filter((right) => !right).length ?? 0;
       const [asked, pressed] = missed(b, a) > missed(a, b) ? [b, a] : [a, b];
       if (missed(asked, pressed) < 2 || !met(record, asked) || !met(record, pressed)) continue;
+      if (praised?.includes(asked) || praised?.includes(pressed)) continue;
       return { ...keySlots(asked), ...keySlots(pressed, '2') };
     }
     return null;
   },
-  'little-behind': ({ record }) => {
+  // A solid key is never called short of anything.
+  'little-behind': ({ record, praised }) => {
     for (const little of ['a', ';']) {
       const mine = record.keys[little];
       const others = Object.entries(record.keys).filter(([key]) => key !== little);
-      if (!mine || !met(record, little) || others.length === 0) continue;
+      if (!mine || mine.solid || !met(record, little) || others.length === 0) continue;
+      if (praised?.includes(little)) continue;
       const usual = others.reduce((sum, [, k]) => sum + k.clean, 0) / others.length;
       if (usual >= 30 && mine.clean < usual * 0.85) return keySlots(little);
     }
@@ -128,7 +135,7 @@ const SIGNALS = {
     return seen >= 5 && record.noticed.filter(Boolean).length < seen * 0.8 ? {} : null;
   },
   'near-total': ({ record }) => {
-    const low = lowestKey(record);
+    const low = record.level >= PHASE.levels.length ? lowestKey(record) : null;
     return low && low.left <= 60
       ? { ...keySlots(low.key), left: String(low.left), total: String(TOTAL) }
       : null;
@@ -330,7 +337,7 @@ export const TIPS: readonly Tip[] = [
     45,
     8,
     { signal: 'little-behind', levels: [LITTLE, CHECK - 1] },
-    "{key} is behind on practice. It's a {finger} job, and we'll feed it.",
+    "{key} gets extra turns for now. It's a {finger} job.",
   ),
   tip(
     'bob-before-near',
@@ -469,7 +476,7 @@ export const TIPS: readonly Tip[] = [
     50,
     8,
     { signal: 'little-behind', levels: [LITTLE, CHECK] },
-    '{key} is trailing behind. Keys out at the edge do that.',
+    'Keys out at the edge take longer. {key} will get there.',
   ),
   tip(
     'bob-results-notice',

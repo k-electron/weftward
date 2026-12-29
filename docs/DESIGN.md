@@ -35,7 +35,7 @@ Later phases go up to the Top Row, down to the Undertow, and out to capitals, nu
 
 ## The loop
 
-**Homerow (map) -> crossing (a run of 5 to 10 lines) -> results -> spend dust -> next crossing.** A crossing takes three to eight minutes.
+**Homerow (map) -> crossing (a run of 5 to 10 lines, warm-up lines included; 6 at most on the first isle) -> results -> spend dust -> next crossing.** A crossing takes three to eight minutes.
 
 **Time moves when you type.** The swarm advances one beat for each press. Stop to find a key and the sky holds its breath. No hurry, ever.
 
@@ -63,9 +63,10 @@ From isle 3 (`shows_from` in the level file), before a crossing and after lines 
 
 ### One new idea at a time
 
-A newcomer meets at most one new idea a crossing, and the screen answers one question: what am I getting better at, and what's left on this isle? Ideas arrive in this order: typing and Weave, then knots; dust and the Market once an isle is home; charms at isle 3; stars when the first star gate is next. Bobbin speaks from isle 2 (sooner to a learner who is stuck), the story starts at isle 3, the Pattern Book opens at isle 5, the long practice total shows at isle 6, and charm lore and rarity at isle 7. The isle numbers live in the level file, never in code.
+A newcomer meets at most one new idea a crossing, and the screen answers one question: what am I getting better at, and what's left on this isle? Ideas arrive in this order: typing and Weave, then knots; dust and the Market once an isle is home; charms at isle 3; stars when the first star gate is next; the Pattern Book, with its page about the keys, after three crossings (`book_after`). Bobbin speaks from isle 2 (sooner to a learner who is stuck), the story starts at isle 3, the Pattern Book gains its other pages at isle 5, and charm lore and rarity come at isle 7. The long practice total shows only once it is what stands before the end: the check passed, or the last isle next. These numbers live in the level file, never in code.
 
-- The knots list shows what is left and what was just done. A knot that guards against slipping stays hidden while it holds.
+- **One picture of progress**, the same in a crossing, on results and in Homerow: the nine keys as the home row, each filling as it is learned, green when solid, with a lantern once it has held after a rest and a gold edge while the isle asks for it. An open hand marks a key whose help is up, so its letters don't count. What an isle asks besides its keys is one plain line each under the row, all of them, done or not. No other count of keys sits beside it.
+- No screen praises and faults one key at once. One function (`byWeakness`) orders weak keys everywhere.
 - The results headline says the news ("F and J are solid"), never "keep going", and never sounds like failing.
 
 ### Everything works from the home row
@@ -96,10 +97,10 @@ The typing line is DOM text, centred in the lower half, large, still. The canvas
 
 - The cursor waits on a wrong key. No backspace.
 - One slip costs one miss, however long the flurry after it. The reading with the fewest slips wins.
-- A key is solid once 17 of its latest 20 unhelped first tries are right, and loses that only at 11.
+- A key is solid once 17 of its latest 20 unhelped first tries are right, and loses that only at 11. Between the two it is still solid and in need of a touch-up.
 - Kept means it passed that bar again from the first tries of a later sitting.
 - A letter typed with help showing counts neither way.
-- The first lines of a crossing show no help, so memory is what's measured. A stuck learner is rescued: after `rescue.misses` misses on a letter, or `rescue.wait` seconds with nothing right, help shows for that letter only. A miss stays a miss; a letter helped by waiting alone counts neither way. Isle 10's check never rescues.
+- The first lines of a visit show no help, so memory is what's measured. They use keys already learned; new keys come after them. A stuck learner is rescued: after `rescue.misses` misses on a letter, or `rescue.wait` seconds with nothing right, help shows for that letter only. A miss stays a miss; a letter helped by waiting alone counts neither way. Isle 10's check never rescues.
 - 300 clean presses a key, over at least three sittings, finish the phase.
 - Whether help shows depends on the key, not the isle. It keeps to one place, fades gently and never flashes.
 - We can't see fingers. Teach the right one, then trust the learner. Never claim otherwise.

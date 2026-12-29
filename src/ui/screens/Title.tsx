@@ -38,7 +38,7 @@ export function Title() {
         {/* A newcomer has nothing to look up yet. */}
         {p.onboarded && (
           <button type="button" class="btn" data-nav onClick={() => go({ name: 'almanac' })}>
-            Almanac: rule book
+            Rule book
           </button>
         )}
         <button type="button" class="btn" data-nav onClick={() => go({ name: 'settings' })}>

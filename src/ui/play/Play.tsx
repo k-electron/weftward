@@ -13,8 +13,9 @@ import { notices } from '../components/notices.ts';
 import { Almanac } from '../screens/Almanac.tsx';
 import { Draft } from './Draft.tsx';
 import { Hands } from './Hands.tsx';
-import { Knots, Pills, Score, Thread } from './Hud.tsx';
+import { Pills, Score, Thread } from './Hud.tsx';
 import { cueCaption, type HelpView, helpView } from './helpView.ts';
+import { Knots } from './Knots.tsx';
 import { TypingLine } from './TypingLine.tsx';
 import { Voice } from './Voice.tsx';
 
@@ -192,18 +193,7 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
         {v.drilling.length > 0 && (
           <p class="drilling">Sorting out: {v.drilling.map(pairNames).join(', ')}</p>
         )}
-        {known.knots && (
-          <Knots
-            title={isle ? `${isle.guardian.name}'s knots` : 'Knots'}
-            knots={v.knots}
-            loosened={v.loosened}
-            old={v.old}
-            practice={v.mode === 'practice'}
-            gate={v.gate}
-            ending={v.phase === 'ending'}
-            leaving={v.leaving}
-          />
-        )}
+        {known.knots && <Knots view={v} title={isle ? `${isle.guardian.name}'s knots` : 'Knots'} />}
       </div>
       <div class="hud-middle">
         <Thread view={v} />
@@ -295,7 +285,7 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
           data-nav-scope
           role="dialog"
           aria-modal="true"
-          aria-label="Almanac"
+          aria-label="Rule book"
         >
           <Almanac onClose={() => setReading(false)} />
         </div>

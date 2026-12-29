@@ -10,7 +10,6 @@ import {
   keyTrend,
   missEndings,
   paceSeries,
-  phaseProgress,
   roughKey,
   toldApart,
 } from './analysis.ts';
@@ -114,13 +113,6 @@ describe('the Pattern Book sums', () => {
   it('keeps pace to the levels that ask for it', () => {
     const runs = [run({ level: SKILL_LEVEL.pace - 1 }), run({ level: SKILL_LEVEL.pace })];
     expect(paceSeries(runs).map((p) => p.level)).toEqual([SKILL_LEVEL.pace]);
-  });
-
-  it('does not let extra presses on one key stand in for another', () => {
-    const record = newRecord();
-    record.keys = { f: key({ clean: 5000 }) };
-    const progress = phaseProgress(record);
-    expect(progress.practice).toBeLessThan(progress.practiceNeed / 8);
   });
 });
 

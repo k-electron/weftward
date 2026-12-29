@@ -1,8 +1,6 @@
-/** Thread x Tension, the charms held, the thread along the top and the guardian's knots. */
+/** Thread x Tension, the charms held and the thread along the top. */
 import type { CrossingView, Factor, Pay, Pull } from '../../app/view.ts';
-import type { Requirement, StarGate } from '../../core/types.ts';
 import type { Charm } from '../../game/types.ts';
-import { knotCount, knotShort, openKnots } from '../components/knotwords.ts';
 
 export function Score({ view }: { view: CrossingView }) {
   // Weave joins the sum once it has been explained.
@@ -131,78 +129,5 @@ export function Thread({ view }: { view: CrossingView }) {
       </div>
       {early && <p class="early-note">Early! That was all it needed.</p>}
     </div>
-  );
-}
-
-function Knot({ r, fresh }: { r: Requirement; fresh: boolean }) {
-  const part = r.need > 0 ? Math.max(0, Math.min(1, r.have / r.need)) : 0;
-  return (
-    <li class={`${r.met ? 'met' : ''} ${fresh ? 'fresh' : ''}`}>
-      <svg viewBox="0 0 20 20" aria-hidden="true">
-        {r.met ? (
-          <path d="M3 11l5 5l9-11" />
-        ) : (
-          <path d="M2 14c4 0 6-2 8-5c2-4 6-4 6-1s-4 4-6 1c-2 3-4 5-8 5M10 9c2 3 4 5 8 5" />
-        )}
-      </svg>
-      <span class="knot-label">
-        {r.label}
-        <span class="sr-only">{r.met ? ', untied' : ', still tied'}</span>
-      </span>
-      {!r.met && r.need > 1 && (
-        <span class="knot-note">
-          <span class="knot-meter" aria-hidden="true">
-            <i style={{ width: `${part * 100}%` }} />
-          </span>
-          {/* The practice total counts keys, which says more than its share out of 100. */}
-          {r.kind === 'total' ? knotShort(r) : knotCount(r)}
-        </span>
-      )}
-    </li>
-  );
-}
-
-export interface KnotsProps {
-  title: string;
-  knots: readonly Requirement[];
-  loosened: ReadonlySet<string>;
-  /** Knots done too long ago to list. */
-  old: ReadonlySet<string>;
-  practice: boolean;
-  gate: StarGate | null;
-  /** The last line is in. */
-  ending: boolean;
-  leaving: boolean;
-}
-
-export function Knots(props: KnotsProps) {
-  const { title, knots, loosened, old, practice, gate, ending, leaving } = props;
-  if (practice) {
-    return (
-      <section class="guardian-knots">
-        <h2>{gate ? 'A replay for stars' : 'Practice crossing'}</h2>
-        <p>
-          {gate
-            ? `Isle ${gate.level} opens at ${gate.need} stars. You have ${gate.have}. Clean typing earns more.`
-            : 'No knots to untie. Every clean letter still counts.'}
-        </p>
-      </section>
-    );
-  }
-  if (!knots.length) return null;
-  const left = knots.filter((k) => !k.met).length;
-  // Once the last line is in, there is nothing more to ask of anyone.
-  let next = !left && !ending ? 'Every knot is loose. Finish the crossing.' : '';
-  if (leaving) next = 'The guardian is leaving.';
-  return (
-    <section class="guardian-knots">
-      <h2>{title}</h2>
-      <ul>
-        {openKnots(knots, old).map((r) => (
-          <Knot key={r.id} r={r} fresh={loosened.has(r.id)} />
-        ))}
-      </ul>
-      {next && <p>{next}</p>}
-    </section>
   );
 }

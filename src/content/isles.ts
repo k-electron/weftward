@@ -26,7 +26,7 @@ export const ISLES: readonly Isle[] = [
     mended:
       'The gate shuts with a solid click. Someone says they can find it with their eyes closed.',
     guardian: {
-      name: 'Fumbledown',
+      name: 'Scuttlemat',
       title: 'Keeper of the Doorstep',
       rank: 10,
       temper: 'Moves the doormat whenever you turn away, so nobody can find the door by feel.',
@@ -71,14 +71,14 @@ export const ISLES: readonly Isle[] = [
   {
     level: 5,
     name: 'Buttontin',
-    skill: 'Type any of the nine keys, in any order.',
+    skill: 'Type all nine keys, mixed together.',
     mended:
       'Everything lands somewhere sensible. A chair ends up on a roof, but that was always there.',
     guardian: {
       name: 'Ragbag',
       title: 'Tipper of Tins',
       rank: 6,
-      temper: 'Muddles the keys into any order, then waits to watch you hunt.',
+      temper: 'Muddles the keys together, then waits to watch you hunt.',
     },
   },
   {

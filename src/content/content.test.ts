@@ -109,6 +109,7 @@ describe('content', () => {
       'tut-gate': 'cross-stars',
       'tut-charms': 'cross-charms',
       'tut-dust': 'market-never-easier',
+      'tut-book': 'learn-book',
       'tut-loose': 'learn-loose',
       'tut-kept': 'learn-sittings',
       'tut-silent': 'start-slips',

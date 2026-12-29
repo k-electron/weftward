@@ -1,5 +1,7 @@
 /** "Work on this next": the few things the record can honestly point to, most useful first. */
 import type { RunLog } from '../../app/profile.ts';
+import { shows } from '../../content/shows.ts';
+import { byWeakness } from '../../core/index.ts';
 import { ALL, fingerLabel, OFF_HOME } from '../../core/layout.ts';
 import type { Key, LearnerRecord } from '../../core/types.ts';
 import { SOLID_RULE } from '../components/knotwords.ts';
@@ -62,7 +64,9 @@ function hitName(hit: string): string {
   return hit === 'Backspace' || hit === 'CapsLock' ? hit : keyName(hit);
 }
 
-function keyFindings(stats: readonly KeyStat[]): Ranked[] {
+function keyFindings(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[] {
+  // The same order as anywhere else a weak key is named.
+  const order = byWeakness(record);
   return stats.flatMap((s): Ranked[] => {
     const missed = s.of - s.right;
     const name = keyName(s.key);
@@ -84,7 +88,7 @@ function keyFindings(stats: readonly KeyStat[]): Ranked[] {
           : `${SOLID_RULE} Go gently and use your ${fingerWords(s.key)} each time.`,
         keys: [s.key],
         level: introLevel(s.key),
-        score: (slipped ? 900 : 700) + missed * 5,
+        score: (slipped ? 900 : 700) - order.indexOf(s.key),
       },
     ];
   });
@@ -97,12 +101,12 @@ function roughFindings(record: LearnerRecord): Ranked[] {
     return {
       id: `rough:${r.key}`,
       kind: 'rough',
-      title: `Steady ${name}`,
+      title: `Give ${name} a touch-up`,
       evidence: `Right first time on ${r.right} of its last ${r.of}.`,
-      why: `It still counts as solid. A few careful turns will steady it, with your ${fingerWords(r.key)}.`,
+      why: `It is still solid. A few careful turns will keep it so, with your ${fingerWords(r.key)}.`,
       keys: [r.key],
       level: introLevel(r.key),
-      score: 600 + (r.of - r.right) * 5,
+      score: 600 - byWeakness(record).indexOf(r.key),
     };
   });
 }
@@ -227,24 +231,22 @@ function slowFinding(record: LearnerRecord, taken: ReadonlySet<Key>): Ranked[] {
   ];
 }
 
+/** The practice total is only spoken of once it is what stands before the end. */
 function totalFinding(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[] {
-  if (record.phaseDone) return [];
-  const behind = [...stats].sort((a, b) => a.total - b.total)[0];
+  if (record.phaseDone || !shows(PHASE, record).total) return [];
+  const [behind] = [...stats].sort((a, b) => a.total - b.total);
   if (!behind || behind.total >= BARS.total) return [];
-  const usual = [...stats].sort((a, b) => a.total - b.total)[stats.length >> 1]?.total ?? 0;
-  // Once the check is passed this is all that is left. Before then, only a real laggard matters.
   const late = record.checkPassed;
-  if (!late && !(record.level >= SKILL_LEVEL.even && behind.total < usual * 0.7)) return [];
   const name = keyName(behind.key);
   return [
     {
       id: `total:${behind.key}`,
       kind: 'total',
-      title: sentence(`${name} is behind on practice`),
+      title: `Give ${name} more turns`,
       evidence: sentence(`${name} has ${behind.total} of its ${BARS.total} clean presses.`),
       why: late
         ? 'You passed the check. Every key needs its full count before the phase is done.'
-        : 'It is falling behind the others. Habit comes from plenty of turns.',
+        : 'Every key needs its full count before the phase is done.',
       keys: [behind.key],
       // Once late, this is the crossing Homerow offers: the last isle's, filled.
       level: late ? PHASE.levels.length : introLevel(behind.key),
@@ -256,7 +258,7 @@ function totalFinding(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[
 export function findings(record: LearnerRecord, runs: readonly RunLog[], most = 3): Finding[] {
   if (!hasEvidence(record)) return [];
   const stats = keyStats(record);
-  const keys = [...keyFindings(stats), ...roughFindings(record)];
+  const keys = [...keyFindings(record, stats), ...roughFindings(record)];
   // One card a key: its weakness already says what gets pressed instead.
   const taken = new Set(keys.flatMap((f) => f.keys));
   const mixups = mixupFindings(record, taken);

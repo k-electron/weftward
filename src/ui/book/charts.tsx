@@ -424,8 +424,8 @@ export function CleanChart({ runs }: { runs: readonly RunLog[] }) {
   const last = points.at(-1);
   return (
     <Figure
-      title="Clean letters, crossing by crossing"
-      note="Share typed right first time. Letters typed with help showing don't count. The early isles use finger patterns, not words, and often score a little lower, so compare crossings from the same isle."
+      title="Right first time, crossing by crossing"
+      note="Share of letters and spaces typed right first time. Those typed with help showing don't count. The early isles use finger patterns, not words, and often score a little lower, so compare crossings from the same isle."
       width={LINE.w}
       height={LINE.h}
       marks={pointMarks(points, x, (p) => `${percent(p.clean)} clean`)}

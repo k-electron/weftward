@@ -1,33 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import type { Requirement } from '../../core/types.ts';
-import { knotCount, knotShort } from './knotwords.ts';
+import { asks } from './knotwords.ts';
 
-const knot = (more: Partial<Requirement>): Requirement => ({
-  id: 'x',
-  kind: 'noticed',
-  label: 'You catch a slip within two presses',
+const knot = (rest: Partial<Requirement> & Pick<Requirement, 'kind'>): Requirement => ({
+  id: rest.kind,
+  label: rest.kind,
   have: 1,
   need: 8,
   met: false,
   notEnough: false,
   missing: [],
-  ...more,
+  ...rest,
 });
 
-describe('knot words', () => {
-  it('counts in words, and calls a share a share', () => {
-    expect(knotCount(knot({}))).toBe('1 of the 8 needed');
-    expect(knotCount(knot({ kind: 'total', have: 83, need: 100 }))).toBe('83% done');
-  });
-
-  it('does not say a key again when the label already has it', () => {
-    const space = knot({ kind: 'solid', label: 'Space is solid', missing: [' '] });
-    expect(knotShort(space)).toBe('');
-  });
-
-  it('says keys are short, never "to go" beside a count', () => {
-    const missing = ['a', 's', 'd', 'f', 'j', 'k', 'l'];
-    expect(knotShort(knot({ kind: 'total', missing }))).toBe('7 keys short');
-    expect(knotShort(knot({ kind: 'pairs', missing: ['s/d'] }))).toBe('S with D to go');
+describe('what an isle asks besides its keys', () => {
+  it('shows everything that is not drawn on the keys, done or not', () => {
+    const said = asks([
+      knot({ kind: 'solid', id: 'solid:d', missing: ['d'] }),
+      knot({ kind: 'moves', id: 'moves:tried', have: 19, need: 24 }),
+      knot({ kind: 'moves', id: 'moves:steady', have: 22, need: 24 }),
+      knot({ kind: 'runs', have: 2, need: 2, met: true }),
+    ]);
+    expect(said.map((a) => [a.text, a.met])).toEqual([
+      ['Moves between two fingers: 19 of 24 tried, 2 shaky', false],
+      ['Crossings at this isle: 2 of 2', true],
+    ]);
   });
 });

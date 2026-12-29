@@ -1,0 +1,238 @@
+/* The nine keys. Every size comes from `--w`, a key's width. */
+.keyrow {
+  --w: 30px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(var(--w) * 0.12);
+  line-height: 1;
+}
+.keyrow-small {
+  --w: 24px;
+  align-items: flex-start;
+}
+.keyrow-card {
+  --w: clamp(26px, 2.3vw, 33px);
+}
+.keyrow-large {
+  --w: clamp(32px, min(3.6vw, 5.4vh), 50px);
+}
+.keyrow-home {
+  display: flex;
+  gap: calc(var(--w) * 0.14);
+}
+.keyrow-gap {
+  width: calc(var(--w) * 0.3);
+}
+.spool {
+  display: flex;
+  width: var(--w);
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--linen);
+}
+button.spool {
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+button.spool[aria-pressed="true"] {
+  background: #e6b54940;
+}
+.spool-top {
+  display: flex;
+  height: calc(var(--w) * 0.55);
+  align-items: flex-end;
+  justify-content: center;
+}
+.spool-key {
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: calc(var(--w) * 1.2);
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid #efe6d280;
+  border-radius: calc(var(--w) * 0.2);
+  background: var(--walnut-2);
+}
+.spool-key b {
+  position: relative;
+  font: 700 calc(var(--w) * 0.56) / 1 var(--font-type);
+  text-shadow:
+    0 0 2px #000,
+    0 0 4px #000,
+    0 1px 2px #000;
+}
+.spool.bump .spool-key b::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -4px;
+  left: 0;
+  border-top: 2px solid var(--linen);
+}
+/* Wound thread, filling from the bottom. */
+.spool-fill {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, #0004 0 1px, #0000 1px 4px) #a9802f;
+  transform: scaleY(var(--fill));
+  transform-origin: bottom;
+}
+.spool.solid .spool-fill {
+  background-color: var(--verdigris);
+}
+.spool.solid .spool-key {
+  border-color: var(--verdigris-soft);
+}
+.spool.unmet .spool-key {
+  border-style: dashed;
+  border-color: #efe6d24d;
+  background: none;
+}
+.spool.unmet b {
+  opacity: 0.45;
+}
+.spool.asked .spool-key {
+  border-color: var(--weld);
+  box-shadow: 0 0 0 2px var(--weld);
+}
+.spool-space {
+  width: calc(var(--w) * 4);
+}
+.spool-space .spool-top {
+  display: none;
+}
+.spool-space .spool-key {
+  height: calc(var(--w) * 0.62);
+}
+.spool-space .spool-key b {
+  font-size: calc(var(--w) * 0.42);
+}
+.spool-space .spool-fill {
+  transform: scaleX(var(--fill));
+  transform-origin: left;
+}
+/* The space bar has no room above it, so its lantern and hand stand at its side. */
+.spool-space {
+  position: relative;
+}
+.spool-space.kept .spool-top,
+.spool-space:has(.spool-hand) .spool-top {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 4px);
+  display: flex;
+  height: auto;
+  align-items: center;
+}
+.spool-lantern {
+  width: calc(var(--w) * 0.45);
+  filter: drop-shadow(0 0 4px var(--weld)) drop-shadow(0 0 2px var(--weld));
+}
+.spool-lantern .wire {
+  fill: none;
+  stroke: var(--linen);
+  stroke-width: 1;
+}
+.spool-lantern .flame {
+  fill: #ffd873;
+}
+.spool-hand {
+  width: calc(var(--w) * 0.62);
+  fill: none;
+  stroke: var(--linen);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.spool-total {
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #efe6d233;
+}
+.spool-total i {
+  display: block;
+  height: 100%;
+  background: var(--linen);
+}
+
+/* Filling up, one key after another. */
+.spool.moved .spool-fill {
+  animation: spool-fill 600ms var(--ease) calc(500ms + var(--turn) * 450ms) backwards;
+}
+.spool-space.moved .spool-fill {
+  animation-name: spool-run;
+}
+.spool.turned .spool-fill {
+  animation:
+    spool-fill 600ms var(--ease) calc(500ms + var(--turn) * 450ms) backwards,
+    spool-green 400ms linear calc(1100ms + var(--turn) * 450ms) backwards;
+}
+.spool-space.turned .spool-fill {
+  animation-name: spool-run, spool-green;
+}
+.spool.lit .spool-lantern {
+  animation: spool-lit 600ms var(--ease) calc(1100ms + var(--turn) * 450ms) backwards;
+}
+@keyframes spool-fill {
+  from {
+    transform: scaleY(var(--from));
+  }
+}
+@keyframes spool-run {
+  from {
+    transform: scaleX(var(--from));
+  }
+}
+@keyframes spool-green {
+  from {
+    background-color: #a9802f;
+  }
+}
+@keyframes spool-lit {
+  from {
+    opacity: 0;
+    scale: 2;
+  }
+}
+
+/* What goes with the picture. */
+.keyrow-legend,
+.keyrow-stretch {
+  font-size: 0.85em;
+  line-height: 1.35;
+  color: var(--linen-dim);
+}
+.keyrow-stretch {
+  color: var(--linen);
+}
+.asks {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  line-height: 1.35;
+}
+.asks li.met {
+  color: var(--verdigris-soft);
+}
+.asks li::before {
+  content: "○ ";
+}
+.asks li.met::before {
+  content: "✓ ";
+}
+.asks li.fresh {
+  animation: loosen 1.4s var(--ease);
+}
+.dust-line {
+  line-height: 1.35;
+}

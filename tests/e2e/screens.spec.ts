@@ -1,4 +1,4 @@
-/** Every screen at a small and a large desktop size. Pictures are kept for a person to look over. */
+/** Every screen at the common desktop sizes. Pictures are kept for a person to look over. */
 import type { Page } from '@playwright/test';
 import { choose, onboard, onScreen, open, pause, playCrossing, setOut } from './driver.ts';
 import { expect, test } from './fixtures.ts';
@@ -6,8 +6,24 @@ import { plant, playedSave } from './seed.ts';
 
 const SIZES = [
   { width: 1024, height: 640 },
+  { width: 1280, height: 720 },
+  { width: 1366, height: 768 },
   { width: 1440, height: 900 },
 ];
+
+/** What Homerow needs is all on the one screen, with nothing to scroll to. */
+const offScreen = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const side = document.querySelector<HTMLElement>('.hr-side');
+    const below = side && side.scrollHeight > side.clientHeight + 1 ? ['the left column'] : [];
+    return [...document.querySelectorAll<HTMLElement>('.homerow button')]
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        return box.bottom > innerHeight || box.right > innerWidth;
+      })
+      .map((el) => el.textContent || el.getAttribute('aria-label') || '')
+      .concat(below);
+  });
 
 /** Buttons the F, J and Space legend lies over, counting only the part its scroll box shows. */
 const underKeyHint = (page: Page): Promise<string[]> =>
@@ -73,9 +89,10 @@ for (const viewport of SIZES) {
       await page.keyboard.press('Escape');
       // The title takes the focus a frame after it appears: moving before then would be undone.
       await expect(page.getByRole('button', { name: 'Continue' })).toBeFocused();
-      await visit(page, /^Almanac/, 'almanac');
+      await visit(page, /^Rule book$/, 'rule-book');
       await page.keyboard.press('Escape');
       await visit(page, /^Continue$/, 'homerow');
+      expect(await offScreen(page)).toEqual([]);
       await visit(page, /^Market$/, 'market-charms');
       await visit(page, /^Town$/, 'market-town');
       await visit(page, /^Shipyard$/, 'market-shipyard');
@@ -91,7 +108,7 @@ for (const viewport of SIZES) {
       await look(page, 'crossing');
       await pause(page);
       await look(page, 'paused');
-      await visit(page, /^Open the rule book$/, 'almanac-from-pause');
+      await visit(page, /^Open the rule book$/, 'rule-book-from-pause');
       // Menu keys are ignored for a moment after a page opens, Esc among them.
       await expect(async () => {
         await page.keyboard.press('Escape');
@@ -113,6 +130,22 @@ for (const viewport of SIZES) {
     });
   });
 }
+
+test('late in the phase, with dust saved, Homerow still fits the smallest screen', async ({
+  page,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await plant(
+    page,
+    baseURL as string,
+    playedSave((r) => r.level >= 10, 2350),
+  );
+  await open(page, baseURL as string);
+  await choose(page, /^Continue$/);
+  await onScreen(page, 'homerow');
+  expect(await offScreen(page)).toEqual([]);
+});
 
 test('a second tab is told the game is open elsewhere', async ({ page, context, baseURL }) => {
   await open(page, baseURL as string);

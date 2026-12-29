@@ -131,8 +131,13 @@ function gateWays(need: number, isleCount: number): string[][] {
 export function almanac(phase: Phase, reached: number): Entry[] {
   const { bars } = phase;
   const presses = phase.total.presses;
-  const first = phase.levels[0] as Level;
-  const [fewest, most] = first.settings.lines;
+  // The shortest and the longest any crossing can be, warm-up lines included.
+  const spans = phase.levels.flatMap((l) => [
+    l.settings.lines,
+    ...(l.when.noMixups.lines ? [l.when.noMixups.lines] : []),
+  ]);
+  const fewest = Math.min(...spans.map(([low]) => low));
+  const most = Math.max(...spans.map(([, high]) => high));
   const cold = phase.levels.find((l) => l.start)?.start?.count ?? 0;
   const numbered = phase.levels.map((level, i) => ({ level, isle: i + 1 }));
   const where = (test: (level: Level) => boolean) =>
@@ -155,8 +160,8 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ['start-sit', 'cross-thread'],
       list(
         'Pick an isle in Homerow, the home town.',
-        `A crossing is usually ${fewest} to ${most} lines. Type each line as you see it.`,
-        `The first crossing of a visit starts with ${cold} extra lines and no help.`,
+        `A crossing is ${fewest} to ${most} lines. Type each line as you see it.`,
+        `The first crossing of a visit starts with ${cold} lines and no help, on keys you know.`,
         'Clean letters score. Misses cost nothing.',
         'At the end, see what the isle still needs and spend your dust.',
       ),
@@ -316,7 +321,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         'A knot comes loose the moment you meet it, and stays loose for the rest of that crossing. When every knot is loose, finish the crossing.',
       ),
       p(
-        'The list shows what is left and what you have just done. A knot you did a while ago drops off it, unless a key slips.',
+        'Top left, your nine keys and the lines under them show what the isle asks and how far each has got. A letter typed with help showing does not count, so its key shows an open hand while the help is up.',
       ),
       p(
         'The finish looks at them all once more. If a loose knot did not hold, the results say which.',
@@ -366,19 +371,16 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       table(
         ['Word', 'What it means'],
         ['The guardian has gone', 'Every knot is untied. You move on.'],
-        ['Untied', 'That knot is done.'],
-        ['Still tied', 'That knot is not done yet.'],
         [
           'F and J are solid, and the like',
-          'What got better. The knots under it show what is left.',
+          'What got better. The keys under it show what is left.',
         ],
-        ['Not enough to tell yet', 'Too few presses to say either way.'],
         ['Onwards', 'You move on and take the unfinished part with you.'],
         ['Good practice', 'A replay. It moves nothing on, but can win stars.'],
         ['The edge of the sky holds', 'The home row is finished.'],
         [
           'Right first time',
-          'Letters you got on the first try, with no help showing. With too much help, it cannot tell.',
+          'Under More. The share of letters and spaces you got on the first try, of those typed with no help showing.',
         ],
         ['Weave', 'Your score for the crossing.'],
         ['Best line', 'The biggest Weave from one line.'],
@@ -403,6 +405,35 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ),
       p(
         `A bad patch is normal. Scoring ${bars.slipped + 3} or ${bars.slipped + 4} one day changes nothing. A key that drops to ${bars.slipped} has slipped, and gets more practice.`,
+      ),
+    ),
+    entry(
+      'learn-keys',
+      'How learning works',
+      'The picture of your nine keys',
+      ['learn-states', 'learn-help'],
+      p(
+        'Your keys are drawn where your fingers rest: the home row, with space under it. The same picture shows while you type, after a crossing and in Homerow.',
+      ),
+      list(
+        `A key fills as you get it right. It is full at ${bars.solid} of its last ${bars.of}.`,
+        'Full and green: solid.',
+        'A lit lantern: it held up after a rest.',
+        'A gold edge: the isle you are on asks for it.',
+        'An open hand: help is showing, so that letter does not count.',
+        'A faint outline: not met yet.',
+      ),
+      p(
+        `A solid key stays full through a bad patch. It slips only when it falls to ${bars.slipped} of its last ${bars.of}.`,
+      ),
+    ),
+    entry(
+      'learn-book',
+      'How learning works',
+      'The Pattern Book',
+      ['learn-keys', 'learn-mixups'],
+      p(
+        `It opens once you have finished ${phase.bookAfter} crossings, with a page about your keys and what to work on next. From isle ${phase.showsFrom.book} it has more pages: mix-ups, how you do over time, and your hands.`,
       ),
     ),
     entry(
@@ -458,6 +489,9 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         `Phase 1 asks for ${presses} clean presses on each of the nine keys. A press is clean when you get it first go, from memory.`,
       ),
       p('Your lowest key decides, so a pile of F cannot cover for a thin semicolon.'),
+      p(
+        'You will not see this count until it is the one thing left. Then a thread under each key fills with it.',
+      ),
     ),
     entry(
       'learn-sittings',
@@ -468,7 +502,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         `A visit is one go at the loom. It ends after ${phase.sittingGapHours} hours without a key press. The next one starts with a few lines and no help, to see what stayed. If you get stuck on a letter there, help for that letter comes.`,
       ),
       p(
-        'Practice spread over days sticks better than the same amount in one lump. A key is only Kept after it holds up on a later visit. Homerow lights a lantern for each one.',
+        'Practice spread over days sticks better than the same amount in one lump. A key is only Kept after it holds up on a later visit. Its picture then carries a lit lantern.',
       ),
       p(
         `Isle ${phase.levels.length} is the check. It comes first thing on a new visit, with no help at all. Go straight to it: practising first puts it off to the next visit. Every key must also hold up after a rest. If it is not there yet, you try again on another visit.`,
@@ -537,7 +571,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
     entry(
       'world-moths',
       'The world',
-      'Moths',
+      'Where moths came from',
       ['cross-moths', 'world-dust'],
       p(
         'Nibblers, dusters, cocoons and lantern moths. They came when people stopped watching what they wove. The stars went out after.',
@@ -672,7 +706,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['Bobbin', 'The brass spool-bird who gives advice'],
         ['Charm', 'A score rule you pick for one crossing'],
         ['Clean', 'Right first time, with no help showing'],
-        ['Crossing', `One round of lines, usually ${fewest} to ${most}`],
+        ['Crossing', `One round of lines, ${fewest} to ${most} of them`],
         ['Dust', 'What moths leave behind, and what you spend'],
         ['Guardian', 'The moth tied to an isle'],
         ['Home row', 'The middle row of the keyboard, where fingers rest'],

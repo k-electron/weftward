@@ -387,7 +387,10 @@ export async function playCrossing(page: Page, options: PlayOptions = {}): Promi
     if (await card.isVisible()) {
       log.said.push((await card.innerText()).replace(/\s+/g, ' ').trim());
       await settle();
-      await page.keyboard.press('Space');
+      // The one card that offers somewhere to go is turned down, to stay on the results.
+      if (await card.getByRole('button', { name: 'Not now' }).isVisible()) {
+        await choose(page, /^Not now$/);
+      } else await page.keyboard.press('Space');
       await card.waitFor({ state: 'detached' });
     }
     const runs = (await savedProfile<{ runs: RunLog[] }>(page)).runs;

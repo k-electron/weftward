@@ -25,7 +25,6 @@ import { createCrossing } from '../game/crossing.ts';
 import { bankCrossing, latestFor } from '../game/shop.ts';
 import type { CharmId, GameEvent } from '../game/types.ts';
 import { LEAVE_MS, LEAVE_MS_REDUCED } from '../render/api.ts';
-import { oldKnots } from '../ui/components/knotwords.ts';
 import { guardNav, holdNav, releaseNav, setNavEnabled } from '../ui/nav.ts';
 import { createQuietGate } from '../ui/quiet.ts';
 import { clock } from './clock.ts';
@@ -154,6 +153,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   const drilling = () =>
     drillsMixups ? confusedPairs(run.record()).slice(0, phase.mixupPairs) : [];
   const intro = first.runs.some((r) => r.level === run.isle) ? null : isleIntro(phase, run.isle);
+  /** New keys come after the warm-up, so their introduction waits until it is over. */
+  let later = plan?.cold && intro?.keys.length ? intro : null;
 
   const view = signal<CrossingView>({
     phase: 'ready',
@@ -183,7 +184,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     charms: [],
     knots: requirementsBefore,
     loosened: new Set(),
-    old: oldKnots(first.runs, run.isle, requirementsBefore),
+    keys: first.learner.keys,
+    pending: {},
     drilling: drilling(),
     leaving: false,
     cards: null,
@@ -191,7 +193,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     homed: { f: false, j: false },
     tip: null,
     explained: explained(first.game.tips),
-    intro,
+    intro: later ? null : intro,
     bark: null,
     announce: '',
   });
@@ -252,7 +254,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     set({ phase: afterCard, tip: null });
     if (afterCard !== 'typing') return;
     lay();
-    activate();
+    // A card can fall where a draft is due, and the draft still gets its turn.
+    if (!offerDraft()) activate();
   }
 
   function seen(id: string): void {
@@ -403,6 +406,11 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     const { explained: told, mode, loosened } = view.value;
     // The list shows the tick by itself; the why can wait until there is less that is new.
     const knotsShow = known.flavour && told.knots && mode === 'level' && loosened.size > 0;
+    if (later && !plan.cold) {
+      set({ tip: { title: later.title, text: later.lines.join(' ') } });
+      later = null;
+      return true;
+    }
     return (
       (plan.index >= 1 && teach('crossing1-line2')) ||
       (knotsShow && teach('loose-knots')) ||
@@ -477,6 +485,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       dust: crossing.dust,
       knots: crossing.knots,
       loosened: new Set(knots.map((k) => k.id)),
+      keys: run.record().keys,
+      pending: {},
       help: [],
       message: null,
       tip: null,
@@ -515,7 +525,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
 
     const expected = text[cursor] as Key;
     const key = keyFromCode(code);
-    const reply = run.press({ key, t, helped: help.now.some((c) => c.key === expected) });
+    const helped = help.now.some((c) => c.key === expected);
+    const reply = run.press({ key, t, helped });
     if (reply.live === 'right') rightAt = performance.now();
     const events = crossing.press(reply, expected, key);
     emit(events, reply.sound);
@@ -535,7 +546,14 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     }
     if (reply.handMoved) message = HAND_MOVED;
 
+    // The key fills as its letter goes in: a miss counts, a helped letter counts neither way.
+    let { pending } = view.value;
+    if (reply.live === 'right' && key === expected && (missed.has(cursor) || !helped)) {
+      pending = { ...pending, [key]: [...(pending[key] ?? []), reply.cleanLetter] };
+    }
+
     set({
+      pending,
       cursor: reply.cursor,
       missed: marks,
       wrongs: reply.live === 'right' ? 0 : reply.handMoved ? wrongs : wrongs + 1,
@@ -582,7 +600,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   function toLastIsle(before: LearnerRecord): void {
     const owed = startRun(phase, { record: before, now: clock.now(), seed }).requirements();
     const knots = owed.map((r) => ({ ...r, met: true, missing: [] }));
-    set({ level: finalIsle, mode: 'level', gate: null, knots, old: new Set() });
+    set({ level: finalIsle, mode: 'level', gate: null, knots });
     const worn = profile.value?.game.worn ?? opening.game.worn;
     stage.value?.setScene({
       name: 'crossing',
@@ -650,6 +668,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       const { dust, weave, bestLine, felled, retied } = result;
       lastResult.value = {
         summary,
+        before: opening.learner.keys,
         dust,
         weave,
         bestLine,

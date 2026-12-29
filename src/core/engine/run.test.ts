@@ -60,6 +60,27 @@ describe('a run', () => {
     expect(reply.help.now).toEqual([]);
   });
 
+  it('counts the cold lines towards the longest a crossing may be', () => {
+    const run = start(learner(3), tomorrow);
+    let cold = 0;
+    let lines = 0;
+    // Helped letters teach nothing, so this crossing can only end by running out.
+    for (let plan = run.nextLine(); plan; plan = run.nextLine()) {
+      lines++;
+      if (plan.cold) cold++;
+      type(run, plan, true);
+    }
+    expect(cold).toBeGreaterThan(0);
+    expect(lines).toBe(phase.levels[2]?.settings.lines[1]);
+  });
+
+  it('keeps keys not yet learned out of the warm-up', () => {
+    const record = learner(3);
+    for (const key of ['s', 'l'])
+      Object.assign(record.keys[key] ?? {}, { judged: 5, last: [true] });
+    expect(start(record, tomorrow).nextLine()?.text).toMatch(/^[fjdk ]+$/);
+  });
+
   it('rescues someone stuck on a cold line, for the waiting letter only', () => {
     const run = start(learner(3), tomorrow);
     const plan = run.nextLine() as LinePlan;

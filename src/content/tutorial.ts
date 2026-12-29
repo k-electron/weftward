@@ -8,6 +8,7 @@ export type TutorialTrigger =
   | 'first-stars'
   | 'first-gate'
   | 'first-draft'
+  | 'first-book'
   | 'first-market'
   | 'first-loose-end'
   | 'second-sitting'
@@ -71,7 +72,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-knots',
     trigger: 'first-results',
     title: 'Knots and guardians',
-    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show, such as a key gone solid: right nearly every time. Finish with them all undone and it leaves.',
+    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show, such as a key filled up: right nearly every time. Finish with them all undone and it leaves.',
   },
   {
     id: 'tut-stars',
@@ -96,6 +97,12 @@ export const TUTORIAL: readonly TutorialStep[] = [
     trigger: 'first-market',
     title: 'Spending dust',
     text: 'The moths you caught left dust. Spend it here at the stalls. It is all for fun, and none of it makes typing easier.',
+  },
+  {
+    id: 'tut-book',
+    trigger: 'first-book',
+    title: 'The Pattern Book',
+    text: 'It looks at each of your keys and says what to work on next. Have a look?',
   },
   {
     id: 'tut-loose',
@@ -125,7 +132,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-check',
     trigger: 'check',
     title: 'The check',
-    text: 'First thing on a new visit, with no help: 85 in 100 letters right, at 10 words a minute. Every key must also hold up after a rest. Not there yet? Try again another visit.',
+    text: 'First thing on a new visit, with no help: 85 in 100 letters and spaces right, at 10 words a minute. Every key must also hold up after a rest. Not there yet? Try again another visit.',
   },
   {
     id: 'tut-loose-knot',

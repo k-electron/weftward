@@ -282,22 +282,14 @@
   flex: none;
 }
 .hr-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s3);
   text-shadow: 0 2px 8px #000c;
 }
 .hr-head h1 {
   font: 600 2.6em / 1 var(--font-title);
+  white-space: nowrap;
 }
 .hr-head h1 small {
   font: 400 0.36em / 1 var(--font-ui);
-}
-.hr-head .dust {
-  padding: var(--s1) var(--s3);
-  border-radius: var(--radius);
-  background: var(--walnut);
 }
 .isle-card {
   display: flex;
@@ -358,22 +350,21 @@
   font: 600 1.5em / 1.1 var(--font-title);
   color: var(--weld);
 }
-/* Not room for both: the button and the map already name the isle. */
 @media (max-height: 850px) {
+  /* Not room for both: the button and the map already name the isle. */
   .hr-side:has(.phase-done) .isle-card {
     display: none;
   }
-}
-.knots-left {
-  padding-top: var(--s2);
-  border-top: 1px solid var(--seam);
-  font-size: 0.9em;
-}
-.knots-left h3 {
-  font-size: 1em;
-}
-.knots-left ul {
-  padding-left: 1.2em;
+  .hr-side {
+    gap: var(--s2);
+  }
+  .hr-side .isle-card {
+    gap: 6px;
+    padding-block: var(--s3);
+  }
+  .hr-side .guardian .portrait {
+    width: 62px;
+  }
 }
 .go {
   min-height: 3.2em;
@@ -382,22 +373,20 @@
 .go-on {
   background: var(--walnut);
 }
-/* With a notice up there is no room for the small print under the route. */
-.hr-side:has(.notice-line) .route > .muted {
-  display: none;
-}
 .hr-menu {
-  display: grid;
-  grid-template-columns: repeat(4, auto);
-  gap: var(--s2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 .hr-menu .btn {
-  padding-inline: var(--s1);
+  flex: 1 0 auto;
+  padding-inline: 6px;
   background: var(--walnut);
   font-size: 0.9em;
 }
 .bobbin-line,
-.notice-line {
+.notice-line,
+.hr-side .dust-line {
   padding: var(--s2) var(--s4);
   border-radius: var(--radius);
   background: var(--walnut);
@@ -406,132 +395,95 @@
 .notice-line {
   border-left: 4px solid var(--weld);
 }
-
-.route {
-  padding: var(--s3) var(--s4);
-  font-size: 0.85em;
-}
-.route-stars,
-.route-practice {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-}
-.route-stars {
-  font-weight: 700;
-}
 .route-gate {
   color: var(--weld);
 }
-.route-gated {
-  box-shadow: 0 0 0 2px var(--weld);
+.isle-card .asks {
+  font-size: 0.9em;
 }
-.route-progress {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 var(--s3);
-  color: var(--linen-dim);
+/* The isles drawn on the canvas. Each target shows its name when looked at or chosen. */
+.map-isles {
+  display: contents;
 }
-.route-practice .meter {
-  width: 60px;
-}
-.isles {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--s1) 0;
-  margin: var(--s2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-.isles li {
-  position: relative;
-  display: flex;
-  justify-content: center;
-}
-/* The thread between isles: whole where mended, broken where adrift. */
-.isles li:not(:nth-child(5n + 1))::before {
-  content: "";
-  position: absolute;
-  top: 18px;
-  right: calc(50% + 20px);
-  left: calc(-50% + 20px);
-  border-top: 2px solid var(--verdigris);
-}
-.isles li.isle-adrift:not(:nth-child(5n + 1))::before {
-  border-top: 2px dashed #efe6d266;
-}
-.isles button {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1px;
-  padding: 3px var(--s1);
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--linen);
-  font: 600 0.72rem / 1.2 var(--font-ui);
-  cursor: pointer;
-}
-.isle-node {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border: 2px solid #efe6d299;
-  border-radius: 50%;
-  background: var(--walnut-2);
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-.isle-home .isle-node {
-  border-color: var(--verdigris);
-  background: var(--verdigris);
-  color: var(--indigo);
-}
-.isle-current .isle-node {
-  width: 26px;
-  height: 26px;
-  margin: 2px;
-  border-color: var(--weld);
-  border-width: 3px;
-  border-radius: 5px;
-  color: var(--weld);
-  transform: rotate(45deg);
-}
-.isle-current .isle-node > span {
-  transform: rotate(-45deg);
-}
-.isle-adrift .isle-node {
-  border-style: dashed;
-  color: var(--linen-dim);
-}
-.isles button[aria-pressed="true"] {
-  background: #e6b54933;
-  box-shadow: inset 0 0 0 1.5px var(--weld);
-}
-/* Unseen targets over the isles the canvas draws, each with its number under it. */
 .map-isles button {
   position: absolute;
   width: 6%;
   height: 17%;
+  padding: 0;
   border: 0;
   border-radius: var(--radius);
   background: none;
+  color: var(--linen);
   translate: -50% -32%;
   cursor: pointer;
   pointer-events: auto;
 }
-.knots-left li.done {
-  color: var(--verdigris-soft);
+.map-name {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  visibility: hidden;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--radius);
+  background: var(--walnut);
+  font: 700 0.85rem / 1.25 var(--font-ui);
+  text-align: center;
+  translate: -50% 0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.map-name small {
+  display: block;
+  font-weight: 400;
+  color: var(--linen-dim);
+}
+.map-isles button:hover .map-name,
+.map-isles button:focus-visible .map-name,
+.map-isles button[aria-pressed="true"] .map-name {
+  visibility: visible;
+}
+/* One name at a time where they would run into each other. */
+.map-isles:has(button:is(:hover, :focus-visible)) button:not(:hover, :focus-visible) .map-name {
+  visibility: hidden;
+}
+.map-isles button.at-edge .map-name {
+  right: 0;
+  left: auto;
+  translate: none;
+}
+/* Without the canvas the isles have to draw themselves. */
+.map-node {
+  display: inline-grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 2px solid #efe6d299;
+  border-radius: 50%;
+  background: var(--walnut-2);
+  font-weight: 700;
+}
+.map-flat .isle-home .map-node {
+  border-color: var(--verdigris);
+  background: var(--verdigris);
+  color: var(--indigo);
+}
+.map-flat .isle-current .map-node {
+  border-color: var(--weld);
+  border-width: 3px;
+  color: var(--weld);
+}
+.map-flat .isle-adrift .map-node {
+  border-style: dashed;
 }
 .route-said {
-  min-height: 1.4em;
-  margin-block: var(--s1);
+  min-height: 0;
+  margin-block: calc(-1 * var(--s2)) 0;
   color: var(--woad-soft);
   font-weight: 700;
   text-align: center;
+}
+.route-said:not(:empty) {
+  margin-top: 0;
 }
 
 /* ------------------------------------------------------------------ market */
@@ -818,85 +770,72 @@
   align-self: center;
   font-size: 1.1em;
 }
+.results-keys {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+}
+.results-rises {
+  font-weight: 700;
+}
+.results-rises span {
+  display: inline-block;
+  margin-inline: var(--s2);
+}
 .tally,
-.results-knots,
 .results-actions {
   border-top: 1px solid var(--seam);
   padding-top: var(--s3);
 }
 .tally {
-  display: grid;
-  grid-auto-columns: minmax(0, 1fr);
-  grid-auto-flow: column;
-  gap: var(--s3);
-  margin: 0;
-  padding-inline: 0;
-  list-style: none;
-}
-.tally li {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 var(--s6);
   line-height: 1.35;
 }
 .tally strong {
-  font-size: 1.6em;
-  line-height: 1.2;
-}
-.tally em {
-  color: var(--weld);
-  font-style: normal;
-  font-weight: 700;
-}
-.results-knots {
-  text-align: left;
+  font-size: 1.2em;
 }
 .results-retied {
-  margin-bottom: var(--s1);
   font-size: 0.9em;
 }
-.knots,
+/* What the isle asks, side by side: the height is wanted elsewhere. */
+.results-keys .asks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 var(--s5);
+}
+@media (max-height: 850px) {
+  .results-panel {
+    gap: var(--s2);
+    padding-block: var(--s3);
+  }
+  .results-head h1 {
+    font-size: clamp(1.7rem, 5.2vh, 2.6rem);
+  }
+  .results-keys {
+    gap: 4px;
+  }
+  .results-note {
+    padding-block: var(--s1);
+    line-height: 1.35;
+  }
+  .results-go {
+    min-height: 2.5em;
+  }
+  .tally,
+  .results-page,
+  .results-actions {
+    padding-top: var(--s2);
+  }
+}
 .plain {
   padding: 0;
   list-style: none;
-}
-.knots-two {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: var(--s5);
-}
-.knot {
-  display: flex;
-  align-items: baseline;
-  gap: var(--s2);
-  padding-block: 2px;
-  line-height: 1.35;
-}
-.knot-mark {
-  width: 1.1em;
-  color: var(--linen-dim);
-  font-weight: 700;
-}
-.knot.met .knot-mark,
-.knot.met .knot-state {
-  color: var(--verdigris-soft);
-}
-.knot-label {
-  flex: 1;
-}
-.knot-state {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  font-size: 0.85em;
-  white-space: nowrap;
-}
-.knot-state .meter {
-  width: 64px;
-}
-/* Side by side, the words need the room more than the bar does. */
-.results-knots .knots-two .meter {
-  display: none;
 }
 .results-stars {
   display: flex;
@@ -1725,19 +1664,6 @@
     padding: var(--s2) var(--s4);
     line-height: 1.3;
   }
-  /* Round the check there is more to say, so the route keeps to its isles. */
-  .hr-side:has(.goodbye, .notice-line) .route > :is(p, .route-stars),
-  .hr-side:has(.notice-line) .isle-card h2 + p {
-    display: none;
-  }
-  /* Once the practice count has joined the route, the knots need Bobbin's room. */
-  .hr-side:has(.route-progress):has(.knots-left) .bobbin-line,
-  .hr-side:has(.route-progress):has(.knots-left) .isle-card .guardian {
-    display: none;
-  }
-  .hr-side .route {
-    padding-block: var(--s2);
-  }
   .go {
     min-height: 2.5em;
   }
@@ -1771,33 +1697,21 @@
     min-height: 2.4em;
   }
   .tally,
-  .results-knots,
   .results-page,
   .results-actions {
     padding-top: 6px;
   }
-  .tally strong {
-    font-size: 1.35em;
+  .results-keys {
+    gap: 4px;
   }
   .results-retied {
-    margin-bottom: 0;
     line-height: 1.35;
   }
-  .results-knots .knot {
-    padding-block: 0;
-  }
-  .route-progress {
-    flex-wrap: nowrap;
-    justify-content: space-between;
-    font-size: 0.85em;
-    white-space: nowrap;
-  }
-  .route-practice .meter {
-    display: none;
-  }
   .hr-side .notice-line,
-  .hr-side .bobbin-line {
-    padding-block: var(--s2);
+  .hr-side .bobbin-line,
+  .hr-side .dust-line {
+    padding-block: var(--s1);
+    line-height: 1.3;
   }
   .isle-card > p:not(.eyebrow) {
     line-height: 1.3;

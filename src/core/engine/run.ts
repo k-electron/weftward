@@ -184,12 +184,14 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     });
   }
 
-  /** Enough lines of the level's own plan have been typed, and the test is met. */
+  /**
+   * Enough lines of the level's own plan have been typed and the test is met, or the run is as long
+   * as it may be.
+   */
   function ran(knots: readonly Requirement[]): boolean {
-    const own = lines.length - coldTyped;
     const [fewest, most] = plan.settings.lines;
-    if (own >= most) return true;
-    if (own < fewest) return false;
+    if (lines.length >= most) return true;
+    if (lines.length - coldTyped < fewest) return false;
     const unmet = choice.filling
       ? knots.filter((r) => !r.met)
       : holding(phase, level, knots).filter((r) => r.kind !== 'runs');
@@ -386,7 +388,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     level,
     isle,
     mode,
-    length: { fewest: warmup + fewest, most: warmup + most, warmup },
+    length: { fewest: Math.min(warmup + fewest, most), most, warmup },
     nextLine() {
       if (result) return null;
       if (current && !current.done) return current.plan;

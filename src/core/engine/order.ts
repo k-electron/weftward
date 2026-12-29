@@ -40,8 +40,12 @@ function chooseKeys(
   if (choice === 'met') keys = met;
   else if (choice === 'new') keys = met.filter((k) => fresh.includes(k));
   else if (choice === 'old') keys = met.filter((k) => !fresh.includes(k));
-  else if (choice === 'known') keys = HOME.filter((k) => (record.keys[k]?.judged ?? 0) > 0);
-  else if (choice === 'weak') {
+  else if (choice === 'known') {
+    // A warm-up is for what was learned before: this level's new keys follow it until solid.
+    const typed = HOME.filter((k) => (record.keys[k]?.judged ?? 0) > 0);
+    const old = typed.filter((k) => !fresh.includes(k) || record.keys[k]?.solid);
+    keys = old.length > 1 ? old : typed;
+  } else if (choice === 'weak') {
     const weak = weakKeys(record);
     keys = met.filter((k) => weak.includes(k) || slow.has(k));
   } else keys = met.filter((k) => choice.includes(k));

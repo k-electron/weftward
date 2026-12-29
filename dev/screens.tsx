@@ -265,8 +265,20 @@ function result(who: string, p: Profile): CrossingResult | null {
     stars: { before: finished ? 1 : 0, after: finished ? 2 : gated ? 1 : 0 },
     gate: gated ? { level: 5, have: 6, need: 7 } : null,
   };
+  // S and D as they were, a few misses ago, so their keys fill on the screen.
+  const before = { ...p.learner.keys };
+  for (const [k, missed] of [
+    ['s', 4],
+    ['d', 6],
+  ] as const) {
+    const rec = before[k];
+    if (rec?.last.length && !finished) {
+      before[k] = { ...rec, solid: false, last: rec.last.map((ok, i) => ok && i >= missed) };
+    }
+  }
   return {
     summary,
+    before,
     dust: 46,
     weave: 512,
     bestLine: 168,

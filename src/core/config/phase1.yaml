@@ -14,7 +14,10 @@ phase:
   sitting_gap_hours: 4
   # The isle the learner has to reach before each idea is first shown, so a newcomer meets one at
   # a time. Screens read these; no rule of teaching does.
-  shows_from: { advisor: 2, marks: 2, story: 3, charms: 3, book: 5, total: 6, flavour: 7 }
+  shows_from: { advisor: 2, marks: 2, story: 3, charms: 3, book: 5, flavour: 7 }
+  # Crossings finished before the Pattern Book opens, with its page about the keys. From the isle
+  # `shows_from.book` names, it has every page.
+  book_after: 3
 
 recipes:
   cold:
@@ -67,6 +70,7 @@ defaults:
   # the run
   start: { use: cold }
   steps: [{}]
+  # The fewest lines after the warm-up, and the most in all, the warm-up's included.
   lines: [5, 10]
   opens: any time
   # reactions
@@ -102,6 +106,7 @@ levels:
     new: fj
     size: 12
     moves: { any: 1 }
+    lines: [5, 6]
     steps: [{ use: meet }, {}]
     when:
       rough: { size: 8, moves: { single: 1, any: 1 } }
@@ -151,7 +156,7 @@ levels:
     pass: { solid: new }
 
   5:
-    name: Any key, any order
+    name: All nine, mixed
     needs_stars: 7 # of the 12 below
     size: 24
     read: 0.3
@@ -190,7 +195,7 @@ levels:
     # Every word needs A, so it gets more of what the confused keys leave when there are words.
     steps: [{ lines: 2, read: 0 }, { lines: 3, extra: { a: 2.5 } }, { use: blend }]
     when:
-      no mix-ups: { lines: [4, 4], pass: { runs: 1 } }
+      no mix-ups: { lines: [5, 5], pass: { runs: 1 } }
     pass: { pairs: own, runs: 2 }
 
   8:

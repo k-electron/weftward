@@ -503,6 +503,7 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
       'behind',
       'sitting_gap_hours',
       'shows_from',
+      'book_after',
     ],
     'phase',
   );
@@ -537,15 +538,8 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
     mixupPairs: reader.number(raw.mixup_pairs, 'phase', 'mixup_pairs', 1),
     behind: reader.number(raw.behind, 'phase', 'behind'),
     sittingGapHours: reader.number(raw.sitting_gap_hours, 'phase', 'sitting_gap_hours'),
-    showsFrom: numbers('shows_from', [
-      'advisor',
-      'marks',
-      'story',
-      'charms',
-      'book',
-      'total',
-      'flavour',
-    ]),
+    showsFrom: numbers('shows_from', ['advisor', 'marks', 'story', 'charms', 'book', 'flavour']),
+    bookAfter: reader.number(raw.book_after, 'phase', 'book_after'),
   };
 }
 

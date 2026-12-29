@@ -210,13 +210,25 @@ export function confusedPairs(record: LearnerRecord): string[] {
     });
 }
 
+/**
+ * Keys weakest first: slipped, then not yet solid, then solid, each by the share of its latest
+ * tries that were right. The one order in which anything names a weak key.
+ */
+export function byWeakness(record: LearnerRecord, keys: readonly Key[] = ALL): Key[] {
+  const rank = (key: Key) => {
+    const k = record.keys[key];
+    const state = k?.slipped ? 0 : k?.solid ? 2 : 1;
+    return state + (k?.last.length ? rightOf(k.last) / k.last.length : 0) / 2;
+  };
+  return [...keys].sort((a, b) => rank(a) - rank(b));
+}
+
 /** Letter keys that have been typed and are not solid, weakest first. Never space. */
 export function weakKeys(record: LearnerRecord): Key[] {
-  const share = (k: KeyRecord) => (k.last.length === 0 ? 0 : rightOf(k.last) / k.last.length);
-  return Object.entries(record.keys)
-    .filter(([key, k]) => key !== ' ' && k.judged > 0 && !k.solid)
-    .sort(([, a], [, b]) => share(a) - share(b))
-    .map(([key]) => key);
+  return byWeakness(record).filter((key) => {
+    const k = record.keys[key];
+    return key !== ' ' && k !== undefined && k.judged > 0 && !k.solid;
+  });
 }
 
 const median = (values: readonly number[]): number => {

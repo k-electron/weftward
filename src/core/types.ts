@@ -320,6 +320,7 @@ export interface Run {
   /**
    * How many lines this crossing takes, warm-up lines included: it ends between `fewest` and
    * `most`, as soon as the level's test is met. `warmup` is how many come first with no help.
+   * The warm-up counts towards `most`, so it never makes a crossing longer than the level allows.
    */
   readonly length: { fewest: number; most: number; warmup: number };
   /** Whose text and scoring rules the crossing uses. */

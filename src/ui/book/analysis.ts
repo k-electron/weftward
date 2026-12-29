@@ -277,23 +277,9 @@ export function handShare(record: LearnerRecord, keys: readonly Key[]): HandShar
   };
 }
 
-export interface Progress {
-  solid: number;
-  kept: number;
-  /** Clean presses counted towards the total, each key capped at its share. */
-  practice: number;
-  practiceNeed: number;
-}
-
-export function phaseProgress(record: LearnerRecord): Progress {
-  const stats = keyStats(record);
-  return {
-    solid: stats.filter((s) => s.mark === 'solid' || s.mark === 'kept').length,
-    kept: stats.filter((s) => record.keys[s.key]?.kept).length,
-    practice: stats.reduce((n, s) => n + Math.min(s.total, BARS.total), 0),
-    practiceNeed: BARS.total * stats.length,
-  };
-}
+/** Keys that have held up after a rest: the lanterns. */
+export const keptCount = (record: LearnerRecord): number =>
+  ALL.filter((k) => record.keys[k]?.kept).length;
 
 export const share = (right: number, of: number): number => (of ? right / of : 0);
 export const percent = (x: number): string => `${Math.round(x * 100)}%`;

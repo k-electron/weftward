@@ -142,7 +142,8 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
   const stat = keyStat(p.learner, keyId);
   const strand = strandFor(keyId);
   const name = sentence(keyName(keyId));
-  const rough = roughKeys(p.learner).find((r) => r.key === keyId);
+  // Solid on fewer than it took to get there: still solid, and said as one thing.
+  const wobbly = p.learner.keys[keyId]?.solid === true && stat.right < BARS.solid;
   return (
     <section class="panel detail" aria-label={`${name} in detail`} aria-live="polite">
       <header>
@@ -165,9 +166,10 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
               Last {stat.of}: {stat.right} right first time
             </h4>
             <Strip verdicts={stat.strip} name={name} />
-            {rough && (
+            {wobbly && (
               <p class="wobbly">
-                Solid, but wobbly lately: {rough.right} right of its last {rough.of}.
+                Still solid, but it needs a touch-up: {stat.right} of its last {stat.of} right. It
+                stays solid unless it falls to {BARS.slipped} of {BARS.of}.
               </p>
             )}
           </div>
@@ -298,14 +300,11 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
           </div>
           {wobbly.length > 0 && (
             <p class="wobbly">
-              Solid but wobbly lately: {listed.format(wobbly)}. A few careful turns will steady{' '}
-              {wobbly.length === 1 ? 'it' : 'them'}.
+              Still solid, but in need of a touch-up: {listed.format(wobbly)}. A few careful turns
+              will steady {wobbly.length === 1 ? 'it' : 'them'}.
             </p>
           )}
-          <p class="muted small">
-            {SOLID_RULE} It loses that only if it falls to {BARS.slipped}. Kept means it held up on
-            a later visit.
-          </p>
+          <p class="muted small">{SOLID_RULE} Kept means it held up on a later visit.</p>
           <div class="chart-tools">
             <button
               type="button"
@@ -358,11 +357,13 @@ export function Book() {
   if (!p) return null;
   const { learner, runs } = p;
   const list = findings(learner, runs);
+  // It opens on the keys alone; the other pages come a few isles later.
+  const pages = shows(PHASE, learner).bookPages;
 
   return (
     <ReadingPage
       title="Pattern Book"
-      tools={<Tabs tabs={TABS} now={tab} onPick={setTab} label="Pattern Book pages" />}
+      tools={pages && <Tabs tabs={TABS} now={tab} onPick={setTab} label="Pattern Book pages" />}
     >
       {tab === 'keys' && <Keys p={p} list={list} start={start} />}
       {warning}

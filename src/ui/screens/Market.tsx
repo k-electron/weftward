@@ -375,7 +375,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
             </>
           )}
         </div>
-        <MoreBelow />
+        <MoreBelow key={tab} />
       </section>
       <KeyHint />
       {got && <Bought got={got} onDone={() => setGot(null)} />}

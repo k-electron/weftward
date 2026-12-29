@@ -13,13 +13,17 @@ export function shows(phase: Phase, record: LearnerRecord) {
     story: record.level >= phase.showsFrom.story,
     /** The three Weave marks on the thread. */
     marks: record.level >= phase.showsFrom.marks,
-    book: record.level >= phase.showsFrom.book,
+    /** The Pattern Book's pages past the one about keys. */
+    bookPages: record.level >= phase.showsFrom.book,
     /** Charm lore, rarity and the finer points of knots. */
     flavour: record.level >= phase.showsFrom.flavour,
     charms: record.level >= phase.showsFrom.charms,
     /** From the isle before the first star gate. */
     stars: record.level >= firstGate - 1,
-    /** The long practice count. */
-    total: record.level >= phase.showsFrom.total,
+    /** The long practice count: only once it is what stands before the end. */
+    total: record.checkPassed || record.level >= phase.levels.length,
   };
 }
+
+/** The Pattern Book opens to someone who has finished a few crossings. */
+export const bookOpen = (phase: Phase, crossings: number): boolean => crossings >= phase.bookAfter;

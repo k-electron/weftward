@@ -167,7 +167,7 @@ export function Almanac({ entry: asked, onClose }: { entry?: string; onClose?: (
   };
 
   return (
-    <ReadingPage title="Almanac" class="almanac" {...(onClose ? { onBack: onClose } : {})}>
+    <ReadingPage title="Rule book" class="almanac" {...(onClose ? { onBack: onClose } : {})}>
       <div class="almanac-grid">
         <nav class="panel toc" aria-label="Contents" ref={list}>
           {searching ? (
@@ -175,7 +175,7 @@ export function Almanac({ entry: asked, onClose }: { entry?: string; onClose?: (
               ref={search}
               class="field"
               type="search"
-              aria-label="Search the almanac"
+              aria-label="Search the rule book"
               placeholder="Type a word, then Enter"
               value={query}
               onInput={(e) => setQuery(e.currentTarget.value)}

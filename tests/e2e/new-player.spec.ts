@@ -38,7 +38,7 @@ test('a new player gets from the title to results by keyboard alone', async ({ p
   await expect(page.locator('.results-stars, .dust')).toHaveCount(0);
   await choose(page, /^Home$/);
   await onScreen(page, 'homerow');
-  await expect(page.locator('.stars, .route-progress, .hr-head .dust')).toHaveCount(0);
+  await expect(page.locator('.stars, .dust-line, .keyrow-stretch')).toHaveCount(0);
   expect(log.drafts).toEqual([]);
 });
 
