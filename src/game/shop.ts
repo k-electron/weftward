@@ -3,7 +3,7 @@
  * Every purchase function returns the same save when the purchase isn't allowed.
  */
 import { CHARMS, STARTER_CHARMS } from './charms.ts';
-import type { CharmId, Finish, GameSave, Haul, TownPiece } from './types.ts';
+import type { ByHeld, CharmId, Finish, GameSave, Haul, TownPiece } from './types.ts';
 
 export const TOWN: readonly TownPiece[] = [
   {
@@ -311,6 +311,16 @@ export function readByIsle(stored: unknown): Record<number, number> {
   );
 }
 
+/** The same, for each number of charms held on each isle. */
+export function readByHeld(stored: unknown): ByHeld {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {};
+  return Object.fromEntries(
+    Object.entries(stored)
+      .map(([isle, held]) => [isle, readByIsle(held)] as const)
+      .filter(([isle, held]) => Number.isInteger(Number(isle)) && Object.keys(held).length > 0),
+  );
+}
+
 /** The number held for this isle, or for the last one before it that has one. 0 = none. */
 export function latestFor(byIsle: Record<number, number> | undefined, level: number): number {
   for (let isle = level; isle > 0; isle--) {
@@ -324,9 +334,9 @@ export function latestFor(byIsle: Record<number, number> | undefined, level: num
 export function bankCrossing(
   save: GameSave,
   result: Pick<Haul, 'dust' | 'weave' | 'bestLine' | 'felled'> &
-    Partial<Pick<Haul, 'level' | 'opening' | 'rate'>>,
+    Partial<Pick<Haul, 'level' | 'opening' | 'rate' | 'heldBest'>>,
 ): GameSave {
-  const { level, opening, rate } = result;
+  const { level, opening, rate, heldBest = {} } = result;
   const most = (byIsle: Record<number, number> | undefined, isle: number, value: number) => ({
     ...byIsle,
     [isle]: Math.max(byIsle?.[isle] ?? 0, value),
@@ -343,6 +353,13 @@ export function bankCrossing(
       ? {}
       : {
           isleLine: most(save.isleLine, level, result.bestLine),
+          isleHeld: {
+            ...save.isleHeld,
+            [level]: Object.entries(heldBest).reduce(
+              (byHeld, [held, weave]) => most(byHeld, Number(held), weave),
+              save.isleHeld?.[level] ?? {},
+            ),
+          },
           ...(rate ? { isleRate: most(save.isleRate, level, rate) } : {}),
         }),
     ...(opening?.length ? { lastOpening: opening } : {}),

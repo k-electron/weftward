@@ -38,6 +38,7 @@ describe('readSave', () => {
     doc.game.dust = 72;
     doc.game.isleLine = { 2: 340, 4: 512 };
     doc.game.isleRate = { 2: 9 };
+    doc.game.isleHeld = { 4: { 0: 60, 2: 90 } };
     doc.game.lastOpening = ['pin-points'];
     const read = read10(JSON.parse(JSON.stringify(doc)));
     expect(read.ok && read.profile).toEqual(doc);

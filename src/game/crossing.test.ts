@@ -208,6 +208,22 @@ describe('a crossing', () => {
   });
 });
 
+describe('the size of a line', () => {
+  it('calls no line a new best on a first visit, and can call a poor one small', () => {
+    const sizes = (more: Partial<CrossingOptions>, accuracy: number) => {
+      const crossing = createCrossing(options(more));
+      const rng = createRng(5);
+      return Array.from({ length: 6 }, () => {
+        const line = makeLine(rng, 1);
+        const events = typeLine(crossing, line, typeText(rng, line.text, { ...typist, accuracy }));
+        return events.find((e) => e.type === 'pull')?.size;
+      });
+    };
+    expect(sizes({}, 0.95)).not.toContain('best');
+    expect(sizes({ bestLine: 500, held: { 1: { 0: 500 } } }, 0.3)).toContain('small');
+  });
+});
+
 describe('the marks', () => {
   it('only ever fill, ring once each, and are not there with nothing to go by', () => {
     const crossing = createCrossing(options({ level: 2, rate: 20, fewest: 4 }));

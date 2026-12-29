@@ -34,8 +34,8 @@ export interface Loom {
   press(reply: PressReply, expected: Key, hit: string): LoomPress;
   /** A moved hand reached for this letter, so it earns nothing and breaks nothing. */
   handMoved(index: number): void;
-  /** `bestBefore` is the best line on this isle from earlier crossings, for the pull's size. */
-  lineEnd(score: LineScore, bestBefore?: number): LoomPull;
+  /** The pull's size goes by `record` and `bar`, from earlier lines: see `pullSize`. */
+  lineEnd(score: LineScore, record?: number, bar?: number): LoomPull;
   /** Extra share of moths the held charms call for. */
   swarm(): number;
 }
@@ -215,7 +215,7 @@ export function createLoom(weakestKey: Key | null): Loom {
       return out;
     },
 
-    lineEnd(score, bestBefore = 0) {
+    lineEnd(score, record = 0, bar = 0) {
       const events: GameEvent[] = [];
       const ctx = context({ score });
       fire('line', ctx, events);
@@ -228,7 +228,8 @@ export function createLoom(weakestKey: Key | null): Loom {
         times,
         weave,
         fullyClean: missed.size === 0,
-        size: pullSize(weave, Math.max(bestBefore, state.bestLine)),
+        // An isle not crossed before has no best to beat.
+        size: pullSize(weave, record > 0 ? Math.max(record, state.bestLine) : 0, bar),
       });
       state.weave += weave;
       state.bestLine = Math.max(state.bestLine, weave);

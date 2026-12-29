@@ -33,7 +33,6 @@ export function Score({ view }: { view: CrossingView }) {
           {pull.factors.map((f, i) => (
             <Times key={`${pull.id}-${f.name}`} factor={f} beat={i} />
           ))}
-          {/* One piece, so a narrow window never splits "=" from its answer. */}
           <div class="score-total" key={pull.id} style={{ '--beat': pull.factors.length }}>
             <span class="score-op">=</span>
             <div class="score-part weave">
@@ -105,7 +104,7 @@ export function Thread({ view }: { view: CrossingView }) {
   /** The last mark stands near the end, with a little thread past it. */
   const along = (weave: number) => Math.min(100, (weave / (marks?.at.at(-1) ?? 1)) * 92);
   return (
-    <div class={early ? 'thread early' : 'thread'}>
+    <div class={early ? 'top-thread early' : 'top-thread'}>
       {marks && (
         <div class="weave-line" role="img" aria-label={`Marks passed: ${marks.passed} of 3`}>
           <b style={{ width: `${along(marks.filled)}%` }} />

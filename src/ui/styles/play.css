@@ -224,7 +224,7 @@
   width: min(30rem, calc(100vw - 36rem));
 }
 /* The thread along the top: a stitch a line, and the Weave above them on its way to three marks. */
-.thread {
+.top-thread {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -240,7 +240,7 @@
 .stitches i.now {
   background: #efe6d299;
 }
-.thread.early .stitches i:not(.sewn) {
+.top-thread.early .stitches i:not(.sewn) {
   background: #e6b54973;
   animation: spared 900ms var(--ease);
 }
@@ -371,17 +371,23 @@
   margin: 0;
   font-weight: 700;
 }
+/*
+ * One row in fixed places: each side of the sum and the answer have their room from the start, so
+ * nothing moves when a number grows or the answer arrives. Multipliers run on to the right.
+ */
 .score {
+  --part: 3.6rem;
+  --op: 1rem;
+  --answer: 7rem;
+  --gap: var(--s4);
   position: absolute;
   left: 50%;
   translate: -50% 0;
   bottom: calc(100% - var(--line-y) + 80px * var(--text-scale) + var(--half));
   display: flex;
-  justify-content: center;
   align-items: flex-start;
-  gap: var(--s4);
-  min-width: 26rem;
-  padding: var(--s2) var(--s6);
+  gap: var(--gap);
+  width: calc(2 * var(--part) + 2 * var(--op) + var(--answer) + 4 * var(--gap));
   /* The same dim pool as the words, so the sum reads while the sky is being woven. */
   background: radial-gradient(closest-side, #141c33eb 60%, #141c3300);
   white-space: nowrap;
@@ -389,13 +395,15 @@
 }
 .score-total {
   display: flex;
+  flex: none;
   gap: inherit;
 }
 .score-part {
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
-  min-width: 3.6rem;
+  min-width: var(--part);
   line-height: 1;
 }
 .score-part b {
@@ -417,6 +425,9 @@
   color: var(--weld);
 }
 .score-op {
+  flex: none;
+  width: var(--op);
+  text-align: center;
   font: 700 calc(24px * var(--ui-scale)) / calc(38px * var(--ui-scale)) var(--font-type);
   color: var(--linen-dim);
 }
@@ -435,6 +446,7 @@
 }
 .score-factor {
   display: flex;
+  flex: none;
   gap: inherit;
   animation: beat-in 260ms calc(var(--beat) * 180ms) var(--ease) backwards;
 }
@@ -487,34 +499,12 @@
   animation: ring 900ms calc(var(--beat) * 180ms + 160ms) var(--ease) both;
 }
 
-/* Where the sum takes two rows there is no room above: what charms add goes beside its number. */
-@media (max-width: 1150px) {
-  .paid {
-    top: 0;
-    bottom: auto;
-    left: calc(50% + 1.1em);
-  }
-  .score.pulled .paid {
-    display: none;
-  }
-}
-
-/*
- * A narrower window: the sum keeps between the knots and the isle, smaller, and takes a second row
- * where one won't hold it.
- */
+/* A narrower window: the same row, smaller. */
 @media (max-width: 1400px) {
   .score {
-    left: calc(var(--s5) + 15.5rem * var(--ui-scale) + var(--s3));
-    right: 40%;
-    translate: none;
-    min-width: 0;
-    flex-wrap: wrap;
-    gap: var(--s2) var(--s3);
-    padding-inline: 0;
-  }
-  .score-part {
-    min-width: 2.6rem;
+    --part: 2.8rem;
+    --answer: 5rem;
+    --gap: var(--s3);
   }
   .score-part b {
     font-size: 26px;
@@ -1168,8 +1158,6 @@ html[data-motion="reduced"] .ch.wrong-b::before {
     width: min(30rem, 100vw - 18rem);
   }
   .score {
-    left: 0;
-    right: 0;
     bottom: calc(100% - var(--line-y) + var(--type) * 0.75 + 44px + var(--half));
   }
   .message {

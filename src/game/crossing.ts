@@ -4,9 +4,18 @@ import type { Key, Requirement } from '../core/types.ts';
 import { CHARMS, charmById, STARTER_CHARMS } from './charms.ts';
 import { createLoom } from './loom.ts';
 import { createSwarm } from './moths.ts';
-import { filledBy, MARK_DUST, marksFor } from './pull.ts';
+import { barFor, filledBy, MARK_DUST, marksFor } from './pull.ts';
 import { TOWN } from './shop.ts';
-import type { Charm, CharmId, Crossing, GameEvent, MothFell, Rarity, TownPiece } from './types.ts';
+import type {
+  ByHeld,
+  Charm,
+  CharmId,
+  Crossing,
+  GameEvent,
+  MothFell,
+  Rarity,
+  TownPiece,
+} from './types.ts';
 
 export interface CrossingOptions {
   level: number;
@@ -22,8 +31,10 @@ export interface CrossingOptions {
   finalIsle?: boolean;
   /** A replay: its knots send nobody off, so there is no `allLoose`. */
   practice?: boolean;
-  /** The best line so far on this isle, or on the last one for a first visit. */
+  /** The best line on this isle from earlier crossings. 0 or absent on a first visit. */
   bestLine?: number;
+  /** The best lines by charms held, from earlier crossings. */
+  held?: ByHeld;
   /** The fewest lines this crossing can take, warm-up included: what the marks are set for. */
   fewest?: number;
   /** Best Weave a line so far, to set the marks from. Omit for a crossing with none. */
@@ -69,6 +80,9 @@ export function createCrossing(opts: CrossingOptions): Crossing {
   let saidAllLoose = false;
   const fewest = opts.fewest ?? 0;
   const marks = opts.rate && fewest > 0 ? marksFor(opts.rate, fewest) : null;
+  /** Earlier bests by charms held, with this crossing's lines added as they are woven. */
+  const lines: ByHeld = { ...opts.held, [level]: { ...opts.held?.[level] } };
+  const heldBest: Record<number, number> = {};
   const lineWeaves: number[] = [];
   /** What was dealt last: it comes round again only when there is nothing else. */
   let dealt = new Set<CharmId>(opts.lastOpening);
@@ -173,7 +187,13 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     },
 
     lineEnd(score, before, after, last = false) {
-      const out = loom.lineEnd(score, opts.bestLine);
+      const held = loom.state.charms.length;
+      const out = loom.lineEnd(score, opts.bestLine, barFor(lines, level, held));
+      heldBest[held] = Math.max(heldBest[held] ?? 0, out.weave);
+      (lines[level] as Record<number, number>)[held] = Math.max(
+        lines[level]?.[held] ?? 0,
+        out.weave,
+      );
       const events = out.events;
       const caught = swarm.pull(out.weave);
       const dustTimes = out.dustTimes * times();
@@ -250,6 +270,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
         dust,
         weave,
         bestLine,
+        heldBest,
         felled,
         rate:
           fewest > 0 && lineWeaves.length >= fewest ? filledBy(lineWeaves, fewest) / fewest : null,

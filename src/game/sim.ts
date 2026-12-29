@@ -155,6 +155,7 @@ export interface CrossingRun {
   dust: number;
   weave: number;
   lines: number[];
+  heldBest: Record<number, number>;
   spawned: number;
   felled: number;
   /** Marks passed on the thread. */
@@ -184,7 +185,8 @@ export function runCrossing(opts: {
     keysInPlay: keys,
     weakestKey,
     fewest: FEWEST,
-    bestLine: latestFor(save.isleLine, level),
+    bestLine: save.isleLine?.[level] ?? 0,
+    ...(save.isleHeld ? { held: save.isleHeld } : {}),
     rate: latestFor(save.isleRate, level),
   });
   const lines: number[] = [];
@@ -218,6 +220,7 @@ export function runCrossing(opts: {
   return {
     dust: result.dust,
     weave: result.weave,
+    heldBest: result.heldBest,
     lines,
     spawned,
     felled: result.felled,
@@ -269,6 +272,7 @@ export function runPhases(
     save = bankCrossing(save, {
       level,
       rate: run.rate,
+      heldBest: run.heldBest,
       dust: run.dust,
       weave: run.weave,
       bestLine: Math.max(...run.lines),

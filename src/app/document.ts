@@ -4,7 +4,7 @@ import { ALL } from '../core/layout.ts';
 import { DEFAULT_BARS, newRecord } from '../core/learner/record.ts';
 import type { KeyRecord, LearnerRecord, LooseEnd, Verdicts } from '../core/types.ts';
 import { CHARMS, RETIRED } from '../game/charms.ts';
-import { FINISHES, newGameSave, readByIsle, TOWN } from '../game/shop.ts';
+import { FINISHES, newGameSave, readByHeld, readByIsle, TOWN } from '../game/shop.ts';
 import type { GameSave } from '../game/types.ts';
 import { PROFILE_VERSION, type Profile, type RunLog, type Settings } from './profile.ts';
 
@@ -200,6 +200,7 @@ function gameSave(v: Obj): GameSave {
     crossings: whole(v.crossings),
     isleLine: readByIsle(v.isleLine),
     isleRate: readByIsle(v.isleRate),
+    isleHeld: readByHeld(v.isleHeld),
     lastOpening: known(v.lastOpening, CHARMS),
     pages: known(v.pages, PAGES),
     read: unique(items(v.read, isId)).slice(0, MOST.read),

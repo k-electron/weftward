@@ -130,7 +130,10 @@ export type GameEvent =
   | { type: 'mark'; index: number; dust: number }
   | { type: 'handMoved' };
 
-/** A line's Weave against the player's own best line on the isle. */
+/** The best line made on each isle while holding each number of charms. */
+export type ByHeld = Record<number, Record<number, number>>;
+
+/** A line's Weave against the player's own best lines on the isle. */
 export type PullSize = 'small' | 'good' | 'near' | 'best';
 
 /** The three marks on the thread, fixed for a crossing. */
@@ -200,6 +203,8 @@ export interface Haul {
   dust: number;
   weave: number;
   bestLine: number;
+  /** This crossing's best line for each number of charms held. */
+  heldBest: Record<number, number>;
   felled: number;
   /** Weave a line over the lines the marks count, or null if the crossing was too short to say. */
   rate: number | null;
@@ -251,6 +256,8 @@ export interface GameSave {
   /** The best single line, and the best Weave a line over a crossing, on each isle. */
   isleLine?: Record<number, number>;
   isleRate?: Record<number, number>;
+  /** The best line on each isle for each number of charms held, which pulls are judged by. */
+  isleHeld?: ByHeld;
   /** Dust just given back for charms that are no longer sold, until the player has been told. */
   refund?: number;
   /** The charms first dealt last crossing. */

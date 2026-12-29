@@ -2,14 +2,33 @@
  * How big a pull is, and where the thread's marks go. Both are set from the player's own past, so
  * a good line feels good on any isle and with any charms.
  */
-import type { Marks, PullSize } from './types.ts';
+import type { ByHeld, Marks, PullSize } from './types.ts';
 
-/** `best` is the player's best line here so far; 0 where there is nothing to compare with. */
-export function pullSize(weave: number, best: number): PullSize {
-  if (best <= 0) return 'good';
-  if (weave > best) return 'best';
-  if (weave >= best * 0.85) return 'near';
-  return weave >= best * 0.5 ? 'good' : 'small';
+/** Shares of the bar a line has to reach to be good, and to be near the best. */
+const GOOD = 0.45;
+const NEAR = 0.98;
+
+/**
+ * `record` is the best line on this isle outright: only beating it is a new best. `bar` is the best
+ * made holding as many charms as now, which is what a line can fairly be judged against. 0 where
+ * there is nothing to compare with.
+ */
+export function pullSize(weave: number, record: number, bar: number): PullSize {
+  if (record > 0 && weave > record) return 'best';
+  if (bar <= 0) return 'good';
+  if (weave >= bar * NEAR) return 'near';
+  return weave >= bar * GOOD ? 'good' : 'small';
+}
+
+/** The best line with `held` charms on this isle, else with fewer, else on an earlier one. */
+export function barFor(lines: ByHeld, isle: number, held: number): number {
+  for (let at = isle; at > 0; at--) {
+    for (let n = held; n >= 0; n--) {
+      const found = lines[at]?.[n];
+      if (found) return found;
+    }
+  }
+  return 0;
 }
 
 /** Shares of the best-ever Weave a line: comfortable, usual, and the third just past the best. */
