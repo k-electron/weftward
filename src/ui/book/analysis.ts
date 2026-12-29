@@ -269,4 +269,4 @@ export const percent = (x: number): string => `${Math.round(x * 100)}%`;
 
 /** The bottom of a share axis: a clean step below the lowest point, so small changes still show. */
 export const shareFloor = (values: readonly number[]): number =>
-  Math.max(0, Math.floor((Math.min(1, ...values) - 0.05) * 4) / 4);
+  Math.max(0, Math.floor((Math.min(1, ...values) - 0.05) * 5) / 5);

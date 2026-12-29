@@ -4,6 +4,7 @@ import { audio, profile, updateProfile } from '../../app/store.ts';
 import { ALMANAC, almanacEntry, type Block, type Entry, SECTIONS } from '../../content/almanac.ts';
 import { PAGES } from '../../content/pages.ts';
 import { HomeKeys } from '../components/HomeKeys.tsx';
+import { MoreBelow } from '../components/MoreBelow.tsx';
 import { ReadingPage } from '../components/ReadingPage.tsx';
 import { useQuietScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
@@ -258,6 +259,7 @@ export function Almanac({ entry: asked }: { entry?: string }) {
               </div>
             </div>
           )}
+          <MoreBelow />
         </article>
       </div>
     </ReadingPage>

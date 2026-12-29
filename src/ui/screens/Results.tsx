@@ -14,6 +14,7 @@ import { PHASE } from '../book/phase.ts';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
 import { Meter } from '../components/Meter.tsx';
+import { MoreBelow } from '../components/MoreBelow.tsx';
 import { setOut, waitsForRest } from '../components/play.ts';
 import { Stars } from '../components/Stars.tsx';
 import { useCountUp } from '../components/useCountUp.ts';
@@ -241,6 +242,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
             </section>
           )}
         </div>
+        <MoreBelow />
       </div>
 
       <nav class="results-actions" aria-label="Where next">

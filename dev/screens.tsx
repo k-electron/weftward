@@ -185,7 +185,9 @@ function mid(level: number, stars: Record<number, number>): Profile {
 
 function done(): Profile {
   const p = mid(10, {});
-  const keys = Object.fromEntries(ALL.map((k) => [k, key(19, { kept: true }, 'k', 340)]));
+  const keys = Object.fromEntries(
+    ALL.map((k) => [k, key(19, { kept: true }, k === 'k' ? 'j' : 'k', 340)]),
+  );
   return {
     ...p,
     learner: {
@@ -243,6 +245,7 @@ function result(who: string, p: Profile): CrossingResult | null {
       : gated
         ? [
             knot('solid:new', 'A and ; are solid', true, 2, 2),
+            knot('moves', 'Every same-hand move is coming along', false, 19, 24, ['s>d']),
             knot('unslipped', 'No older key has slipped', true, 1, 1),
           ]
         : [

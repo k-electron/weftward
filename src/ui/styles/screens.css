@@ -226,6 +226,33 @@
   flex: none;
 }
 
+.more-below {
+  position: sticky;
+  z-index: 3;
+  bottom: 0;
+  flex: none;
+  align-self: flex-end;
+  background: var(--walnut);
+  box-shadow:
+    0 0 0 2px #efe6d240,
+    0 4px 14px #000c;
+}
+/* So whatever takes focus is scrolled clear of the button. */
+.entry,
+.reading-body,
+.results-body {
+  scroll-padding-bottom: 3.5rem;
+}
+.more-below[hidden] {
+  display: none;
+}
+.reading-body > .more-below {
+  width: auto;
+}
+.results-body > .more-below {
+  width: auto;
+}
+
 /* ------------------------------------------------------------------ Homerow */
 
 .homerow {
@@ -474,6 +501,7 @@
   font-weight: 700;
 }
 .market-body {
+  scroll-padding-block: var(--s3);
   min-height: 0;
   flex: 1;
   padding: var(--s1) var(--s2) var(--s3);
@@ -666,8 +694,6 @@
   align-items: center;
   gap: var(--s3);
   padding: var(--s2) var(--s5) var(--s5);
-  /* A soft edge says there is more below. */
-  mask-image: linear-gradient(#000 calc(100% - 28px), #0000);
 }
 .results-body > * {
   width: min(960px, 100%);
@@ -1291,7 +1317,6 @@
 }
 .entry {
   display: flex;
-  width: clamp(330px, 30vw, 430px);
   min-height: 0;
   flex-direction: column;
   gap: var(--s3);
@@ -1551,6 +1576,48 @@
   .hr-menu .btn {
     min-height: 2.2em;
     padding-block: var(--s1);
+  }
+}
+
+@media (max-height: 720px) {
+  .results-head {
+    padding-top: var(--s3);
+  }
+  .results-body {
+    gap: var(--s2);
+    font-size: 0.92em;
+  }
+  .results-body .card {
+    padding-block: var(--s2);
+  }
+  .tally li {
+    padding-block: var(--s2);
+  }
+  .tally strong {
+    font-size: 1.5rem;
+  }
+  .results-grid {
+    columns: 2 300px;
+  }
+  .results-grid > section {
+    margin-bottom: var(--s2);
+    padding: var(--s2) var(--s4);
+  }
+  .route-progress {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    font-size: 0.85em;
+    white-space: nowrap;
+  }
+  .route-practice .meter {
+    display: none;
+  }
+  .hr-side .notice-line,
+  .hr-side .bobbin-line {
+    padding-block: var(--s2);
+  }
+  .isle-card > p:not(.eyebrow) {
+    line-height: 1.3;
   }
 }
 

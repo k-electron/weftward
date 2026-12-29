@@ -17,7 +17,7 @@ export function waitsForRest(record: LearnerRecord, now = clock.now()): boolean 
 export const gateFor = (record: LearnerRecord): StarGate | null => starGate(PHASE, record);
 
 /** Whether playing the current level for real is possible right now. */
-export const canAdvance = (record: LearnerRecord): boolean =>
+const canAdvance = (record: LearnerRecord): boolean =>
   !record.phaseDone && !gateFor(record) && !waitsForRest(record);
 
 /** Sets out. The current level counts; every other one is practice. */

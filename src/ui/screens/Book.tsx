@@ -1,5 +1,5 @@
 /** The Pattern Book: what to work on next, and the record behind it. */
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { Profile } from '../../app/profile.ts';
 import { audio, go, profile } from '../../app/store.ts';
 import { isleFor } from '../../content/isles.ts';
@@ -36,9 +36,10 @@ import {
   hasEvidence,
   judgedPresses,
 } from '../book/findings.ts';
-import { SKILL_LEVEL } from '../book/phase.ts';
+import { introLevel, SKILL_LEVEL } from '../book/phase.ts';
 import { MarkShape } from '../components/MarkShape.tsx';
 import { Meter } from '../components/Meter.tsx';
+import { setOut } from '../components/play.ts';
 import { ReadingPage } from '../components/ReadingPage.tsx';
 import { Tabs } from '../components/Tabs.tsx';
 import { useQuietScene } from '../components/useScene.ts';
@@ -53,16 +54,6 @@ const TABS = [
 ] as const;
 
 type Tab = (typeof TABS)[number]['id'];
-
-/** Older isles replay as practice. The one you're on is played for real. */
-function practise(record: LearnerRecord, level: number): void {
-  audio.value?.ui('choose');
-  go(
-    level < record.level || record.phaseDone
-      ? { name: 'crossing', practiceLevel: level }
-      : { name: 'crossing' },
-  );
-}
 
 function FindingCard({
   finding,
@@ -83,7 +74,7 @@ function FindingCard({
         type="button"
         class={`btn ${lead ? 'btn-primary' : ''}`}
         data-nav
-        onClick={() => practise(record, finding.level)}
+        onClick={() => setOut(record, finding.level)}
       >
         Practise at {isle}
       </button>
@@ -150,7 +141,12 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
         <p class="muted">Your {strand?.finger}</p>
       </header>
       {stat.judged === 0 ? (
-        <p>You have not typed {name} yet. It joins on a later isle, or on your first crossing.</p>
+        <p>
+          You have not typed {name} yet.{' '}
+          {introLevel(keyId) > p.learner.level
+            ? `It joins at ${isleFor(introLevel(keyId))?.name}, isle ${introLevel(keyId)}.`
+            : 'It comes up on your next crossing.'}
+        </p>
       ) : (
         <>
           <div>
@@ -300,6 +296,10 @@ function HandTiles({ record }: { record: LearnerRecord }) {
 export function Book() {
   const [tab, setTab] = useState<Tab>('keys');
   useQuietScene();
+  // A new tab starts at its top.
+  useEffect(() => {
+    document.querySelector('.reading-body')?.scrollTo(0, 0);
+  }, [tab]);
   useScreenFocus();
   const p = profile.value;
   if (!p) return null;

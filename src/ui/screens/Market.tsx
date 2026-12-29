@@ -211,7 +211,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
         <p class="market-said" role="status">
           {said}
         </p>
-        <div class="market-body scroll">
+        <div class="market-body scroll" key={tab}>
           {tab === 'charms' && (
             <>
               <h2 class="shelf">To unlock</h2>

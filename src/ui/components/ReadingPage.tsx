@@ -1,6 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { audio, back } from '../../app/store.ts';
 import { KeyHint } from './KeyHint.tsx';
+import { MoreBelow } from './MoreBelow.tsx';
 
 interface Props {
   title: string;
@@ -30,7 +31,10 @@ export function ReadingPage({ title, tools, children, class: extra }: Props) {
         <h1 class="reading-title">{title}</h1>
         {tools}
       </header>
-      <div class="reading-body scroll">{children}</div>
+      <div class="reading-body scroll">
+        {children}
+        <MoreBelow />
+      </div>
       <KeyHint />
     </main>
   );
