@@ -25,11 +25,18 @@ import { keyMark, keyName, MARK_LABEL } from '../book/analysis.ts';
 import { DataTable } from '../book/Figure.tsx';
 import { PHASE } from '../book/phase.ts';
 import { better, keyShares, nextUp, waitingWords } from '../book/story.ts';
-import { checkAhead, checkWords } from '../components/check.ts';
+import { checkAhead, checkWords, visitAhead, visitWords } from '../components/check.ts';
 import { Dialog } from '../components/Dialog.tsx';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
-import { knotCount, knotShort, oldKnots, openKnots } from '../components/knotwords.ts';
+import {
+  asksSolid,
+  knotCount,
+  knotShort,
+  oldKnots,
+  openKnots,
+  SOLID_RULE,
+} from '../components/knotwords.ts';
 import { Meter } from '../components/Meter.tsx';
 import { MoreBelow } from '../components/MoreBelow.tsx';
 import { offeredIsle, setOut, waitsForRest } from '../components/play.ts';
@@ -60,7 +67,7 @@ function dueCard(p: Profile, summary: RunSummary): TutorialStep | null {
     [summary.carried.length > 0, 'first-loose-end'],
   ];
   for (const [now, trigger] of due) {
-    const step = now ? tutorialSteps(trigger, p.game.tips)[0] : undefined;
+    const step = now ? tutorialSteps(PHASE, trigger, p.game.tips)[0] : undefined;
     if (step) return step;
   }
   return null;
@@ -175,6 +182,7 @@ function KeyTable({ p, summary }: { p: Profile; summary: RunSummary }) {
   return (
     <section>
       <h3>Your keys this crossing</h3>
+      <p class="muted small">{SOLID_RULE}</p>
       <DataTable head={['Key', 'Right first time, without help', 'Now']} rows={rows} />
     </section>
   );
@@ -272,14 +280,17 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   useScreenFocus(card === null, true);
 
   const guardian = isle?.guardian.name ?? 'The guardian';
-  const under = subline(summary, guardian, result.guardianLeft, said.better.text);
+  const news = said.better.text;
+  const under = subline(summary, guardian, result.guardianLeft, news, isle?.mended);
   const knots = openKnots(summary.requirements, oldKnots(p.runs, summary.isle));
   const tied = knots.filter((r) => !r.met);
   const retied = retiedWords(result.retied);
   const check = checkAhead(p.learner);
   const page = open.story ? PAGES.find((pg) => pg.id === result.page) : undefined;
   const { gate } = summary;
-  const resting = waitsForRest(p.learner);
+  const visit = visitAhead(p.learner);
+  // Nothing more today gets anywhere: the check is resting, or only another visit is owed.
+  const resting = waitsForRest(p.learner) || visit?.open === false;
   const done = p.learner.phaseDone;
   const onward = !gate && !resting && !done;
   const replay = summary.isle !== p.learner.level || done;
@@ -320,6 +331,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
 
           <p class="results-next">{next}</p>
           {waiting && <p class="results-note">{checkWords(waiting)}</p>}
+          {visit && <p class="results-note">{visitWords(visit)}</p>}
 
           {onward ? (
             <button
@@ -381,6 +393,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
                   <Knot key={k.id} knot={k} />
                 ))}
               </ul>
+              {asksSolid(knots) && <p class="muted small">{SOLID_RULE}</p>}
             </section>
           )}
 

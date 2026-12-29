@@ -1,5 +1,5 @@
 /** A crossing. The words come first: everything else keeps to the edges and holds still. */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { type Session, session, startSession } from '../../app/crossing.ts';
 import { profile, stage } from '../../app/store.ts';
 import type { CrossingView, Note } from '../../app/view.ts';
@@ -81,7 +81,7 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
   // "Keep going" is picked from the start, so Space does what the legend says. Someone still typing
   // the line is held off by the quiet gate, and at worst goes back to it.
   const first = useRef<HTMLButtonElement>(null);
-  useEffect(() => first.current?.focus(), []);
+  useLayoutEffect(() => first.current?.focus(), []);
   const up = notices();
   return (
     <div
@@ -159,7 +159,7 @@ function Best({ best, weave }: { best: number; weave: number }) {
   );
 }
 
-export function Play({ practiceLevel }: { practiceLevel?: number }) {
+export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?: readonly Key[] }) {
   const run = session.value;
   /** The almanac is laid over the crossing, so the sky behind it stays as it was. */
   const [reading, setReading] = useState(false);
@@ -168,8 +168,8 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
     if (!reading) from.current?.focus();
   }, [reading]);
   useEffect(() => {
-    if (!session.value) startSession(practiceLevel);
-  }, [practiceLevel]);
+    if (!session.value) startSession(practiceLevel, focus);
+  }, [practiceLevel, focus]);
 
   const canvas = stage.value;
   useEffect(() => {

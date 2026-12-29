@@ -71,7 +71,7 @@ export type KindName = keyof typeof KINDS;
 
 /** Chance of the right key with help in view. */
 const HELPED = 0.97;
-/** Swaps wear off by this each time the two keys are typed side by side. */
+/** How much a confusion fades whenever its two keys turn up next to each other. */
 const WEARS = 0.97;
 
 export interface Typist {

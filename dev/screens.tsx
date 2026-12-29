@@ -169,12 +169,9 @@ function mid(level: number, stars: Record<number, number>): Profile {
     game: {
       ...p.game,
       dust: 340,
-      dustEver: 900,
       town: ['lamp', 'well', 'dye-vats'],
       finishes: [...p.game.finishes, 'sail-weld', 'thread-madder'],
       bestLine: 212,
-      bestWeave: 900,
-      felled: 140,
       crossings: 14,
       pages: ['page-one-word', 'page-great-loom', 'page-selvage', 'page-copy-book'],
     },

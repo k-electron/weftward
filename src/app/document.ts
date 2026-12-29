@@ -185,14 +185,11 @@ function gameSave(v: Obj): GameSave {
   }
   return {
     dust: whole(v.dust),
-    dustEver: whole(v.dustEver),
     charmsKnown: known(v.charmsKnown, CHARMS, fresh.charmsKnown),
     town: known(v.town, TOWN),
     finishes,
     worn: { sail: wearing('sail'), hull: wearing('hull'), thread: wearing('thread') },
-    bestWeave: whole(v.bestWeave),
     bestLine: whole(v.bestLine),
-    felled: whole(v.felled),
     crossings: whole(v.crossings),
     isleBest: readIsleBest(v.isleBest),
     lastOpening: known(v.lastOpening, CHARMS),

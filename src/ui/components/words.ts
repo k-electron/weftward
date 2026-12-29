@@ -81,19 +81,25 @@ export function subline(
   guardian: string,
   guardianLeft: boolean,
   news = '',
+  /** What became of the isle, for when its guardian has gone. */
+  mendedLine = '',
 ): string {
   if (summary.outcome === 'phase done') return 'Every key is yours. Phase 1 is complete.';
-  const mended = news ? `${news}. The isle is mended.` : 'The isle is mended.';
+  const mended = news ? `${news}. ${mendedLine}` : mendedLine;
   if (replayed(summary)) return guardianLeft ? mended : '';
   if (summary.outcome === 'travels on') return 'What is not finished yet comes with you.';
-  const stays = `${guardian} stays until every key has ${BARS.total} clean presses`;
+  // With the presses all in, only the visits are left, and more typing today won't add one.
+  const short = summary.requirements.some((r) => r.kind === 'total' && !r.met);
+  const stays = short
+    ? `${guardian} stays until every key has ${BARS.total} clean presses`
+    : `${guardian} stays until you have practised on ${BARS.sittings} separate visits`;
   // Filling the total: the check is passed, and this is all that is left.
   if (summary.isle !== summary.level) return `${stays}.`;
   if (summary.outcome !== 'passed')
     return summary.mode === 'level' ? leftWords(summary.requirements) : '';
   // The guardian has the headline, so what the learner did to earn it goes here.
   if (guardianLeft) return mended;
-  return `${stays}, on ${BARS.sittings} visits or more.`;
+  return short ? `${stays}, on ${BARS.sittings} visits or more.` : `${stays}.`;
 }
 
 /** Knots that showed loose during the crossing and were tight again at the end. */
@@ -108,16 +114,18 @@ export function retiedWords(knots: readonly Requirement[]): string {
 export function changeWords(summary: RunSummary): string[] {
   const kept = new Set(summary.newlyKept);
   return [
-    ...summary.newlyKept.map((k) => `${keyName(k)} is now kept. It held up after a rest.`),
+    ...summary.newlyKept.map((k) =>
+      sentence(`${keyName(k)} is now kept. It held up after a rest.`),
+    ),
     ...summary.changes
       .filter((c) => !(c.to === 'solid' && kept.has(c.key)))
       .map((c) => {
-        if (c.to === 'solid') return `${keyName(c.key)} is now solid.`;
+        if (c.to === 'solid') return sentence(`${keyName(c.key)} is now solid.`);
         if (c.from === 'solid')
-          return `${keyName(c.key)} has come loose. It goes into your next lines.`;
+          return sentence(`${keyName(c.key)} has come loose. It goes into your next lines.`);
         return c.to === 'settling'
-          ? `${keyName(c.key)} is settling.`
-          : `${keyName(c.key)} is new again.`;
+          ? sentence(`${keyName(c.key)} is settling.`)
+          : sentence(`${keyName(c.key)} is new again.`);
       }),
     ...summary.tiedOff.map((e) => `Tied off: ${looseWords(e)}.`),
     ...summary.carried.map((e) => `Comes with you: ${looseWords(e)}, by isle ${e.dueLevel}.`),

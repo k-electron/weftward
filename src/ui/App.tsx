@@ -31,7 +31,10 @@ function Current() {
       return <Market {...(at.tab ? { tab: at.tab } : {})} />;
     case 'crossing':
       return (
-        <Play {...(at.practiceLevel === undefined ? {} : { practiceLevel: at.practiceLevel })} />
+        <Play
+          {...(at.practiceLevel === undefined ? {} : { practiceLevel: at.practiceLevel })}
+          {...(at.focus === undefined ? {} : { focus: at.focus })}
+        />
       );
     case 'results':
       return <Results />;
@@ -42,7 +45,7 @@ function Current() {
     case 'almanac':
       return <Almanac {...(at.entry ? { entry: at.entry } : {})} />;
     case 'settings':
-      return <SettingsScreen />;
+      return <SettingsScreen {...(at.saved ? { saved: true } : {})} />;
   }
 }
 

@@ -52,9 +52,9 @@ describe('the shop', () => {
   });
 
   it('banks a crossing, keeping the best weave to each isle', () => {
-    const haul = { dust: 9, weave: 50, bestLine: 20, felled: 4, level: 2 };
+    const haul = { dust: 9, weave: 50, bestLine: 20, level: 2 };
     let save = bankCrossing(newGameSave(), haul);
-    expect(save).toMatchObject({ dust: 9, dustEver: 9, bestWeave: 50, felled: 4, crossings: 1 });
+    expect(save).toMatchObject({ dust: 9, bestLine: 20, crossings: 1 });
     save = bankCrossing(save, { ...haul, weave: 30 });
     save = bankCrossing(save, { ...haul, weave: 40, level: 3 });
     expect(save.isleBest).toEqual({ 2: 50, 3: 40 });

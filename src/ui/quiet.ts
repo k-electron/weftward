@@ -9,6 +9,9 @@ export function createQuietGate(gap = QUIET_GAP_MS) {
       closed = true;
       last = now;
     },
+    open(): void {
+      closed = false;
+    },
     /** Is a press at `now` still held back? Each one that is starts the gap again. */
     holds(now: number): boolean {
       closed &&= now - last < gap;

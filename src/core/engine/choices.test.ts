@@ -120,6 +120,34 @@ it('gives a lone weak key company under the same hand', () => {
   }
 });
 
+it('works on a slow key where the level asks every key to come evenly', () => {
+  const record = learner(5, { failedRuns: 2 });
+  Object.assign(record.keys.k ?? {}, { times: Array(20).fill(1200) });
+  const plan = start(record).nextLine() as LinePlan;
+  // The short practice is about K and its company, not about everything.
+  expect(plan.text).toMatch(/^[jkl ]+$/);
+  expect(plan.why.join(' ')).toContain('Extra presses for K');
+});
+
+it('puts a key asked for into the first line, where the isle has taught it', () => {
+  const taught = phase.levels.findIndex((l) => l.newKeys.includes('d')) + 1;
+  for (let seed = 1; seed <= 40; seed++) {
+    for (const lastPressAt of [NOW - MINUTE, NOW - 24 * HOUR]) {
+      const run = startRun(phase, {
+        record: learner(5, { lastPressAt }),
+        now: NOW,
+        seed,
+        practiceLevel: taught,
+        focus: ['d', 'a'],
+      });
+      const { text } = run.nextLine() as LinePlan;
+      expect(text).toContain('d');
+      // A isn't taught there yet, so asking for it asks for nothing.
+      expect(run.finish().summary.focus).toEqual(['d']);
+    }
+  }
+});
+
 it('works on the three worst mix-ups at a time', () => {
   const pairs = ['s/d', 'k/l', 'f/j', 'a/s'];
   const mixups = Object.fromEntries(pairs.map((id) => [id, [false]]));

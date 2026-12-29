@@ -46,8 +46,14 @@ function HomeKeys({ next, previous }: { next: () => void; previous: () => void }
     setNavEnabled(false);
     (document.activeElement as HTMLElement | null)?.blur();
     const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      // Enter isn't one of the three, so whoever presses it means to go on.
+      if (e.code === 'Enter' && !e.repeat && !document.activeElement?.matches('button')) {
+        e.preventDefault();
+        next();
+      }
       const key = TRY[e.code];
-      if (!key || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      if (!key) return;
       e.preventDefault();
       if (!e.repeat) setTried((t) => (t.includes(key) ? t : [...t, key]));
     };

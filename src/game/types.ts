@@ -220,14 +220,11 @@ export interface Finish {
 
 export interface GameSave {
   dust: number;
-  dustEver: number;
   charmsKnown: CharmId[];
   town: string[];
   finishes: string[];
   worn: { sail: string; hull: string; thread: string };
-  bestWeave: number;
   bestLine: number;
-  felled: number;
   crossings: number;
   /** The most Weave from one crossing to each isle. Missing = none yet. */
   isleBest?: Record<number, number>;

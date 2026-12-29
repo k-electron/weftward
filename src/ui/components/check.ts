@@ -1,6 +1,10 @@
-/** The level that opens only at the start of a sitting: where it stands, in plain words. */
+/**
+ * The two things only a rest brings nearer: the level that opens at the start of a sitting, and,
+ * once it is passed, the visits the phase still asks for. Where each stands, in plain words.
+ */
 import { clock } from '../../app/clock.ts';
 import { isleFor } from '../../content/isles.ts';
+import { startRun } from '../../core/index.ts';
 import type { LearnerRecord } from '../../core/types.ts';
 import { PHASE } from '../book/phase.ts';
 import { gateFor, waitsForRest } from './play.ts';
@@ -31,6 +35,22 @@ export function checkAhead(record: LearnerRecord, now = clock.now()): Check | nu
   };
 }
 
+/** Null unless the check is passed and no press is owed: only a visit after a rest can finish. */
+export function visitAhead(record: LearnerRecord, now = clock.now()): Check | null {
+  if (!record.checkPassed || record.phaseDone) return null;
+  // Read as of the last press, so that a rest since then doesn't count as a visit already made.
+  const run = startRun(PHASE, { record, now: record.lastPressAt, seed: 1 });
+  const owed = run.requirements().filter((r) => !r.met);
+  if (owed.some((r) => r.kind !== 'sessions')) return null;
+  const opensAt = record.lastPressAt + PHASE.sittingGapHours * HOUR;
+  return {
+    isle: isleFor(PHASE.levels.length)?.name ?? 'The last isle',
+    // Nothing owed at all means the visit is under way, and a crossing left to finish.
+    open: owed.length === 0 || now >= opensAt,
+    opensAt,
+  };
+}
+
 /** "18:40 today". */
 export function whenWords(at: number, now: number): string {
   const time = new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -44,6 +64,11 @@ const spoils = 'Any practice first, even a warm-up, moves it to your next visit'
 export function checkWords(check: Check, now = clock.now()): string {
   if (check.open) return `${check.isle}’s check is open now, with no help. ${spoils}.`;
   return `${check.isle}’s check opens at ${whenWords(check.opensAt, now)}, after ${PHASE.sittingGapHours} hours without playing. Practice today can’t pass it, and even a warm-up moves it later.`;
+}
+
+export function visitWords(visit: Check, now = clock.now()): string {
+  if (visit.open) return 'Every key has its presses. One crossing now finishes Phase 1.';
+  return `Every key has its presses. Phase 1 finishes on another visit: come back at ${whenWords(visit.opensAt, now)}, after ${PHASE.sittingGapHours} hours without playing. Even a warm-up moves that later.`;
 }
 
 export const spoilWords = `${spoils}, ${rest}.`;

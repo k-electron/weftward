@@ -3,6 +3,7 @@ import type { PassRules, Phase } from '../config/types.ts';
 import { samePair } from '../learner/record.ts';
 import { type RequirementInput, readRequirements } from '../scorer/tests.ts';
 import type { LearnerRecord, LineScore, LooseEnd, Requirement } from '../types.ts';
+import { metKeys } from './order.ts';
 
 export interface Evidence {
   record: LearnerRecord;
@@ -25,6 +26,7 @@ export function read(
     pass: phase.total.required ? pass : { ...pass, total: undefined },
     record: evidence.record,
     newKeys: (phase.levels[level - 1]?.newKeys ?? []).slice(),
+    metKeys: [...metKeys(phase, level), ' '],
     runLines: evidence.lines,
     runTexts: evidence.texts,
     runsAtLevel: evidence.runsAtLevel,

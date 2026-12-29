@@ -1,6 +1,6 @@
 /** The Pattern Book's sums. Pure: reads the record and the run logs, changes nothing. */
 import type { RunLog } from '../../app/profile.ts';
-import { ALL, HOME, KEYS, LEFT, RIGHT } from '../../core/layout.ts';
+import { ALL, HOME, keyName, LEFT, RIGHT } from '../../core/layout.ts';
 import type { Key, KeyRecord, LearnerRecord } from '../../core/types.ts';
 import { BARS, PHASE, SKILL_LEVEL } from './phase.ts';
 
@@ -16,8 +16,7 @@ export const MARK_LABEL: Record<KeyMark, string> = {
   slipped: 'Slipped',
 };
 
-export const keyName = (key: string): string =>
-  key === ' ' ? 'space' : (KEYS[key]?.label ?? (key.length === 1 ? key.toUpperCase() : key));
+export { keyName };
 
 const count = (xs: readonly boolean[]): number => xs.reduce((n, x) => n + (x ? 1 : 0), 0);
 

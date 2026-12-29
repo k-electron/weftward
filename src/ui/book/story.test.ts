@@ -91,6 +91,27 @@ describe('what got better', () => {
     );
   });
 
+  it('leads with the isle it was typed on, not with whatever else got better', () => {
+    const at = summary([...letters('s', 9, 1), ...letters('d', 9, 1)], {
+      level: 3,
+      newlyKept: ['d'],
+    });
+    expect(better(at, []).text).toBe('You practised S');
+  });
+
+  it('says how a key asked for did', () => {
+    const at = summary([...letters('d', 9, 1), ...letters('k', 10)], {
+      mode: 'practice',
+      level: 2,
+      focus: ['d'],
+      changes: [{ key: 'k', from: 'settling', to: 'solid' }],
+    });
+    expect(better(at, []).text).toBe('D: right first time on 9 of 10');
+    expect(nextUp(newRecord(), at, [])).toBe(
+      'Keep D going next time: use your left middle finger.',
+    );
+  });
+
   it('compares a key with the last crossing that typed it enough', () => {
     const said = better(summary(letters('d', 11, 1)), [run('d', 8, 8), run('d', 1, 0)]);
     expect(said).toEqual({

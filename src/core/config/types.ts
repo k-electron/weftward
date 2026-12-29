@@ -19,9 +19,9 @@ export interface Help {
   new: HelpRule;
   settling: HelpRule;
   solid: HelpRule;
-  /** Right presses of a new key that always come with help. */
+  /** How many presses of a new key show help whatever happens. */
   first: number;
-  /** Right in a row before help goes. */
+  /** The streak after which help is taken away. */
   leave: number;
   /** Swaps before both keys show together. */
   swapped: number;
@@ -84,7 +84,7 @@ export interface Settings {
   say: string;
   help: Help;
   rescue: Rescue | null;
-  /** Fewest and most lines in a run, not counting a cold start. */
+  /** A run's shortest and longest length in lines, the cold start aside. */
   lines: [number, number];
 }
 

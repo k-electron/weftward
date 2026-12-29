@@ -1,4 +1,4 @@
-import { HOME } from '../../core/layout.ts';
+import { HOME, KEYS } from '../../core/layout.ts';
 import type { Key } from '../../core/types.ts';
 import { keyName } from '../book/analysis.ts';
 
@@ -15,7 +15,7 @@ export function HomeKeys({ lit }: { lit: readonly Key[] }) {
           key={k}
           class={`mini-key ${lit.includes(k) ? 'lit' : ''} ${k === 'f' || k === 'j' ? 'bump' : ''}`}
         >
-          {keyName(k)}
+          {KEYS[k]?.label}
         </span>
       ))}
       <span class={`mini-key mini-space ${lit.includes(' ') ? 'lit' : ''}`}>space</span>

@@ -244,7 +244,6 @@ export function runPhases(
       dust: run.dust,
       weave: run.weave,
       bestLine: Math.max(...run.lines),
-      felled: run.felled,
     });
     const spent = shop(save, passed);
     save = spent.save;

@@ -1,5 +1,5 @@
 /**
- * Of all the ways to explain the presses, find the one with the fewest slips.
+ * Reads the presses every possible way and keeps the reading that blames the fewest slips.
  *
  * The screen's cursor follows from the presses alone, so the only unknown is where in the text the
  * typist thought they were. That is one number per press, which makes this a small dynamic programme.

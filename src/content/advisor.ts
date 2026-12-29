@@ -2,10 +2,12 @@
  * Bobbin, the brass spool-bird. Tips are data; `pickTip` chooses one, or none.
  * Append the returned id to `GameSave.tips`: cooldowns are counted from that list.
  */
+import { ALL, keyName } from '../core/layout.ts';
 import { confusedPairs } from '../core/learner/record.ts';
 import type { Key, LearnerRecord, LineScore, RunSummary, StarGate } from '../core/types.ts';
 import type { GameSave } from '../game/types.ts';
 import { isleFor } from './isles.ts';
+import { introLevel, PHASE, SKILL_LEVEL } from './phase.ts';
 import { strandFor } from './strands.ts';
 
 export type TipTrigger = 'before' | 'line' | 'results' | 'market' | 'return';
@@ -31,25 +33,24 @@ export interface TipContext {
 type Slots = Record<string, string>;
 
 const HOUR = 60 * 60 * 1000;
-/** A sitting ends after four hours without a press. */
-const SITTING = 4 * HOUR;
+const SITTING = PHASE.sittingGapHours * HOUR;
+/** Clean presses each key needs. */
+const TOTAL = PHASE.total.presses;
 const DAY = 24 * HOUR;
-
-const label = (key: Key): string => (key === ' ' ? 'space' : key.toUpperCase());
 
 /** A line has asked for this key. Nothing is said about one the learner hasn't met. */
 const met = (record: LearnerRecord, key: Key): boolean => (record.keys[key]?.judged ?? 0) > 0;
 
 function keySlots(key: Key, suffix = ''): Slots {
-  return { [`key${suffix}`]: label(key), [`finger${suffix}`]: strandFor(key)?.finger ?? '' };
+  return { [`key${suffix}`]: keyName(key), [`finger${suffix}`]: strandFor(key)?.finger ?? '' };
 }
 
-/** The key furthest from the 300 total, once all nine have been met. */
+/** The key furthest from the practice total, once every key has been met. */
 function lowestKey(record: LearnerRecord): { key: Key; left: number } | null {
   const keys = Object.entries(record.keys);
-  if (keys.length < 9) return null;
+  if (keys.length < ALL.length) return null;
   const [key, { clean }] = keys.reduce((low, next) => (next[1].clean < low[1].clean ? next : low));
-  return clean < 300 ? { key, left: 300 - clean } : null;
+  return clean < TOTAL ? { key, left: TOTAL - clean } : null;
 }
 
 /** The passed isle below a closed gate with the most stars still to win. */
@@ -128,11 +129,13 @@ const SIGNALS = {
   },
   'near-total': ({ record }) => {
     const low = lowestKey(record);
-    return low && low.left <= 60 ? { ...keySlots(low.key), left: String(low.left) } : null;
+    return low && low.left <= 60
+      ? { ...keySlots(low.key), left: String(low.left), total: String(TOTAL) }
+      : null;
   },
   'total-owed': ({ record }) => {
     const low = record.checkPassed && !record.phaseDone ? lowestKey(record) : null;
-    return low ? keySlots(low.key) : null;
+    return low ? { ...keySlots(low.key), total: String(TOTAL) } : null;
   },
 } satisfies Record<string, (context: TipContext) => Slots | null>;
 
@@ -170,6 +173,14 @@ function tip(
 
 const at = (level: number): TipCondition => ({ levels: [level, level] });
 
+/** The isles the tips are about, by what happens there. */
+const HOME_KEYS = introLevel('f');
+const MIDDLE = introLevel('d');
+const RING = introLevel('s');
+const LITTLE = introLevel('a');
+const { even: ANY, moves: ONE_HAND, mixups: MIXUPS, noticed: EYES_UP } = SKILL_LEVEL;
+const { pace: STEADY, check: CHECK } = SKILL_LEVEL;
+
 export const TIPS: readonly Tip[] = [
   // ---- before a crossing
   tip('bob-before-bumps', 10, 8, {}, 'Feel for F and J. They have not moved. I checked.'),
@@ -185,58 +196,70 @@ export const TIPS: readonly Tip[] = [
     'bob-before-home',
     30,
     8,
-    at(1),
+    at(HOME_KEYS),
     'Find the bumps first. Try it with your eyes shut, for style.',
   ),
   tip(
     'bob-before-middle',
     30,
     8,
-    at(2),
+    at(MIDDLE),
     'D and K live next door to the bumps. Send the middle fingers round.',
   ),
   tip(
     'bob-before-ring',
     30,
     8,
-    at(3),
+    at(RING),
     'The ring fingers are not keen. Go gently and they come round.',
   ),
-  tip('bob-before-little', 30, 8, at(4), 'Little fingers today. Small does not mean optional.'),
+  tip(
+    'bob-before-little',
+    30,
+    8,
+    at(LITTLE),
+    'Little fingers today. Small does not mean optional.',
+  ),
   tip(
     'bob-before-any',
     30,
     8,
-    at(5),
+    at(ANY),
     'No pattern this time. Type what is there, not what you hoped.',
   ),
   tip(
     'bob-before-onehand',
     30,
     8,
-    at(6),
+    at(ONE_HAND),
     'One hand works while the other has a nice sit down. Leave it on its keys.',
   ),
   tip(
     'bob-before-mixups',
     30,
     8,
-    at(7),
+    at(MIXUPS),
     'This text is made from your own mix-ups. I made it with care.',
   ),
   tip(
     'bob-before-eyesup',
     30,
     8,
-    at(8),
+    at(EYES_UP),
     'Misses are quiet from here. You will want to be looking.',
   ),
-  tip('bob-before-steady', 30, 8, at(9), 'Long lines today. Start at a pace you can finish at.'),
+  tip(
+    'bob-before-steady',
+    30,
+    8,
+    at(STEADY),
+    'Long lines today. Start at a pace you can finish at.',
+  ),
   tip(
     'bob-before-check',
     30,
     8,
-    at(10),
+    at(CHECK),
     'No help today. You know more than you think, which is why we ask.',
   ),
   tip(
@@ -250,49 +273,49 @@ export const TIPS: readonly Tip[] = [
     'bob-before-stuck-home',
     90,
     1,
-    { signal: 'stuck', levels: [1, 1] },
+    { signal: 'stuck', levels: [HOME_KEYS, HOME_KEYS] },
     'The practice changes now, to shorter groups, so you are not just doing it again.',
   ),
   tip(
     'bob-before-stuck-keys',
     90,
     1,
-    { signal: 'stuck', levels: [2, 5] },
+    { signal: 'stuck', levels: [MIDDLE, ANY] },
     'The practice changes now, so you are not just doing it again.',
   ),
   tip(
     'bob-before-stuck-moves',
     90,
     1,
-    { signal: 'stuck', levels: [6, 7] },
+    { signal: 'stuck', levels: [ONE_HAND, MIXUPS] },
     'Not yet, twice. That is allowed. Every clean letter still counts.',
   ),
   tip(
     'bob-before-stuck-check',
     90,
     1,
-    { signal: 'stuck', levels: [10, 10] },
+    { signal: 'stuck', levels: [CHECK, CHECK] },
     'No hurry with the check. Each try shows what is left, and nothing is lost.',
   ),
   tip(
     'bob-before-stuck-eyes',
     90,
     1,
-    { signal: 'stuck', levels: [8, 8] },
+    { signal: 'stuck', levels: [EYES_UP, EYES_UP] },
     'The practice changes now. The miss sound comes back for a few lines.',
   ),
   tip(
     'bob-before-stuck-steady',
     90,
     1,
-    { signal: 'stuck', levels: [9, 9] },
+    { signal: 'stuck', levels: [STEADY, STEADY] },
     'The practice changes now. Shorter lines, and no shame in them.',
   ),
   tip(
     'bob-before-slipped',
     55,
     6,
-    { signal: 'slipped', levels: [1, 9] },
+    { signal: 'slipped', levels: [HOME_KEYS, CHECK - 1] },
     '{key} has been wobbly. It gets extra turns. Use your {finger}.',
   ),
   tip(
@@ -306,7 +329,7 @@ export const TIPS: readonly Tip[] = [
     'bob-before-behind',
     45,
     8,
-    { signal: 'little-behind', levels: [4, 9] },
+    { signal: 'little-behind', levels: [LITTLE, CHECK - 1] },
     "{key} is behind on practice. It's a {finger} job, and we'll feed it.",
   ),
   tip(
@@ -314,7 +337,7 @@ export const TIPS: readonly Tip[] = [
     48,
     6,
     { signal: 'near-total' },
-    '{key} needs {left} more clean presses to reach 300. I have polished a bell.',
+    '{key} needs {left} more clean presses to reach {total}. I have polished a bell.',
   ),
   tip(
     'bob-before-owed',
@@ -337,7 +360,7 @@ export const TIPS: readonly Tip[] = [
     'bob-line-rough',
     40,
     8,
-    { signal: 'rough-line', levels: [1, 9] },
+    { signal: 'rough-line', levels: [HOME_KEYS, CHECK - 1] },
     'Knotty one. The next is gentler.',
   ),
   tip('bob-line-clean', 20, 9, { signal: 'clean-line' }, 'Not a thread out of place.'),
@@ -345,10 +368,16 @@ export const TIPS: readonly Tip[] = [
     'bob-line-mixup',
     30,
     12,
-    { signal: 'mixup', levels: [1, 7] },
+    { signal: 'mixup', levels: [HOME_KEYS, MIXUPS] },
     '{key}: {finger}. {key2}: {finger2}.',
   ),
-  tip('bob-line-eyes', 8, 15, { levels: [8, 10] }, 'Watch the words. They like the attention.'),
+  tip(
+    'bob-line-eyes',
+    8,
+    15,
+    { levels: [EYES_UP, CHECK] },
+    'Watch the words. They like the attention.',
+  ),
 
   // ---- results
   tip(
@@ -404,7 +433,7 @@ export const TIPS: readonly Tip[] = [
     'bob-results-stuck',
     90,
     1,
-    { signal: 'stuck', levels: [1, 5] },
+    { signal: 'stuck', levels: [HOME_KEYS, ANY] },
     'Next time the practice changes, to give you another way in.',
   ),
   tip(
@@ -439,14 +468,14 @@ export const TIPS: readonly Tip[] = [
     'bob-results-behind',
     50,
     8,
-    { signal: 'little-behind', levels: [4, 10] },
+    { signal: 'little-behind', levels: [LITTLE, CHECK] },
     '{key} is trailing behind. Keys out at the edge do that.',
   ),
   tip(
     'bob-results-notice',
     55,
     7,
-    { signal: 'slow-notice', levels: [5, 10] },
+    { signal: 'slow-notice', levels: [ANY, CHECK] },
     'A few slips ran on a while. A glance at the line catches them early.',
   ),
   tip(
@@ -469,14 +498,14 @@ export const TIPS: readonly Tip[] = [
     45,
     6,
     { signal: 'near-total' },
-    '{key} is {left} clean presses short of 300. Nearly there.',
+    '{key} is {left} clean presses short of {total}. Nearly there.',
   ),
   tip(
     'bob-results-owed',
     80,
     3,
     { signal: 'total-owed' },
-    'No need to take the check again. Just practise until {key} reaches 300.',
+    'No need to take the check again. Just practise until {key} reaches {total}.',
   ),
   tip(
     'bob-results-practice',
@@ -547,7 +576,10 @@ const LINE_GAP = 3;
 
 function fill(text: string, slots: Slots): string {
   const filled = text.replace(/\{(\w+)\}/g, (_, name: string) => slots[name] ?? '');
-  return filled.charAt(0).toUpperCase() + filled.slice(1);
+  // A key's name can open any of the sentences.
+  return filled.replace(/(^|[.?!] )([a-z])/g, (_, lead: string, first: string) =>
+    lead.concat(first.toUpperCase()),
+  );
 }
 
 /** The best tip for this moment, or null when Bobbin has nothing worth saying. */

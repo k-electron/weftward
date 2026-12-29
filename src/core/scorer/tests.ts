@@ -4,7 +4,7 @@
  */
 
 import type { PassRules } from '../config/types.ts';
-import { ALL, KEYS } from '../layout.ts';
+import { ALL, keyName } from '../layout.ts';
 import {
   ALL_MOVES,
   type Bars,
@@ -24,6 +24,8 @@ export interface RequirementInput {
   pass: PassRules;
   record: LearnerRecord;
   newKeys: readonly Key[];
+  /** Every key brought in by this level, space included. A replay says nothing about later ones. */
+  metKeys: readonly Key[];
   runLines: readonly LineScore[];
   runTexts: readonly string[];
   /** Runs done at this level, the one being read included. */
@@ -40,7 +42,8 @@ const NOTICING_WAIVED_AT = 0.95;
 /** Fewer judged presses than this say nothing about a run. */
 const RUN_PRESSES_NEEDED = 20;
 
-const name = (key: Key) => (key === ' ' ? 'Space' : (KEYS[key]?.label ?? key));
+/** As it opens a label. */
+const name = (key: Key) => keyName(key).replace(/^./, (first) => first.toUpperCase());
 const percent = (share: number) => Math.floor(share * 100 + 1e-9);
 const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
@@ -103,12 +106,12 @@ function solid({ pass, record, newKeys, bars }: RequirementInput): Requirement[]
   });
 }
 
-function unslipped({ pass, record, newKeys, bars }: RequirementInput): Requirement[] {
+function unslipped({ pass, record, newKeys, metKeys, bars }: RequirementInput): Requirement[] {
   if (!pass.unslipped || pass.unslipped === 'none') return [];
   const older = pass.unslipped === 'old';
-  const keys = Object.entries(record.keys)
-    .filter(([key, k]) => k.judged > 0 && !(older && newKeys.includes(key)))
-    .map(([key]) => key);
+  const keys = metKeys.filter(
+    (key) => (record.keys[key]?.judged ?? 0) > 0 && !(older && newKeys.includes(key)),
+  );
   if (keys.length === 0) return [];
   const missing = keys.filter((key) => record.keys[key]?.slipped);
   const label = older ? 'No older key has slipped' : 'No key has slipped';

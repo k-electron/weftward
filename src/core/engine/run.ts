@@ -21,7 +21,7 @@ import type {
   RunSummary,
 } from '../types.ts';
 import { createHelp, usualTime } from './help.ts';
-import { orderLine } from './order.ts';
+import { metKeys, orderLine } from './order.ts';
 import { lineSettings, planRun, stepAt } from './plan.ts';
 import { conclude, holding, type Progress, type RunFacts } from './progress.ts';
 import { dueEnds, requirementsFor, VOLUME } from './requirements.ts';
@@ -29,7 +29,7 @@ import { sittingAt, untouched, waitsForRest } from './rest.ts';
 import { isleToRaise, starGate } from './stars.ts';
 
 export interface EngineOptions extends RunOptions {
-  /** Settings for the next line from outside, as the last layer. */
+  /** A caller's own settings for the next line, laid over everything else. */
   outside?: (line: number) => Layer;
 }
 
@@ -110,6 +110,8 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
   const choice = chooseLevel(phase, opened, options);
   const { level, mode } = choice;
   const isle = choice.filling ? phase.levels.length : level;
+  const taught = metKeys(phase, level);
+  const focus = (options.focus ?? []).filter((k) => taught.includes(k));
   const definition = phase.levels[level - 1] as Level;
   const noMixups = definition.pass.pairs === 'own' && weakerWays(opened).length === 0;
   const planned = planRun(definition, mode === 'level' ? opened.failedRuns : 0, noMixups);
@@ -153,45 +155,48 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
 
   function test(): Requirement[] {
     if (requirements) return requirements;
+    requirements = readTest(0);
+    // This crossing is one of those the level takes only once it is over.
+    if (mode === 'level' && ran(requirements)) requirements = readTest(1);
+    return requirements;
+  }
+
+  /** The test as it stands, with `done` more crossings at this level than the record has. */
+  function readTest(done: number): Requirement[] {
     const atLevel = mode === 'level';
     const { runs, ...once } = pass;
-    requirements = requirementsFor(
+    const read = requirementsFor(
       phase,
       level,
       atLevel ? { ...once, runs } : once,
       atLevel || choice.filling ? dueEnds(phase, phase.levels.length, working) : [],
-      {
-        record: working,
-        lines,
-        texts,
-        runsAtLevel: atLevel ? working.runsAtLevel + 1 : 0,
-      },
+      { record: working, lines, texts, runsAtLevel: atLevel ? working.runsAtLevel + done : 0 },
     );
-    if (atLevel) {
-      // Loose ends not yet due wait their turn.
-      const due = new Set(dueEnds(phase, level, working).map((end) => end.id));
-      requirements = requirements.flatMap((r) => {
-        if (!r.id.startsWith('loose:')) return [r];
-        const missing = r.missing.filter((id) => due.has(id));
-        return r.missing.length > 0 && missing.length === 0
-          ? []
-          : [{ ...r, missing, met: missing.length === 0 }];
-      });
-    }
-    return requirements;
+    if (!atLevel) return read;
+    // Loose ends not yet due wait their turn.
+    const due = new Set(dueEnds(phase, level, working).map((end) => end.id));
+    return read.flatMap((r) => {
+      if (!r.id.startsWith('loose:')) return [r];
+      const missing = r.missing.filter((id) => due.has(id));
+      return r.missing.length > 0 && missing.length === 0
+        ? []
+        : [{ ...r, missing, met: missing.length === 0 }];
+    });
   }
 
   /** Enough lines of the level's own plan have been typed, and the test is met. */
-  function over(): boolean {
+  function ran(knots: readonly Requirement[]): boolean {
     const own = lines.length - coldTyped;
     const [fewest, most] = plan.settings.lines;
     if (own >= most) return true;
     if (own < fewest) return false;
     const unmet = choice.filling
-      ? test().filter((r) => !r.met)
-      : holding(phase, level, test()).filter((r) => r.kind !== 'runs');
+      ? knots.filter((r) => !r.met)
+      : holding(phase, level, knots).filter((r) => r.kind !== 'runs');
     return unmet.length === 0;
   }
+
+  const over = (): boolean => ran(test());
 
   /** What help to give with the letter at `at`, the level's own or the rescue of a cold line. */
   function helpAt(
@@ -227,7 +232,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
       options.outside?.(index),
     );
     const seed = (options.seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0;
-    const { order, why: ordered } = orderLine(phase, level, settings, working, seed);
+    const { order, why: ordered } = orderLine(phase, level, settings, working, seed, focus);
     const line = generateLine(order);
     const usual = usualTime(working);
 
@@ -370,6 +375,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
       nextLevel: after.level,
       stars: { before: opened.stars[level] ?? 0, after: after.stars[level] ?? 0 },
       gate: completed ? starGate(phase, after) : null,
+      ...(focus.length > 0 ? { focus } : {}),
     };
   }
 

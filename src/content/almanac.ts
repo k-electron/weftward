@@ -2,7 +2,9 @@
  * The in-game handbook. Assumes the reader has never played a game like this. Numbers and rules are
  * read from the level file, so they can't drift from what the game does.
  */
+
 import type { Level, Phase } from '../core/config/types.ts';
+import { keyName } from '../core/layout.ts';
 import { PAIR_RIGHT_NEEDED } from '../core/learner/record.ts';
 import type { Key } from '../core/types.ts';
 import { ISLES } from './isles.ts';
@@ -60,7 +62,6 @@ const isles = (which: readonly number[]) =>
   `${which.length > 1 ? 'isles' : 'isle'} ${listed.format(which.map(String))}`;
 const percent = (share: number) => Math.round(share * 100);
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-const keyName = (key: Key) => (key === ' ' ? 'space' : key.toUpperCase());
 
 /** What one isle's knots ask, in words. `paced` is false until the learner may hear about pace. */
 function knotsAsk(phase: Phase, level: Level, paced: boolean): string {
@@ -79,7 +80,7 @@ function knotsAsk(phase: Phase, level: Level, paced: boolean): string {
   }
   if (pass.even !== undefined) asks.push('none still leaves you hunting');
   if (pass.moves === 'all') {
-    asks.push('every move between two fingers of one hand is tried 3 times');
+    asks.push('each hop between two fingers of a hand has had 3 goes');
     asks.push('none is right half the time or less');
   }
   if (pass.pairs === 'own') {
@@ -454,7 +455,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'The practice total',
       ['learn-states', 'q-today'],
       p(
-        `Phase 1 asks for ${presses} clean presses on each of the nine keys. Clean means right first time with no help showing.`,
+        `Phase 1 asks for ${presses} clean presses on each of the nine keys. A press is clean when you get it first go, from memory.`,
       ),
       p('Your lowest key decides, so a pile of F cannot cover for a thin semicolon.'),
     ),
@@ -509,7 +510,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['F and J', 'The Pins'],
         ['D and K', 'The Tall Pair'],
         ['S and L', 'The Ring-bound'],
-        ['A and ;', 'The Small Hands'],
+        ['A and semicolon', 'The Small Hands'],
         ['Space', 'The Common Thread'],
       ),
     ),

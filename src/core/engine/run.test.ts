@@ -113,6 +113,18 @@ describe('a run', () => {
     expect(summary.outcome).toBe('keep going');
   });
 
+  it('counts a crossing towards the ones an isle takes only once it is over', () => {
+    const level = phase.levels.findIndex((l) => l.pass.runs === 2) + 1;
+    const crossings = (run: Run) => run.requirements().find((r) => r.kind === 'runs')?.have;
+    const run = start(learner(level));
+    expect(crossings(run)).toBe(0);
+    type(run, run.nextLine() as LinePlan);
+    expect(crossings(run)).toBe(0);
+    for (let plan = run.nextLine(); plan; plan = run.nextLine()) type(run, plan);
+    expect(crossings(run)).toBe(1);
+    expect(run.finish().record.runsAtLevel).toBe(1);
+  });
+
   it('changes the plan after two runs without a pass', () => {
     const fresh = start(learner(4)).nextLine() as LinePlan;
     const stuck = start(learner(4, { failedRuns: 2 })).nextLine() as LinePlan;
@@ -120,7 +132,7 @@ describe('a run', () => {
     expect(stuck.why.join(' ')).toContain('change of plan');
   });
 
-  it('keeps level 10 for the start of a sitting', () => {
+  it('only opens level 10 to a rested learner', () => {
     const midSitting = start(learner(10));
     expect(midSitting.mode).toBe('practice');
     expect(midSitting.level).toBeLessThan(10);
@@ -155,6 +167,17 @@ describe('stars and gates', () => {
     expect(summary.tiedOff).toHaveLength(1);
     expect(summary.gate).toBeNull();
     expect(record).toMatchObject({ level: 5, loose: [], failedRuns: 0 });
+  });
+});
+
+describe('a replay', () => {
+  it('is not held back by a slip on a key taught later', () => {
+    const record = learner(5, { stars: { 1: 2, 2: 1, 3: 2, 4: 2 } });
+    Object.assign(record.keys[';'] ?? {}, { solid: false, slipped: true, last: [] });
+    const run = startRun(phase, { record, now: NOW, seed: 7, practiceLevel: 2 });
+    const { summary } = typeAll(run);
+    expect(summary.requirements.filter((r) => !r.met)).toEqual([]);
+    expect(summary.stars.after).toBeGreaterThanOrEqual(2);
   });
 });
 

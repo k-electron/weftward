@@ -69,7 +69,7 @@ function tooShort(phase: Phase, number: number): string[] {
     if (given >= phase.bars.of) return [];
     const name = key === ' ' ? 'space' : (KEYS[key]?.label ?? key);
     return [
-      `level ${number}: it asks for ${phase.bars.of} presses of ${name}, and its longest run gives ${given}`,
+      `level ${number}: ${name} needs ${phase.bars.of} presses, but even the longest run has only ${given}`,
     ];
   });
 }
@@ -90,7 +90,7 @@ function textProblems(phase: Phase, number: number): string[] {
   if (reading.length > 0 && reading.every((w) => readablePresses(w.line.parts) === 0)) {
     const share = Math.round(Math.max(...reading.map((w) => w.read)) * 100);
     problems.push(
-      `level ${number}: it asks for ${share}% readable text, and nothing readable fits its keys`,
+      `level ${number}: its recipe wants ${share}% sayable text, but its keys spell none`,
     );
     return problems;
   }
@@ -98,7 +98,7 @@ function textProblems(phase: Phase, number: number): string[] {
   const missed = goals.filter((w) => !w.line.goalMet);
   if (missed.length > goals.length * GOAL_GIVES_WAY) {
     problems.push(
-      `level ${number}: the goal “${missed[0]?.goal}” gave way in ${missed.length} of ${goals.length} lines`,
+      `level ${number}: “${missed[0]?.goal}” could not be met in ${missed.length} of ${goals.length} lines`,
     );
   }
   return problems;
@@ -111,7 +111,7 @@ function neverHappens(phase: Phase, number: number): string[] {
   for (const { after, set } of level.when.stuck) {
     if (level.carryAfter !== null && after >= level.carryAfter && Object.keys(set).length > 0) {
       problems.push(
-        `level ${number}: the change after ${after} failed runs never happens, because the learner moves on after ${level.carryAfter}`,
+        `level ${number}: the change set for ${after} failures is never used: the learner is carried on at ${level.carryAfter}`,
       );
     }
   }

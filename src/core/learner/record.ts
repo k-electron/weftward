@@ -97,7 +97,8 @@ function judge(k: KeyRecord, letter: LetterVerdict, sitting: number, bars: Bars)
     ...k,
     last: push(k.last, right, bars.of),
     wrong: push(k.wrong, right ? null : (letter.hit ?? null), bars.of),
-    times: right ? push(k.times, letter.ms, bars.of) : k.times,
+    // The first letter of a line follows no press, so there is nothing to time it from.
+    times: right && letter.index > 0 ? push(k.times, letter.ms, bars.of) : k.times,
     sittingFirst: k.sittingFirst.length < bars.of ? [...k.sittingFirst, right] : k.sittingFirst,
     clean: k.clean + (right ? 1 : 0),
     judged: k.judged + 1,

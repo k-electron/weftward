@@ -1,6 +1,8 @@
 /** Shared app state. Screens read signals and call the functions here. No screen talks to storage. */
+
 import { signal } from '@preact/signals';
 import type { AudioApi } from '../audio/api.ts';
+import type { Key } from '../core/types.ts';
 import type { StageApi } from '../render/api.ts';
 import type { Profile } from './profile.ts';
 import type { CrossingResult } from './view.ts';
@@ -13,14 +15,15 @@ export type Screen =
   | { name: 'homerow' }
   /** Charmwright, town and shipyard. */
   | { name: 'market'; tab?: 'charms' | 'town' | 'shipyard' }
-  /** `practiceLevel` replays an older isle. */
-  | { name: 'crossing'; practiceLevel?: number }
+  /** `practiceLevel` replays an older isle, `focus` names keys the player asked to practise. */
+  | { name: 'crossing'; practiceLevel?: number; focus?: readonly Key[] }
   | { name: 'results' }
   /** The end of Phase 1. `again` is a second viewing. */
   | { name: 'finale'; again?: boolean }
   | { name: 'book' }
   | { name: 'almanac'; entry?: string }
-  | { name: 'settings' };
+  /** `saved` is someone arriving with a save to bring in. */
+  | { name: 'settings'; saved?: boolean };
 
 export const screen = signal<Screen>({ name: 'title' });
 /** Null until loaded. Replace it with `updateProfile`, never mutate it. */

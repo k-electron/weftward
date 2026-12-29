@@ -5,7 +5,8 @@ import { audio, back, go, profile, type Screen, stage, updateProfile } from '../
 import { homeIsles, ISLES } from '../../content/isles.ts';
 import { shows } from '../../content/shows.ts';
 import { tutorialSteps } from '../../content/tutorial.ts';
-import { CHARMS } from '../../game/charms.ts';
+import { metKeys } from '../../core/index.ts';
+import { CHARMS, unlearned } from '../../game/charms.ts';
 import { buyCharm, buyFinish, buyTown, FINISHES, TOWN, wear } from '../../game/shop.ts';
 import type { Charm, Finish, GameSave, TownPiece } from '../../game/types.ts';
 import { keyName } from '../book/analysis.ts';
@@ -100,7 +101,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
   const [tab, setTab] = useState<Tab>(!charms && first === 'charms' ? 'town' : first);
   // How dust works is said before anything can be bought with it.
   const [card, setCard] = useState(
-    () => tutorialSteps('first-market', profile.value?.game.tips ?? [])[0] ?? null,
+    () => tutorialSteps(PHASE, 'first-market', profile.value?.game.tips ?? [])[0] ?? null,
   );
   const [armed, setArmed] = useState<string | null>(null);
   const [said, setSaid] = useState('');
@@ -126,6 +127,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
   if (!p) return null;
   const { game, learner } = p;
   const passed = homeIsles(learner);
+  const taught = metKeys(PHASE, learner.level);
 
   const pick = (next: Tab) => {
     setTab(next);
@@ -197,7 +199,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
     <ul class="wares">
       {list.map((c) => {
         const stock = charmStock(c);
-        const missing = (c.needs ?? []).filter((k) => !learner.keys[k]);
+        const missing = unlearned(c, taught);
         return (
           <Row
             key={c.id}

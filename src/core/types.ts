@@ -5,7 +5,7 @@
  *                    -> scorer    (judges letters, keys, runs)
  *                    -> screen    (shows it, keeps the clock)
  *
- * The generator, scorer and screen never see the configuration or each other.
+ * None of generator, scorer or screen imports another, or reads the level file.
  */
 
 /** One typed character: 'f', ';', ' '. */
@@ -18,7 +18,7 @@ export type KeyState = 'new' | 'settling' | 'solid';
 
 // ---------------------------------------------------------------- learner record
 
-/** Newest last. `true` = right first time with no help showing. Capped at 20 (keys) or 10 (skills). */
+/** Newest last. `true` = typed from memory at the first try. Capped at 20 (keys) or 10 (skills). */
 export type Verdicts = boolean[];
 
 export interface KeyRecord {
@@ -27,7 +27,7 @@ export interface KeyRecord {
   solid: boolean;
   /** Was solid, then dropped to 11 or fewer. */
   slipped: boolean;
-  /** Met 17 of its first 20 in a sitting later than the one it became solid in. */
+  /** Passed the solid bar again, from its first tries, in a sitting after the one that made it solid. */
   kept: boolean;
   /** Sitting in which it (last) became solid, or null. */
   solidSitting: number | null;
@@ -52,7 +52,7 @@ export interface LearnerRecord {
   moves: Record<PairId, Verdicts>;
   /**
    * Confused pairs, "asked/hit" e.g. "s/d": last 10 tries, `true` = right.
-   * Present once the same wrong key turned up 3 times in a key's last 20.
+   * Tracked from the third time one wrong key shows up in a key's recent tries (20 of them).
    */
   mixups: Record<string, Verdicts>;
   /** Last 10 misses: got back within two presses? */
@@ -169,7 +169,7 @@ export interface LetterVerdict {
   tries: number;
   /** After a miss: presses typed on in the wrong place before getting back. */
   pressesLost: number;
-  /** Milliseconds from the previous accepted press to the first press at this letter. */
+  /** Milliseconds from the last right press to the first try here. 0 for a line's first letter. */
   ms: number;
 }
 
@@ -178,7 +178,7 @@ export interface LineScore {
   /** Share of judged letters (spaces included) that were clean. 1 when nothing was judged. */
   clean: number;
   judged: number;
-  /** Presses on G, H, quote or Caps Lock: the hand has probably moved. */
+  /** Strays onto G, H, ' or Caps Lock, just past the home row: a sign of a drifted hand. */
   offHome: number;
   /** Confusions seen in this line, "asked/hit". */
   swaps: string[];
@@ -279,6 +279,8 @@ export interface Requirement {
 }
 
 export interface RunSummary {
+  /** The keys the learner asked to practise, where this crossing could give them. */
+  focus?: readonly Key[];
   level: number;
   /** The isle the crossing was about. See `Run.isle`. */
   isle: number;
@@ -347,4 +349,6 @@ export interface RunOptions {
   seed: number;
   /** Replay this level as practice. Omit to play the level the learner is on. */
   practiceLevel?: number;
+  /** Keys the learner asked to practise. Those the level has taught are in every line. */
+  focus?: readonly Key[];
 }

@@ -126,7 +126,7 @@ function describe({ learner, game }: Profile): string {
   return `your save from before importing (${isle}, ${crossings}${when})`;
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({ saved = false }: { saved?: boolean }) {
   const [erasing, setErasing] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [said, setSaid] = useState('');
@@ -147,7 +147,7 @@ export function SettingsScreen() {
       min={0}
       max={1}
       step={0.1}
-      first={key === 'master'}
+      first={key === 'master' && !saved}
       onChange={(v) => set(key, v)}
     />
   );
@@ -266,6 +266,7 @@ export function SettingsScreen() {
               type="button"
               class="btn"
               data-nav
+              {...(saved ? { 'data-nav-first': true } : {})}
               onClick={() => file.current?.click()}
             >
               Import a save
@@ -383,8 +384,10 @@ export function SettingsScreen() {
               class="btn btn-danger"
               data-nav
               onClick={() => {
-                resetSave();
-                go({ name: 'title' });
+                const refused = resetSave();
+                if (!refused) return go({ name: 'title' });
+                setSaid(refused);
+                setErasing(false);
               }}
             >
               Erase everything

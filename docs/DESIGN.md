@@ -94,14 +94,14 @@ The typing line is DOM text, centred in the lower half, large, still. The canvas
 
 - The cursor waits on a wrong key. No backspace.
 - One slip costs one miss, however long the flurry after it. The reading with the fewest slips wins.
-- Solid = 17 of a key's last 20 right first time, no help showing. It stays solid until it drops to 11.
-- Kept = 17 of its first 20 in a later sitting.
+- A key is solid once 17 of its latest 20 unhelped first tries are right, and loses that only at 11.
+- Kept means it passed that bar again from the first tries of a later sitting.
 - A letter typed with help showing counts neither way.
 - The first lines of a crossing show no help, so memory is what's measured. A stuck learner is rescued: after `rescue.misses` misses on a letter, or `rescue.wait` seconds with nothing right, help shows for that letter only. A miss stays a miss; a letter helped by waiting alone counts neither way. Isle 10's check never rescues.
 - 300 clean presses a key, over at least three sittings, finish the phase.
-- Help follows the key, never the level. It fades in and out in one fixed spot and never blinks.
+- Whether help shows depends on the key, not the isle. It keeps to one place, fades gently and never flashes.
 - We can't see fingers. Teach the right one, then trust the learner. Never claim otherwise.
-- After two runs without a pass, change the practice. After three, most levels let the rest travel on.
+- Two failed runs change what gets practised. A third usually lets the learner move on with what's left.
 
 A **sitting** ends after four hours without a press.
 

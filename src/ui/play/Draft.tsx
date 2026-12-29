@@ -1,5 +1,5 @@
 /** Three charms to choose from, without the hands leaving home. */
-import { useEffect } from 'preact/hooks';
+import { useLayoutEffect } from 'preact/hooks';
 import type { Note } from '../../app/view.ts';
 import type { Charm, CharmId } from '../../game/types.ts';
 import { focusFirst, guardNav } from '../nav.ts';
@@ -18,7 +18,8 @@ export interface DraftProps {
 }
 
 export function Draft({ cards, rerolls, tip, plain, onTake, onReroll, onPause }: DraftProps) {
-  useEffect(() => {
+  // Before the next key can arrive: a highlight set a frame late would swallow the first move.
+  useLayoutEffect(() => {
     guardNav(600);
     focusFirst();
   }, [cards]);
