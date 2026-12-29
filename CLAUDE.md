@@ -22,4 +22,4 @@ A browser game that teaches touch typing. Read `docs/DESIGN.md` first. Its three
 - Keys are matched by position (`event.code`), not by character.
 - Never claim the game can see fingers. Never mention speed before level 9.
 - Everything must be playable from F, J and Space.
-- Firefox is out of scope. Don't test for it or work around it.
+- Chrome is the only target browser. Don't test or work around any other.
