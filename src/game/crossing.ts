@@ -1,7 +1,7 @@
 /** One run to one isle: the loom, the swarm, the charm drafts and the guardian's knots. */
 import { createRng } from '../core/rng.ts';
 import type { Key, Requirement } from '../core/types.ts';
-import { CHARMS, charmById, STARTER_CHARMS } from './charms.ts';
+import { CHARMS, charmById, STARTER_CHARMS, unlearned } from './charms.ts';
 import { createLoom } from './loom.ts';
 import { createSwarm } from './moths.ts';
 import { barFor, filledBy, MARK_DUST, marksFor } from './pull.ts';
@@ -58,7 +58,6 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     TOWN.filter((t) => opts.town.includes(t.id)).map((t) => t.perk),
   );
   const known = new Set([...STARTER_CHARMS, ...opts.charmsKnown]);
-  const inPlay = new Set([...keysInPlay, ' ']);
 
   const loom = createLoom(weakestKey);
   // Its own stream, so that rerolling never changes which moths come.
@@ -93,7 +92,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
       (c) =>
         known.has(c.id) &&
         !loom.state.charms.includes(c.id) &&
-        (c.needs ?? []).every((k) => inPlay.has(k)) &&
+        unlearned(c, keysInPlay).length === 0 &&
         (!c.weakest || weakestKey !== null) &&
         (c.fromLevel ?? 1) <= level,
     );

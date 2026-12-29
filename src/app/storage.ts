@@ -25,6 +25,8 @@ const BEFORE = 'before-import';
 const MARK = 'import-mark';
 const LEVELS = loadPhase().levels.length;
 const NO_SAVE = 'This browser will not let us save, so progress lasts until you close the tab.';
+/** Said wherever something would write over a save from a newer version, which nothing may. */
+const NEWER_SAVE = 'Your own save is from a newer Weftward. Reload to update first.';
 let importedAt = Number.POSITIVE_INFINITY;
 /** The browser would not give us the lock, so we play without it and write nothing. */
 let unlocked = false;
@@ -209,7 +211,7 @@ export async function importSave(file: File): Promise<string | null> {
       ? 'That save is from a newer Weftward.'
       : 'That file is not a Weftward save.';
   }
-  if (readOnly) return 'Your own save is from a newer Weftward. Reload to update first.';
+  if (readOnly) return NEWER_SAVE;
   const mine = profile.value;
   const old = mine && (mine.onboarded || mine.runs.length > 0) ? mine : undefined;
   // A second import leaves the first save set aside where it is, until a crossing is finished.
@@ -239,6 +241,7 @@ export async function goodCopy(): Promise<Profile | null> {
 
 /** Goes back to an earlier copy, from `goodCopy` or an import. Returns a message if it could not. */
 export async function restore(copy: Profile | null): Promise<string | null> {
+  if (readOnly) return NEWER_SAVE;
   if (!copy) return 'The earlier save could not be read, so nothing has changed.';
   const forget = !playedOn();
   // The one being set aside is kept, in case it is wanted after all.
@@ -257,14 +260,16 @@ export async function undoImport(): Promise<string | null> {
   return failed;
 }
 
-/** Start over, and leave no copy of the old save behind. */
-export function resetSave(): void {
+/** Start over, and leave no copy of the old save behind. Returns a message if it may not. */
+export function resetSave(): string | null {
+  if (readOnly) return NEWER_SAVE;
   const next = newProfile(Date.now(), prefs());
   profile.value = next;
   importedAt = Number.POSITIVE_INFINITY;
   undoTo.value = null;
   wipe = true;
   saver.save(next);
+  return null;
 }
 
 /** Ask the browser not to clear the save when space runs low. */

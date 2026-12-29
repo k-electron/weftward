@@ -13,13 +13,20 @@ import { phaseProgress } from '../book/analysis.ts';
 import { type Finding, findings } from '../book/findings.ts';
 import { PHASE } from '../book/phase.ts';
 import { waitingWords } from '../book/story.ts';
-import { atCheck, type Check, checkAhead, checkWords } from '../components/check.ts';
+import { atCheck, checkAhead, checkWords, visitAhead, visitWords } from '../components/check.ts';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
-import { knotCount, knotShort, oldKnots, openKnots } from '../components/knotwords.ts';
+import {
+  asksSolid,
+  knotCount,
+  knotShort,
+  oldKnots,
+  openKnots,
+  SOLID_RULE,
+} from '../components/knotwords.ts';
 import { Meter } from '../components/Meter.tsx';
 import { Portrait } from '../components/Portrait.tsx';
-import { gateFor, offeredIsle, waitsForRest } from '../components/play.ts';
+import { gateFor, isShut, offeredIsle, waitsForRest } from '../components/play.ts';
 import { Stars } from '../components/Stars.tsx';
 import { useCheckGuard } from '../components/useCheckGuard.tsx';
 import { useHomeScene } from '../components/useScene.ts';
@@ -107,7 +114,11 @@ function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
         Isle {isle.level} of {ISLES.length} · {STATE_WORD[state]}
       </p>
       <h2>{isle.name}</h2>
-      <p>{owing ? 'Its check is passed. Now every key gets its practice.' : isle.skill}</p>
+      <p>
+        {owing
+          ? `Its check is passed.${visitAhead(record) ? '' : ' Now every key gets its practice.'}`
+          : isle.skill}
+      </p>
       <div class="guardian">
         <Portrait level={isle.level} rank={isle.guardian.rank} met left={state === 'home'} />
         <p>
@@ -137,6 +148,7 @@ function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
                 </li>
               ))}
           </ul>
+          {asksSolid(left) && <p class="muted small">{SOLID_RULE}</p>}
         </div>
       )}
     </section>
@@ -175,10 +187,11 @@ function todayWords(runs: readonly RunLog[], sitting: number, now: number): stri
   return `Today: ${crossings} and ${right.toLocaleString('en-GB')} letters right first time.`;
 }
 
-/** The check waits for a rest, so the thing to do is stop: a goodbye, and when to come back. */
-function Goodbye({ p, check }: { p: Profile; check: Check }) {
+/** What is next waits for a rest, so the thing to do is stop: a goodbye, and when to come back. */
+function Goodbye({ p, when }: { p: Profile; when: string }) {
   const today = todayWords(p.runs, p.learner.sitting, clock.now());
-  const keys = waitingWords(p.learner);
+  // Once the check is passed no key has anything left to show it.
+  const keys = p.learner.checkPassed ? null : waitingWords(p.learner);
   const lit = phaseProgress(p.learner).kept;
   return (
     <section class="panel goodbye" aria-labelledby="goodbye-title">
@@ -188,7 +201,7 @@ function Goodbye({ p, check }: { p: Profile; check: Check }) {
         <p>{lit} of 9 town lanterns are lit, one for each key that held up after a rest.</p>
       )}
       {keys && <p>{keys}</p>}
-      <p class="goodbye-when">{checkWords(check)}</p>
+      <p class="goodbye-when">{when}</p>
     </section>
   );
 }
@@ -229,9 +242,11 @@ export function Homerow() {
   useHomeScene();
   useScreenFocus();
 
-  // A page left open while the check rests has to show it when it opens.
-  const ahead10 = p ? checkAhead(p.learner) : null;
-  const opensAt = ahead10 && !ahead10.open ? ahead10.opensAt : null;
+  // A page left open while the check or the next visit waits has to show it when that opens.
+  const check = p ? checkAhead(p.learner) : null;
+  const visit = p ? visitAhead(p.learner) : null;
+  const next = check ?? visit;
+  const opensAt = next && !next.open ? next.opensAt : null;
   useEffect(() => {
     if (opensAt === null) return;
     const timer = setTimeout(() => redraw((n) => n + 1), opensAt - clock.now() + 1000);
@@ -255,9 +270,9 @@ export function Homerow() {
   const open = shows(PHASE, record);
   const gate = gateFor(record);
   const resting = waitsForRest(record);
-  const check = ahead10;
-  /** The check is next and still resting: stopping is the main choice, practice the other. */
-  const waiting = check && !check.open ? check : null;
+  /** What is next still wants a rest: stopping is the main choice, practice the other. */
+  const waiting = opensAt !== null;
+  const nextWords = check ? checkWords(check) : visit ? visitWords(visit) : null;
   const ahead = nextGate(record);
   const progress = progressWords(record);
   const total = ISLES.reduce((n, i) => n + starsOn(record, i.level), 0);
@@ -273,7 +288,7 @@ export function Homerow() {
     const target = isleFor(level);
     if (!target) return;
     setShown(level);
-    const shut = level === record.level && (gate || resting);
+    const shut = isShut(record, level);
     if (unreached(record, level) || shut) {
       audio.value?.ui('deny');
       setSaid(shut ? `${target.name} is not open just yet.` : '');
@@ -306,19 +321,21 @@ export function Homerow() {
         {cutShort && (
           <p class="notice-line">
             Your last crossing was cut short. Your practice {open.market && 'and dust '}
-            {open.market ? 'were' : 'was'} kept, but that crossing starts again.
+            {open.market ? 'were' : 'was'} kept
+            {/* Under a goodbye nothing starts again yet: the panel below says when. */}
+            {waiting ? '.' : ', but that crossing starts again.'}
           </p>
         )}
 
-        {waiting ? (
-          <Goodbye p={p} check={waiting} />
+        {waiting && nextWords ? (
+          <Goodbye p={p} when={nextWords} />
         ) : (
           <IsleCard p={p} isle={isleFor(shown) ?? isle} />
         )}
 
-        {check && !waiting && <p class="notice-line">{checkWords(check)}</p>}
+        {nextWords && !waiting && <p class="notice-line">{nextWords}</p>}
         {record.phaseDone && <PhaseDone useful={useful} />}
-        {record.checkPassed && !record.phaseDone && (
+        {record.checkPassed && !record.phaseDone && !visit && (
           <p class="notice-line">
             You passed the check. A little more practice on each key finishes the phase.
           </p>
@@ -335,7 +352,7 @@ export function Homerow() {
         </button>
         {waiting && (
           <button type="button" class="btn btn-small go-on" data-nav onClick={() => start(chosen)}>
-            {goLabel} (moves the check)
+            {goLabel} ({check ? 'moves the check' : 'moves your finish later'})
           </button>
         )}
 

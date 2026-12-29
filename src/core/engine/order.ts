@@ -1,7 +1,7 @@
 /** Turns one line's settings and the learner's record into an order for the generator. */
 import type { Level, Phase, Settings } from '../config/types.ts';
 import { HOME, KEYS, LEFT, RIGHT } from '../layout.ts';
-import { confusedPairs, keyState, weakKeys } from '../learner/record.ts';
+import { confusedPairs, keyState, slowKeys, weakKeys } from '../learner/record.ts';
 import type { Key, KeyState, LearnerRecord, LineOrder } from '../types.ts';
 
 /** Every key introduced up to and including a level. */
@@ -27,7 +27,13 @@ function withPartners(key: Key, met: readonly Key[]): Key[] {
   return met.filter((k) => k === key || company.includes(k));
 }
 
-function chooseKeys(phase: Phase, number: number, choice: string, record: LearnerRecord): Key[] {
+function chooseKeys(
+  phase: Phase,
+  number: number,
+  choice: string,
+  record: LearnerRecord,
+  slow: ReadonlySet<Key>,
+): Key[] {
   const met = metKeys(phase, number);
   const fresh = (phase.levels[number - 1] as Level).newKeys;
   let keys: readonly Key[];
@@ -37,7 +43,7 @@ function chooseKeys(phase: Phase, number: number, choice: string, record: Learne
   else if (choice === 'known') keys = HOME.filter((k) => (record.keys[k]?.judged ?? 0) > 0);
   else if (choice === 'weak') {
     const weak = weakKeys(record);
-    keys = met.filter((k) => weak.includes(k));
+    keys = met.filter((k) => weak.includes(k) || slow.has(k));
   } else keys = met.filter((k) => choice.includes(k));
   if (keys.length === 1 && CAN_BE_LONE.includes(choice)) return withPartners(keys[0] as Key, met);
   return keys.length > 0 ? [...keys] : met;
@@ -52,21 +58,17 @@ function neighbours(keys: readonly Key[]): string[] {
   );
 }
 
-/** Raises the weights of the confused keys until together they have `share` of the presses. */
-function leanOnMixups(
-  weights: Record<Key, number>,
-  confused: ReadonlySet<Key>,
-  share: number,
-): void {
+/** Raises the weights of some keys until together they have `share` of the presses. */
+function leanOn(weights: Record<Key, number>, some: ReadonlySet<Key>, share: number): void {
   let mine = 0;
   let rest = 0;
   for (const [key, weight] of Object.entries(weights)) {
-    if (confused.has(key)) mine += weight;
+    if (some.has(key)) mine += weight;
     else rest += weight;
   }
   const by = (share * rest) / ((1 - share) * mine);
   if (!(by > 1) || !Number.isFinite(by)) return;
-  for (const key of confused) weights[key] = (weights[key] ?? 0) * by;
+  for (const key of some) weights[key] = (weights[key] ?? 0) * by;
 }
 
 export function stateOf(record: LearnerRecord, key: Key): KeyState {
@@ -86,14 +88,23 @@ export interface Ordered {
   why: string[];
 }
 
+/** The share of a line's presses that keys asked for get: enough that no line goes without. */
+const FOCUS_SHARE = 0.4;
+
 export function orderLine(
   phase: Phase,
   number: number,
   settings: Settings,
   record: LearnerRecord,
   seed: number,
+  /** Keys the learner asked for. The level has taught them. */
+  focus: readonly Key[] = [],
 ): Ordered {
-  const keys = chooseKeys(phase, number, settings.keys, record);
+  // Where a level asks every key to come evenly, a slow one needs work as much as a weak one.
+  const { even } = (phase.levels[number - 1] as Level).pass;
+  const slow = new Set(even === undefined ? [] : slowKeys(record, even));
+  const chosen = chooseKeys(phase, number, settings.keys, record, slow);
+  const keys = [...chosen, ...focus.filter((k) => !chosen.includes(k))];
   const why: string[] = [];
 
   let pairs =
@@ -134,6 +145,7 @@ export function orderLine(
     if (settings.feed) {
       const state = stateOf(record, key);
       if (state !== 'solid') weight = phase.weights[state];
+      else if (slow.has(key)) weight = phase.weights.new;
       if (behind.has(key) && most === 0) weight = Math.max(weight, phase.weights.behind);
       if (weight > 1) fed.push(spell(key));
     }
@@ -145,7 +157,11 @@ export function orderLine(
     if (pairs.some((pair) => pair.includes(key))) weight *= phase.weights.pairs;
     weights[key] = weight;
   }
-  if (confused.size > 0) leanOnMixups(weights, confused, phase.mixupShare);
+  if (confused.size > 0) leanOn(weights, confused, phase.mixupShare);
+  if (focus.length > 0) {
+    leanOn(weights, new Set(focus), FOCUS_SHARE);
+    why.push(`You asked to practise ${focus.map(spell).join(', ')}`);
+  }
   if (fed.length > 0) why.push(`Extra presses for ${fed.join(', ')}`);
   if (due.length > 0) why.push(`Practice still owed on ${due.join(', ')}`);
 

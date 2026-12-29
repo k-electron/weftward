@@ -44,7 +44,6 @@ export function playedSave(
   profile.game = {
     ...profile.game,
     dust,
-    dustEver: dust + profile.runs.length * 40,
     crossings: profile.runs.length,
     tips: TUTORIAL.map((step) => step.id),
   };

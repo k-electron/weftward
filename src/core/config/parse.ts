@@ -108,7 +108,7 @@ class Reader {
   /** Turns away names in `raw` that are not on the list. */
   only(raw: Raw, known: readonly string[], where: string, noun = 'setting'): void {
     for (const name of Object.keys(raw)) {
-      if (!known.includes(name)) this.say(where, `the engine has no ${noun} called “${name}”`);
+      if (!known.includes(name)) this.say(where, `no ${noun} named “${name}” exists in the engine`);
     }
   }
 
@@ -152,7 +152,7 @@ class Reader {
     const out: Layer = {};
     for (const [name, value] of Object.entries(raw)) {
       if (!this.setting(out, name, value, where)) {
-        this.say(where, `the engine has no setting called “${name}”`);
+        this.say(where, `no setting named “${name}” exists in the engine`);
       }
     }
     return out;
@@ -325,7 +325,7 @@ class Reader {
           out[name] = this.share(raw, where, name);
           break;
         default:
-          this.say(where, `the engine has no test called “${name}”`);
+          this.say(where, `no test named “${name}” exists in the engine`);
       }
     }
     return out;
@@ -356,7 +356,7 @@ class Reader {
       } else if (signal === 'no mix-ups') {
         out.noMixups = this.planLayer(this.map(raw, at, signal), at);
       } else {
-        this.say(where, `the engine has no signal called “${signal}”`);
+        this.say(where, `no signal named “${signal}” exists in the engine`);
       }
     }
     return out;

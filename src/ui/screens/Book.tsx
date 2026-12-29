@@ -5,7 +5,7 @@ import { audio, go, profile } from '../../app/store.ts';
 import { isleFor } from '../../content/isles.ts';
 import { shows } from '../../content/shows.ts';
 import { strandFor } from '../../content/strands.ts';
-import { HOME, LEFT, RIGHT } from '../../core/layout.ts';
+import { HOME, KEYS, LEFT, RIGHT } from '../../core/layout.ts';
 import type { Key, LearnerRecord } from '../../core/types.ts';
 import {
   BARS,
@@ -40,13 +40,16 @@ import {
   judgedPresses,
 } from '../book/findings.ts';
 import { introLevel, PHASE, SKILL_LEVEL } from '../book/phase.ts';
+import { SOLID_RULE } from '../components/knotwords.ts';
 import { MarkShape } from '../components/MarkShape.tsx';
 import { Meter } from '../components/Meter.tsx';
+import { openIsle } from '../components/play.ts';
 import { ReadingPage } from '../components/ReadingPage.tsx';
 import { Tabs } from '../components/Tabs.tsx';
 import { useCheckGuard } from '../components/useCheckGuard.tsx';
 import { useQuietScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
+import { sentence } from '../components/words.ts';
 import '../styles/screens.css';
 
 const TABS = [
@@ -60,10 +63,18 @@ type Tab = (typeof TABS)[number]['id'];
 
 const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
-type Start = (level: number) => void;
+type Start = (level: number, focus?: readonly Key[]) => void;
 
-function FindingCard({ finding, start, lead }: { finding: Finding; start: Start; lead: boolean }) {
-  const isle = isleFor(finding.level)?.name ?? `isle ${finding.level}`;
+interface CardProps {
+  finding: Finding;
+  record: LearnerRecord;
+  start: Start;
+  lead: boolean;
+}
+
+function FindingCard({ finding, record, start, lead }: CardProps) {
+  const level = openIsle(record, finding.level);
+  const isle = isleFor(level)?.name ?? `isle ${level}`;
   return (
     <li class={`panel finding ${lead ? 'finding-lead' : ''}`}>
       <h3>{finding.title}</h3>
@@ -73,7 +84,7 @@ function FindingCard({ finding, start, lead }: { finding: Finding; start: Start;
         type="button"
         class={`btn ${lead ? 'btn-primary' : ''}`}
         data-nav
-        onClick={() => start(finding.level)}
+        onClick={() => start(level, finding.keys)}
       >
         Practise at {isle}
       </button>
@@ -113,7 +124,7 @@ function Next({ record, list, start }: { record: LearnerRecord; list: Finding[];
   return (
     <ul class="findings">
       {list.map((f, i) => (
-        <FindingCard key={f.id} finding={f} start={start} lead={i === 0} />
+        <FindingCard key={f.id} finding={f} record={record} start={start} lead={i === 0} />
       ))}
     </ul>
   );
@@ -130,7 +141,7 @@ function timeWords(record: LearnerRecord, key: Key): string {
 function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
   const stat = keyStat(p.learner, keyId);
   const strand = strandFor(keyId);
-  const name = keyId === ' ' ? 'Space' : keyName(keyId);
+  const name = sentence(keyName(keyId));
   const rough = roughKeys(p.learner).find((r) => r.key === keyId);
   return (
     <section class="panel detail" aria-label={`${name} in detail`} aria-live="polite">
@@ -192,7 +203,14 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
           </div>
         </>
       )}
-      {strand && <p class="tip-line">{strand.tip}</p>}
+      {strand && (
+        <>
+          <p class="tip-line">{strand.tip}</p>
+          <p class="muted small">
+            {strand.name}. {strand.home}. {strand.lore}
+          </p>
+        </>
+      )}
     </section>
   );
 }
@@ -206,7 +224,6 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
 
   const cap = (key: Key) => {
     const s = keyStat(p.learner, key);
-    const name = keyName(key);
     return (
       <button
         type="button"
@@ -221,7 +238,7 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
           setPicked(key);
         }}
       >
-        <span class="cap-letter">{name}</span>
+        <span class="cap-letter">{KEYS[key]?.label}</span>
         <MarkShape mark={s.mark} />
         <span class="cap-score">{s.of ? `${s.right} of ${s.of}` : 'not yet'}</span>
         {total && (
@@ -286,8 +303,8 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
             </p>
           )}
           <p class="muted small">
-            Solid is {BARS.solid} of the last {BARS.of}, and a solid key stays solid until it drops
-            to {BARS.slipped}. Kept means it held up on a later visit.
+            {SOLID_RULE} It loses that only if it falls to {BARS.slipped}. Kept means it held up on
+            a later visit.
           </p>
           <div class="chart-tools">
             <button

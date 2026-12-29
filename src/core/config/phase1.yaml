@@ -4,9 +4,9 @@
 phase:
   name: "Phase 1: the home row"
   bars: { solid: 17, settling: 12, slipped: 11, of: 20 }
-  total: { presses: 300, required: yes } # decided: everyone reaches it
+  total: { presses: 300, required: yes } # settled: nobody finishes without it
   stars: { fine: 0.93, judged: 0.6 } # third star: share right, of at least this share typed unhelped
-  may_leave_unfinished: [noticed] # decided: carries into Phase 2
+  may_leave_unfinished: [noticed] # settled: Phase 2 picks up what is left
   weights: { new: 2, settling: 1.5, behind: 1.5, pairs: 1 }
   mixup_share: 0.7 # of a mix-up line's presses, at least this share goes to the confused keys
   mixup_pairs: 3 # the worst mix-ups still to sort, worked on together
@@ -55,15 +55,15 @@ defaults:
   sound: yes
   beat: off
   step_in: 3
-  say: "Feel for the bumps on F and J."
+  say: "Find the little bumps on F and J."
   help:
-    # wait: seconds, or times this learner's usual, whichever is longer
+    # wait is in seconds or multiples of the learner's own pace; the longer one counts
     new: { wait: 1, times: 2, misses: 1, show: finger and key }
     settling: { wait: 2, times: 2, misses: 1, show: finger }
     solid: { wait: 4, times: 2, misses: 2, show: finger }
-    first: 0 # presses of a new key that always come with help
-    leave: 2 # right in a row before help goes
-    swapped: 2 # swaps before both keys show together
+    first: 0 # new keys show help this many times whatever happens
+    leave: 2 # this streak takes help away
+    swapped: 2 # swapped this often, the pair is shown side by side
   # the run
   start: { use: cold }
   steps: [{}]
@@ -78,8 +78,8 @@ defaults:
       read: 0
       goal: none
     hand moved: # the next line
-      say: "Feel for the bumps on F and J."
-    stuck: {} # after this many failed runs, for the whole run
+      say: "Find the little bumps on F and J."
+    stuck: {} # once this many runs have failed, lasting the run
   # moving on
   pass: { unslipped: old, runs: 1 }
   carry_after: 3

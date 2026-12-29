@@ -2,6 +2,8 @@
 import type { RunLog } from '../../app/profile.ts';
 import { ALL, fingerLabel, OFF_HOME } from '../../core/layout.ts';
 import type { Key, LearnerRecord } from '../../core/types.ts';
+import { SOLID_RULE } from '../components/knotwords.ts';
+import { sentence } from '../components/words.ts';
 import {
   BARS,
   confusions,
@@ -75,13 +77,11 @@ function keyFindings(stats: readonly KeyStat[]): Ranked[] {
       {
         id: `key:${s.key}`,
         kind: slipped ? 'slipped' : 'weak',
-        title: slipped
-          ? `Win back ${name}`
-          : `${name === 'space' ? 'Space' : name} needs more work`,
+        title: slipped ? `Win back ${name}` : sentence(`${name} needs more work`),
         evidence: `Right first time on ${s.right} of its last ${s.of}.${instead}`,
         why: slipped
           ? `It was solid and has come loose. Rest your hands home and let your ${fingerWords(s.key)} find it again.`
-          : `A key is solid at ${BARS.solid} of 20. Go gently and use your ${fingerWords(s.key)} each time.`,
+          : `${SOLID_RULE} Go gently and use your ${fingerWords(s.key)} each time.`,
         keys: [s.key],
         level: introLevel(s.key),
         score: (slipped ? 900 : 700) + missed * 5,
@@ -126,8 +126,8 @@ function mixupFindings(record: LearnerRecord, taken: ReadonlySet<Key>): Ranked[]
         title: drifted ? `Stay home when you reach ${asked}` : `Tell ${asked} from ${hit}`,
         evidence: `When the line asked for ${asked}, you pressed ${hit} ${times(c.count)} in its last ${c.of}.`,
         why: drifted
-          ? 'That key is off the home row, so a hand has probably crept. Feel for the bumps on F and J.'
-          : `Say each letter to yourself as you go. ${asked.charAt(0).toUpperCase()}${asked.slice(1)} is your ${fingerWords(c.asked)}.`,
+          ? 'That key is off the home row, so a hand has probably crept. Find the little bumps on F and J.'
+          : `Say each letter to yourself as you go. ${sentence(asked)} is your ${fingerWords(c.asked)}.`,
         keys: ALL.includes(c.hit) ? [c.asked, c.hit] : [c.asked],
         level: skillLevel(
           record,
@@ -218,7 +218,7 @@ function slowFinding(record: LearnerRecord, taken: ReadonlySet<Key>): Ranked[] {
       id: `slow:${worst.key}`,
       kind: 'slow',
       title: `Get to know ${name}`,
-      evidence: `${name} takes you longer to find than your other keys do.`,
+      evidence: sentence(`${name} takes you longer to find than your other keys do.`),
       why: `Before you press it, picture where it sits under your ${fingerWords(worst.key)}.`,
       keys: [worst.key],
       level: skillLevel(record, SKILL_LEVEL.even, [worst.key]),
@@ -240,8 +240,8 @@ function totalFinding(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[
     {
       id: `total:${behind.key}`,
       kind: 'total',
-      title: `${name === 'space' ? 'Space' : name} is behind on practice`,
-      evidence: `${name} has ${behind.total} of its ${BARS.total} clean presses.`,
+      title: sentence(`${name} is behind on practice`),
+      evidence: sentence(`${name} has ${behind.total} of its ${BARS.total} clean presses.`),
       why: late
         ? 'You passed the check. Every key needs its full count before the phase is done.'
         : 'It is falling behind the others. Habit comes from plenty of turns.',

@@ -111,7 +111,7 @@ export function Thread({ view }: { view: CrossingView }) {
           {marks.at.map((at, i) => (
             <span
               key={at}
-              class={i < marks.passed ? 'mark passed' : 'mark'}
+              class={i < marks.passed ? 'pennant passed' : 'pennant'}
               style={{ left: `${along(at)}%` }}
             >
               <svg viewBox="0 0 14 16" aria-hidden="true">

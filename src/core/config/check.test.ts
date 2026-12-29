@@ -16,21 +16,21 @@ describe('the level file checker', () => {
 
   it('turns away a setting the engine does not have', () => {
     expect(withChange('show: phrase\n', 'show: phrase\n    fade_text: yes\n')).toEqual([
-      'level 8: the engine has no setting called “fade_text”',
+      'level 8: no setting named “fade_text” exists in the engine',
     ]);
   });
 
   it('turns away a signal the engine does not have', () => {
     expect(
       withChange('2: { size: 24 } }', '2: { size: 24 } }\n      heart rate: { size: 3 }'),
-    ).toEqual(['level 9: the engine has no signal called “heart rate”']);
+    ).toEqual(['level 9: no signal named “heart rate” exists in the engine']);
   });
 
   it('finds a change of plan nobody would see', () => {
     expect(
       withChange('stuck: { 2: { steps: [{ use: meet }', 'stuck: { 3: { steps: [{ use: meet }'),
     ).toEqual([
-      'level 2: the change after 3 failed runs never happens, because the learner moves on after 3',
+      'level 2: the change set for 3 failures is never used: the learner is carried on at 3',
     ]);
   });
 
@@ -40,20 +40,20 @@ describe('the level file checker', () => {
       'name: Little fingers\n    lines: [2, 2]\n',
     );
     expect(problems[0]).toMatch(
-      /^level 4: it asks for 20 presses of A, and its longest run gives \d+$/,
+      /^level 4: A needs 20 presses, but even the longest run has only \d+$/,
     );
   });
 
   it('finds words asked for before there are any', () => {
     const level3 = 'moves: { roll: 3, rock: 2, pair: 1 }\n';
     expect(withChange(level3, `${level3}    read: 0.5\n    kinds: { word: 1 }\n`)).toEqual([
-      'level 3: it asks for 50% readable text, and nothing readable fits its keys',
+      'level 3: its recipe wants 50% sayable text, but its keys spell none',
     ]);
   });
 
   it('finds a goal the text cannot reach', () => {
     const problems = withChange('name: Steady going\n', 'name: Steady going\n    longest: 2\n');
-    expect(problems[0]).toMatch(/^level 9: the goal “readable” gave way in \d+ of \d+ lines$/);
+    expect(problems[0]).toMatch(/^level 9: “readable” could not be met in \d+ of \d+ lines$/);
   });
 
   it('refuses a star gate that can never open', () => {

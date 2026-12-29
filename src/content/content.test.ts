@@ -44,8 +44,6 @@ describe('content', () => {
   });
 
   it('covers every level and key', () => {
-    expect(ISLES.map((i) => i.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(ISLES.map((i) => i.guardian.rank)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
     expect(STRANDS.map((s) => s.key).sort()).toEqual([...ALL].sort());
   });
 
@@ -89,7 +87,7 @@ describe('content', () => {
 
   // The cards are written out by hand, so they are held to the level file here.
   it('quotes the level file in the tutorial', () => {
-    const card = (trigger: TutorialTrigger) => tutorialSteps(trigger, [])[0]?.text ?? '';
+    const card = (trigger: TutorialTrigger) => tutorialSteps(phase, trigger, [])[0]?.text ?? '';
     const paced = phase.levels[PACED - 1];
     const check = phase.levels.at(-1);
     expect(card('pace')).toContain(`${paced?.pass.pace} words a minute`);
@@ -166,10 +164,11 @@ describe('pages and tutorial', () => {
   });
 
   it('does not repeat a tutorial step', () => {
-    const first = tutorialSteps('onboarding', []);
+    const first = tutorialSteps(phase, 'onboarding', []);
     expect(first.length).toBeGreaterThan(1);
     expect(
       tutorialSteps(
+        phase,
         'onboarding',
         first.map((s) => s.id),
       ),

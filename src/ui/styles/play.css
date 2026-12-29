@@ -264,13 +264,13 @@
   background: var(--weld);
   transition: width 900ms var(--ease);
 }
-.mark {
+.pennant {
   position: absolute;
   bottom: 0;
   width: 19px;
   height: 22px;
 }
-.mark svg {
+.pennant svg {
   position: absolute;
   inset: 0;
   overflow: visible;
@@ -279,13 +279,13 @@
   stroke-width: 1.5;
   stroke-linejoin: round;
 }
-.mark.passed svg {
+.pennant.passed svg {
   fill: var(--weld);
   stroke: var(--weld);
   transform-origin: 2px 100%;
   animation: hoist 800ms 500ms var(--ease) backwards;
 }
-.mark i {
+.pennant i {
   position: absolute;
   left: 4px;
   top: 4px;
@@ -295,30 +295,30 @@
   background: var(--weld);
   opacity: 0;
 }
-.mark.passed i {
+.pennant.passed i {
   animation: mote 900ms 650ms var(--ease);
 }
-.mark i:nth-of-type(1) {
+.pennant i:nth-of-type(1) {
   --x: -22px;
   --y: 10px;
 }
-.mark i:nth-of-type(2) {
+.pennant i:nth-of-type(2) {
   --x: -14px;
   --y: 24px;
 }
-.mark i:nth-of-type(3) {
+.pennant i:nth-of-type(3) {
   --x: 2px;
   --y: 30px;
 }
-.mark i:nth-of-type(4) {
+.pennant i:nth-of-type(4) {
   --x: 18px;
   --y: 22px;
 }
-.mark i:nth-of-type(5) {
+.pennant i:nth-of-type(5) {
   --x: 26px;
   --y: 6px;
 }
-.mark i:nth-of-type(6) {
+.pennant i:nth-of-type(6) {
   --x: 12px;
   --y: -16px;
 }
@@ -808,16 +808,40 @@
   stroke-width: 3;
   stroke-linecap: round;
 }
-.hand {
-  fill: var(--walnut-2);
+.hand-edge {
+  fill: none;
   stroke: #efe6d2a6;
-  stroke-width: 2.5;
+  stroke-width: 4;
   stroke-linejoin: round;
 }
-.finger-lit {
-  fill: var(--weld);
+.hand {
+  fill: #453730;
+}
+.nail {
+  fill: var(--linen);
+  opacity: 0.2;
+}
+.crease {
+  fill: none;
   stroke: var(--linen);
-  stroke-width: 3;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.3;
+}
+.plain-hand .nail {
+  display: none;
+}
+.glow {
+  stop-color: var(--weld);
+}
+.glow.out {
+  stop-opacity: 0;
+}
+.finger-lit path {
+  fill: url(#finger-glow);
+}
+.thumb-lit {
+  fill: url(#thumb-glow);
 }
 .finger-not {
   fill: none;

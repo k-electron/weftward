@@ -15,15 +15,22 @@ export function MoreBelow() {
       if (box.scrollHeight <= box.clientHeight + 4) setState('fits');
       else setState(box.scrollTop + box.clientHeight >= box.scrollHeight - 4 ? 'end' : 'more');
     };
-    read();
     box.addEventListener('scroll', read, { passive: true });
     const sizes = new ResizeObserver(read);
-    for (const el of [box, ...box.children]) sizes.observe(el);
+    const watch = () => {
+      for (const el of [box, ...box.children]) sizes.observe(el);
+      read();
+    };
+    // Another tab swaps what is in the box without drawing this button again.
+    const swaps = new MutationObserver(watch);
+    swaps.observe(box, { childList: true, subtree: true });
+    watch();
     return () => {
       box.removeEventListener('scroll', read);
       sizes.disconnect();
+      swaps.disconnect();
     };
-  });
+  }, []);
 
   const press = () => {
     const box = button.current?.previousElementSibling;

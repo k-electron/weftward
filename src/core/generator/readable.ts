@@ -1,4 +1,4 @@
-/** Picks word parts, nonsense words, words and phrases for the keys still short of presses. */
+/** Chooses the sayable text (bits of words, made-up and real ones, phrases) for keys still owing presses. */
 import type { Rng } from '../rng.ts';
 import type { Key, LineOrder, LinePart, ReadKind } from '../types.ts';
 import { confused, presses, steps } from './goal.ts';

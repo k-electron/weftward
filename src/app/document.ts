@@ -188,15 +188,12 @@ function gameSave(v: Obj): GameSave {
   const untold = whole(v.refund) + refund;
   return {
     dust: whole(v.dust) + refund,
-    dustEver: whole(v.dustEver),
     ...(untold ? { refund: untold } : {}),
     charmsKnown: known(v.charmsKnown, CHARMS, fresh.charmsKnown),
     town: known(v.town, TOWN),
     finishes,
     worn: { sail: wearing('sail'), hull: wearing('hull'), thread: wearing('thread') },
-    bestWeave: whole(v.bestWeave),
     bestLine: whole(v.bestLine),
-    felled: whole(v.felled),
     crossings: whole(v.crossings),
     isleLine: readByIsle(v.isleLine),
     isleRate: readByIsle(v.isleRate),

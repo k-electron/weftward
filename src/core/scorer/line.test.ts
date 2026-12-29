@@ -150,7 +150,7 @@ describe('line scorer', () => {
     ]);
   });
 
-  it('takes them back to the missed letter after stepIn presses', () => {
+  it('steps back to the miss once stepIn more presses have gone by', () => {
     const { replies } = type(TEXT, 'dfd k fjk', 3);
     expect(replies.map((r) => r.steppedBackTo)).toEqual([
       ...[null, null, null, null, null, null],

@@ -4,7 +4,7 @@ import { isleToRaise, newRecord } from '../../core/index.ts';
 import { ALL } from '../../core/layout.ts';
 import type { KeyRecord } from '../../core/types.ts';
 import { PHASE } from '../book/phase.ts';
-import { offeredIsle, setOut, waitsForRest } from './play.ts';
+import { offeredIsle, openIsle, setOut, waitsForRest } from './play.ts';
 
 describe('setting out at a shut star gate', () => {
   const record = { ...newRecord(), level: 5, stars: { 1: 1, 2: 1, 3: 1, 4: 1 } };
@@ -13,6 +13,11 @@ describe('setting out at a shut star gate', () => {
   it('leaves the offered isle to the engine, so the try counts and the offer moves on', () => {
     setOut(record, offered);
     expect(screen.value).toEqual({ name: 'crossing' });
+  });
+
+  it('never sends someone asking for practice into the shut isle', () => {
+    expect(openIsle(record, record.level)).toBe(offered);
+    expect(openIsle(record, 2)).toBe(2);
   });
 
   it('keeps an isle picked by hand', () => {

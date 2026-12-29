@@ -242,14 +242,11 @@ const free = FINISHES.filter((f) => f.cost === 0).map((f) => f.id);
 export function newGameSave(): GameSave {
   return {
     dust: 0,
-    dustEver: 0,
     charmsKnown: [...STARTER_CHARMS],
     town: [],
     finishes: [...free],
     worn: { sail: 'sail-linen', hull: 'hull-walnut', thread: 'thread-linen' },
-    bestWeave: 0,
     bestLine: 0,
-    felled: 0,
     crossings: 0,
     pages: [],
     read: [],
@@ -333,7 +330,7 @@ export function latestFor(byIsle: Record<number, number> | undefined, level: num
 /** Adds what a finished crossing brought home. */
 export function bankCrossing(
   save: GameSave,
-  result: Pick<Haul, 'dust' | 'weave' | 'bestLine' | 'felled'> &
+  result: Pick<Haul, 'dust' | 'weave' | 'bestLine'> &
     Partial<Pick<Haul, 'level' | 'opening' | 'rate' | 'heldBest'>>,
 ): GameSave {
   const { level, opening, rate, heldBest = {} } = result;
@@ -344,10 +341,7 @@ export function bankCrossing(
   return {
     ...save,
     dust: save.dust + result.dust,
-    dustEver: save.dustEver + result.dust,
-    bestWeave: Math.max(save.bestWeave, result.weave),
     bestLine: Math.max(save.bestLine, result.bestLine),
-    felled: save.felled + result.felled,
     crossings: save.crossings + 1,
     ...(level === undefined
       ? {}

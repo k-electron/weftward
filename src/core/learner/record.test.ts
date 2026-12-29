@@ -67,6 +67,12 @@ describe('a key', () => {
     expect(record.keys.f?.kept).toBe(false);
   });
 
+  it('takes no time from the first letter of a line, which follows no press', () => {
+    const record = line(fresh(), 'fj');
+    expect(record.keys.f?.times).toEqual([]);
+    expect(record.keys.j?.times).toEqual([300]);
+  });
+
   it('is left alone by letters typed with help', () => {
     const scorer = createLineScorer('f', { stepIn: 3 });
     scorer.press({ key: 'f', t: 0, helped: true });

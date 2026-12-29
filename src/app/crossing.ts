@@ -10,7 +10,7 @@ import { LAST_PAGE, turnsUp } from '../content/pages.ts';
 import { shows } from '../content/shows.ts';
 import { explained, type TutorialTrigger, tutorialSteps } from '../content/tutorial.ts';
 import { confusedPairs, loadPhase, metKeys, starGate, startRun, weakKeys } from '../core/index.ts';
-import { keyFromCode } from '../core/layout.ts';
+import { keyFromCode, keyName } from '../core/layout.ts';
 import type {
   HelpCue,
   HelpDirective,
@@ -26,7 +26,7 @@ import { bankCrossing, latestFor } from '../game/shop.ts';
 import type { CharmId, GameEvent } from '../game/types.ts';
 import { LEAVE_MS, LEAVE_MS_REDUCED } from '../render/api.ts';
 import { oldKnots } from '../ui/components/knotwords.ts';
-import { guardNav, holdNav, setNavEnabled } from '../ui/nav.ts';
+import { guardNav, holdNav, releaseNav, setNavEnabled } from '../ui/nav.ts';
 import { createQuietGate } from '../ui/quiet.ts';
 import { clock } from './clock.ts';
 import { CHARM_COLOURS, factorsOf, payOut } from './pays.ts';
@@ -74,14 +74,12 @@ export const session = signal<Session | null>(null);
 
 const phase = loadPhase();
 
-const HAND_MOVED = 'Your hand may have moved. Feel for the bumps on F and J.';
-
-const keyName = (key: Key): string => (key === ' ' ? 'space' : key.toUpperCase());
+const HAND_MOVED = 'Your hand may have moved. Find the little bumps on F and J.';
 
 /** A line with no help that still helps someone stuck. */
 const rescues = (plan: LinePlan | null): boolean => plan?.help.ifIdle?.sinceRight === true;
 
-export function startSession(practiceLevel?: number): Session {
+export function startSession(practiceLevel?: number, focus?: readonly Key[]): Session {
   const first = profile.value;
   if (!first) throw new Error('No profile loaded');
   const opening: Profile = first;
@@ -91,6 +89,7 @@ export function startSession(practiceLevel?: number): Session {
     now: clock.now(),
     seed,
     ...(practiceLevel === undefined ? {} : { practiceLevel }),
+    ...(focus === undefined ? {} : { focus }),
   });
   const firstEver = first.game.crossings === 0;
   const finalIsle = phase.levels.length;
@@ -223,7 +222,7 @@ export function startSession(practiceLevel?: number): Session {
   /** Shows a tutorial card for this moment, once ever. */
   function teach(trigger: TutorialTrigger): boolean {
     if (cards >= CARDS_A_CROSSING) return false;
-    const step = tutorialSteps(trigger, profile.value?.game.tips ?? [])[0];
+    const step = tutorialSteps(phase, trigger, profile.value?.game.tips ?? [])[0];
     if (!step) return false;
     cards++;
     card = step.id;
@@ -460,11 +459,7 @@ export function startSession(practiceLevel?: number): Session {
       // Read at Homerow if the tab is closed before the crossing is banked.
       midCrossing: true,
       learner: run.record(),
-      game: {
-        ...p.game,
-        dust: p.game.dust + earned,
-        dustEver: p.game.dustEver + earned,
-      },
+      game: { ...p.game, dust: p.game.dust + earned },
     }));
 
     if (pulled) {
@@ -642,12 +637,7 @@ export function startSession(practiceLevel?: number): Session {
     updateProfile((now) => {
       const game = complete
         ? bankCrossing(now.game, { ...result, dust: owed })
-        : {
-            ...now.game,
-            dust: now.game.dust + owed,
-            dustEver: now.game.dustEver + owed,
-            felled: now.game.felled + result.felled,
-          };
+        : { ...now.game, dust: now.game.dust + owed };
       return {
         ...now,
         midCrossing: false,
@@ -710,6 +700,7 @@ export function startSession(practiceLevel?: number): Session {
     rightAt += performance.now() - pausedAt;
     set({ phase: resumeTo });
     setNavEnabled(resumeTo === 'draft');
+    releaseNav();
     if (resumeTo === 'card') cardGate.close(performance.now());
     if (resumeTo !== 'typing') return;
     if (waiting) {

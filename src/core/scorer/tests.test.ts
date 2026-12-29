@@ -57,6 +57,7 @@ function read(pass: PassRules, change: Partial<RequirementInput> = {}) {
     pass,
     record: master(),
     newKeys: ['d', 'k'],
+    metKeys: ALL,
     runLines: [typed(TEXT), typed(TEXT)],
     runTexts: [TEXT, TEXT],
     runsAtLevel: 2,

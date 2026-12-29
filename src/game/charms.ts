@@ -1,7 +1,7 @@
 /**
  * Every charm as data. A charm only ever adds: it never fires on a missed or helped letter,
- * never rewards speed or waiting, and never makes a miss worth making. "Clean" means right first
- * time with no help showing, for a letter and for every letter of a group.
+ * never rewards speed or waiting, and never makes a miss worth making. A "clean" letter is one
+ * typed from memory at the first try, and a clean group has only clean letters.
  */
 import { KEYS, MIRROR } from '../core/layout.ts';
 import type { Hand, Key } from '../core/types.ts';
@@ -20,6 +20,10 @@ const oneOf = (keys: string) => (ctx: HookContext) =>
 const groupSize = (ctx: HookContext) => ctx.group?.text.length ?? 0;
 const handGroup = (hand: Hand) => (ctx: HookContext) =>
   ctx.cleanKeys?.length === groupSize(ctx) && ctx.cleanKeys.every((k) => handOf(k) === hand);
+
+/** The keys a charm is about that haven't been taught yet. Space is there from the start. */
+export const unlearned = (charm: Charm, taught: readonly Key[]): Key[] =>
+  (charm.needs ?? []).filter((k) => k !== ' ' && !taught.includes(k));
 
 export const CHARMS: readonly Charm[] = [
   // ------------------------------------------------------------ known from the start
@@ -208,7 +212,7 @@ export const CHARMS: readonly Charm[] = [
     id: 'small-hands',
     name: 'Small hands',
     rarity: 'rare',
-    text: 'Each clean A or ; gives 3 more Thread.',
+    text: 'Each clean A or semicolon gives 3 more Thread.',
     short: 'A ; +3',
     adds: 'thread',
     flavor: 'The littlest crew get into the tightest corners.',

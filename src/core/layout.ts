@@ -41,6 +41,13 @@ KEYS[' '] = {
   col: 4,
 };
 
+/**
+ * A key's name in words. The bare `;` belongs on key caps only: in a sentence it reads as
+ * punctuation.
+ */
+export const keyName = (key: string): string =>
+  key === ';' ? 'semicolon' : (KEYS[key]?.label ?? (key.length === 1 ? key.toUpperCase() : key));
+
 /** Left hand outside in, then right hand inside out: a s d f j k l ; */
 export const HOME: readonly Key[] = ['a', 's', 'd', 'f', 'j', 'k', 'l', ';'];
 export const LEFT: readonly Key[] = ['a', 's', 'd', 'f'];
@@ -50,7 +57,7 @@ export const ALL: readonly Key[] = [...HOME, ' '];
 /** Keys that hint the hand has drifted. Reported, never judged. */
 export const OFF_HOME: readonly string[] = ['g', 'h', "'", 'CapsLock'];
 
-/** The same finger on the other hand: f<->j, d<->k, s<->l, a<->; */
+/** Each key's twin under the other hand: f<->j, d<->k, s<->l, a<->; */
 export const MIRROR: Record<Key, Key> = {
   a: ';',
   s: 'l',

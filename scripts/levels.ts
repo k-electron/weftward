@@ -2,7 +2,7 @@
  * For whoever edits the level file.
  *   pnpm levels:check                         find mistakes before anyone types
  *   pnpm levels:preview <level> [learner]     print one run of a level, and why each line
- *   pnpm levels:simulate [learners-per-kind]  made-up learners through the whole phase
+ *   pnpm levels:simulate [learners-per-kind]  pretend typists from start to finish
  */
 import { readFileSync } from 'node:fs';
 import { checkText } from '../src/core/config/check.ts';
@@ -49,7 +49,7 @@ const median = (values: number[]) => values.sort((a, b) => a - b)[values.length 
 
 function simulate(phase: Phase, learners: number): void {
   console.log(
-    '| Made-up learner | Finished within 30 runs | Usual runs | Usual presses | Gate runs |',
+    '| Pretend typist | Done in 30 runs | Typical runs | Typical presses | Star-gate replays |',
   );
   console.log('| --- | --- | --- | --- | --- |');
   for (const kind of Object.values(KINDS)) {

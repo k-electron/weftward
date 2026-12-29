@@ -11,7 +11,10 @@ let quietUntil = 0;
 let off = false;
 const typed = createQuietGate();
 
-/** Ignore menu keys briefly, so the end of a typed line can't choose something by accident. */
+/**
+ * Ignore choosing and going back briefly, so the end of a typed line can't do either by accident.
+ * The highlight still moves: a move that goes unheeded would leave the next Space on the wrong one.
+ */
 export function guardNav(ms = 450): void {
   quietUntil = performance.now() + ms;
 }
@@ -19,6 +22,11 @@ export function guardNav(ms = 450): void {
 /** Ignore letters and Space until the typing has stopped for a moment. */
 export function holdNav(): void {
   typed.close(performance.now());
+}
+
+/** Someone who has plainly stopped typing, and pressed Esc, is listened to at once. */
+export function releaseNav(): void {
+  typed.open();
 }
 
 /** Turn menu keys off while the player is typing a line. */
@@ -92,8 +100,8 @@ function onKey(e: KeyboardEvent): void {
   const choose = e.code === 'Space' || e.code === 'Enter';
   if (!move && !choose && e.code !== 'Escape') return;
   e.preventDefault();
-  if (performance.now() < quietUntil) return;
   if (move) step(move);
+  else if (performance.now() < quietUntil) return;
   if (move || e.repeat) return;
   if (e.code === 'Escape') {
     const close = scope().querySelector<HTMLElement>('[data-nav-back]');

@@ -10,25 +10,117 @@ const LEFT_EDGE = (WIDTH - (KEY_W + 9 * PITCH)) / 2;
 const centre = (col: number) => LEFT_EDGE + col * PITCH + KEY_W / 2;
 const info = (key: Key) => KEYS[key] as (typeof KEYS)[string];
 
-/** Fingertips follow the shape of a resting hand: middle highest, little lowest. */
-const TIP_Y: Record<string, number> = { little: 82, ring: 70, middle: 64, index: 72 };
+type Point = readonly [number, number];
+/** Knuckle, bend and tip, then half the width at each. */
+type Digit = readonly [Point, Point, Point, readonly [number, number, number]];
 
-/** The left hand, wrist to fingertips. Its fingers sit under A S D F. The right is its mirror. */
-const HAND =
-  'M74 216C70 194 39 182 39 150V102a20 20 0 0 1 40 0V134q9 8 18 0V90a20 20 0 0 1 40 0V132q9 8 18 0V84a20 20 0 0 1 40 0V132q9 8 18 0V92a20 20 0 0 1 40 0V148q2 14 19 24l14 10a12 12 0 0 1-14 20l-34-18q-18 8-22 32z';
-const THUMB = 'M253 150q2 14 19 22l14 10a12 12 0 0 1-14 20l-34-18q0-20 15-34z';
+/** The left hand from above, resting on A S D F. The right is its mirror. */
+const FINGERS: Record<string, Digit> = {
+  little: [
+    [86, 164],
+    [66, 126],
+    [59, 92],
+    [15, 13.5, 11.5],
+  ],
+  ring: [
+    [122, 152],
+    [116, 108],
+    [117, 76],
+    [17, 15.5, 13],
+  ],
+  middle: [
+    [161, 148],
+    [170, 102],
+    [175, 69],
+    [17.5, 16, 13.5],
+  ],
+  index: [
+    [200, 156],
+    [224, 116],
+    [233, 80],
+    [17.5, 16, 13.5],
+  ],
+};
+const THUMB: Digit = [
+  [205, 190],
+  [240, 178],
+  [284, 197],
+  [19, 15, 12.5],
+];
+const DIGITS = [...Object.values(FINGERS), THUMB];
+const PALM =
+  'M71 160C76 146 100 138 122 137C142 133 164 132 180 137C200 140 215 147 217 158C219 170 226 172 236 171C238 184 226 200 216 208C208 216 204 226 203 240H106C104 218 77 200 71 160z';
+const KNUCKLES = 'M112 166q8-5 15-1M152 160q9-5 17 0M188 166q8-3 14 3';
 const MIRRORED = `translate(${WIDTH} 0) scale(-1 1)`;
 
-/** The part of a finger above the knuckle: lit, or outlined for the key not wanted. */
+/** A finger that tapers along a gentle curve, round at both ends. */
+function outline([base, bend, tip, [r0, r1, r2]]: Digit): string {
+  const left: string[] = [];
+  const right: string[] = [];
+  const steps = 14;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const at = (n: 0 | 1) => (1 - t) ** 2 * base[n] + 2 * t * (1 - t) * bend[n] + t ** 2 * tip[n];
+    const slope = (n: 0 | 1) => (1 - t) * (bend[n] - base[n]) + t * (tip[n] - bend[n]);
+    const r = t < 0.5 ? r0 + (r1 - r0) * 2 * t : r1 + (r2 - r1) * (2 * t - 1);
+    const long = Math.hypot(slope(0), slope(1));
+    const [dx, dy] = [(slope(1) / long) * r, (slope(0) / long) * r];
+    left.push(`${(at(0) + dx).toFixed(1)} ${(at(1) - dy).toFixed(1)}`);
+    right.unshift(`${(at(0) - dx).toFixed(1)} ${(at(1) + dy).toFixed(1)}`);
+  }
+  return `M${left.join('L')}A${r2} ${r2} 0 0 1 ${right.join('L')}A${r0} ${r0} 0 0 1 ${left[0]}z`;
+}
+
+/** Degrees that turn something drawn upright to lie along the finger, from `a` to `b`. */
+const along = (a: Point, b: Point) => (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI + 90;
+
+const SHAPES = [...DIGITS.map(outline), PALM].join('');
+const THUMB_SHAPE = outline(THUMB);
+
+/** Nails, and a crease at each finger's middle joint. Drawn over the light, so a lit finger has them. */
+function Details() {
+  return (
+    <>
+      {DIGITS.map(([, bend, tip, [, , r]]) => (
+        <rect
+          key={tip[0]}
+          class="nail"
+          x={-r * 0.58}
+          y={-r * 0.62}
+          width={r * 1.16}
+          height={r * 1.25}
+          rx={r * 0.5}
+          transform={`translate(${tip.join(' ')}) rotate(${along(bend, tip)})`}
+        />
+      ))}
+      {Object.values(FINGERS).map(([base, bend, tip]) => {
+        const joint = [0, 1].map(
+          (n) => 0.25 * (base[n] ?? 0) + 0.5 * (bend[n] ?? 0) + 0.25 * (tip[n] ?? 0),
+        );
+        return (
+          <path
+            key={tip[0]}
+            class="crease"
+            d="M-8-2q8-3.5 16 0M-6.5 2.5q6.5-3 13 0"
+            transform={`translate(${joint.join(' ')}) rotate(${along(base, tip)})`}
+          />
+        );
+      })}
+      <path class="crease" d={KNUCKLES} />
+    </>
+  );
+}
+
+/** One finger: lit, or outlined for the key not wanted. */
 function Finger({ k, lit, lettered }: { k: Key; lit: boolean; lettered: boolean }) {
   const { col, finger, label } = info(k);
-  const x = centre(col);
-  const y = (TIP_Y[finger] ?? 70) + 20;
+  const digit = FINGERS[finger];
+  if (!digit) return null;
   return (
     <g class={lit ? 'finger-lit' : 'finger-not'}>
-      <path d={`M${x - 18} 138V${y}a18 18 0 0 1 36 0V138q-18 12-36 0z`} />
+      <path d={outline(digit)} transform={col > 4 ? MIRRORED : undefined} />
       {lettered && (
-        <text x={x} y={y + 22}>
+        <text x={centre(col)} y={digit[2][1] + 7}>
           {label}
         </text>
       )}
@@ -55,6 +147,24 @@ export function Hands({ cues, keys = false, done = [], not = null }: HandsProps)
   const space = litFingers.has(' ');
   return (
     <svg class="hands" viewBox="0 0 640 216" aria-hidden="true">
+      <defs>
+        {/* A lit finger fades into the hand at its knuckle; the hand fades out at the wrist. */}
+        <linearGradient id="finger-glow" x1="0" y1="0" x2="0" y2="1">
+          <stop class="glow" offset="0.62" />
+          <stop class="glow out" offset="1" />
+        </linearGradient>
+        <linearGradient id="thumb-glow" x1="1" y1="0" x2="0" y2="0">
+          <stop class="glow" offset="0.55" />
+          <stop class="glow out" offset="1" />
+        </linearGradient>
+        <linearGradient id="wrist" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0.92" stop-color="#fff" />
+          <stop offset="1" stop-color="#000" />
+        </linearGradient>
+        <mask id="hand-fade">
+          <rect width={WIDTH} height={216} fill="url(#wrist)" />
+        </mask>
+      </defs>
       <g class={showKeys ? 'hands-keys on' : 'hands-keys'}>
         {[4, 5].map((col) => (
           <rect
@@ -92,18 +202,25 @@ export function Hands({ cues, keys = false, done = [], not = null }: HandsProps)
         </text>
         {done.includes(' ') && <path class="tick" d="M352 199 l4 4 l8 -9" />}
       </g>
-      <path class="hand" d={HAND} />
-      <path class="hand" d={HAND} transform={MIRRORED} />
-      {HOME.filter((k) => litFingers.has(k) || k === not).map((k) => (
-        // With two keys in play each finger carries its letter.
-        <Finger key={k} k={k} lit={litFingers.has(k)} lettered={not !== null} />
-      ))}
-      {space && (
-        <>
-          <path class="finger-lit" d={THUMB} />
-          <path class="finger-lit" d={THUMB} transform={MIRRORED} />
-        </>
-      )}
+      <g mask="url(#hand-fade)">
+        {[undefined, MIRRORED].map((side) => (
+          <g key={side ?? ''} transform={side}>
+            {/* The outline first, then the fill over it, so that no line crosses the hand. */}
+            <path class="hand-edge" d={SHAPES} />
+            <path class="hand" d={SHAPES} />
+            {space && <path class="thumb-lit" d={THUMB_SHAPE} />}
+          </g>
+        ))}
+        {HOME.filter((k) => litFingers.has(k) || k === not).map((k) => (
+          // With two keys in play each finger carries its letter.
+          <Finger key={k} k={k} lit={litFingers.has(k)} lettered={not !== null} />
+        ))}
+        {[undefined, MIRRORED].map((side) => (
+          <g key={side ?? ''} transform={side} class={not !== null ? 'plain-hand' : ''}>
+            <Details />
+          </g>
+        ))}
+      </g>
     </svg>
   );
 }

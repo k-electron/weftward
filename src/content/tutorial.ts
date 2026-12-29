@@ -1,4 +1,5 @@
 /** First-time flow. One idea at a time, and only when it first matters. */
+import type { Phase } from '../core/config/types.ts';
 
 export type TutorialTrigger =
   | 'onboarding'
@@ -40,7 +41,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-hands',
     trigger: 'onboarding',
     title: 'Put your hands home',
-    text: 'Left fingers on A S D F. Right fingers on J K L and ; with thumbs by space. Feel the bumps on F and J to find home without looking.',
+    text: 'Left fingers on A S D F. Right fingers on J K L and semicolon, thumbs by space. Feel the bumps on F and J to find home without looking.',
   },
   {
     id: 'tut-fingers',
@@ -100,7 +101,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-loose',
     trigger: 'first-loose-end',
     title: 'A loose end',
-    text: 'Something was not finished, so it comes with you. Tie off keys by isle 5, and moves and mix-ups by isle 10.',
+    text: 'Something was not finished, so it comes with you. Tie off keys by isle {keys}, and moves and mix-ups by isle {last}.',
   },
   {
     id: 'tut-kept',
@@ -140,9 +141,25 @@ export const TUTORIAL: readonly TutorialStep[] = [
   },
 ];
 
-/** Steps due at this moment that haven't been shown. `seen` is `GameSave.tips`. */
-export function tutorialSteps(trigger: TutorialTrigger, seen: readonly string[]): TutorialStep[] {
-  return TUTORIAL.filter((step) => step.trigger === trigger && !seen.includes(step.id));
+/**
+ * Steps due at this moment that haven't been shown. `seen` is `GameSave.tips`. The isles a card
+ * names are filled in from the phase: where every key is first asked for, and the last.
+ */
+export function tutorialSteps(
+  phase: Phase,
+  trigger: TutorialTrigger,
+  seen: readonly string[],
+): TutorialStep[] {
+  const isles: Record<string, number> = {
+    keys: phase.levels.findIndex((l) => l.pass.solid === 'all') + 1,
+    last: phase.levels.length,
+  };
+  return TUTORIAL.filter((step) => step.trigger === trigger && !seen.includes(step.id)).map(
+    (step) => ({
+      ...step,
+      text: step.text.replace(/\{(\w+)\}/g, (_, name: string) => String(isles[name])),
+    }),
+  );
 }
 
 /** What the play screen keeps to itself until the card that explains it has been shown. */

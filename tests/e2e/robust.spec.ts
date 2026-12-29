@@ -234,6 +234,21 @@ test('a second import keeps the first save, and Erase leaves nothing', async ({
   await expect.poll(() => storedKeys(page)).toEqual(['profile']);
 });
 
+test('a save from a newer version is never erased, and Erase says why', async ({
+  page,
+  baseURL,
+}) => {
+  const url = baseURL as string;
+  await plant(page, url, { ...playedSave((r) => r.level >= 2), version: 99 });
+  await open(page, url);
+  await choose(page, /^Settings$/);
+  await choose(page, /^Erase everything$/);
+  await page.waitForTimeout(400);
+  await choose(page, /^Erase everything$/);
+  await expect(page.locator('.said')).toContainText('newer Weftward');
+  expect(await storedKeys(page)).toEqual(['profile']);
+});
+
 test('a reload at the charms deals the same ones', async ({ page, baseURL }) => {
   const url = baseURL as string;
   await plant(
@@ -287,4 +302,24 @@ test('a slow line shows the loom being threaded', async ({ page, baseURL }) => {
   arrive();
   await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
   await expect(page.getByText('Threading the loom')).toBeHidden();
+});
+
+test('a move made straight after the pause is heeded, so Space takes the card meant', async ({
+  page,
+  baseURL,
+}) => {
+  await plant(
+    page,
+    baseURL as string,
+    playedSave((r) => r.level >= 4),
+  );
+  await open(page, baseURL as string);
+  await choose(page, /^Continue$/);
+  await setOut(page);
+  const cards = page.locator('.draft-cards button');
+  await expect(cards.first()).toBeFocused();
+  await pause(page);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('j');
+  await expect(cards.nth(1)).toBeFocused();
 });

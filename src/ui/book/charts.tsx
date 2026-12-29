@@ -1,7 +1,7 @@
 /** The Pattern Book's pictures, drawn by hand in SVG. Sums live in analysis.ts. */
 import type { RunLog } from '../../app/profile.ts';
 import { isleFor } from '../../content/isles.ts';
-import { ALL, LEFT, RIGHT } from '../../core/layout.ts';
+import { ALL, KEYS, LEFT, RIGHT } from '../../core/layout.ts';
 import type { Key, LearnerRecord } from '../../core/types.ts';
 import {
   BARS,
@@ -57,6 +57,9 @@ export function Strip({ verdicts, name }: { verdicts: readonly boolean[]; name: 
 }
 
 const TREND = { w: 340, h: 108, left: 40, right: 10, top: 10, bottom: 22 };
+
+/** An axis names a key as its cap does. */
+const cap = (key: string): string => KEYS[key]?.label ?? key;
 
 export function KeyTrend({ runs, keyId }: { runs: readonly RunLog[]; keyId: Key }) {
   const data = keyTrend(runs, keyId);
@@ -164,7 +167,7 @@ export function MixupMap({ record }: { record: LearnerRecord }) {
           y={CELL.top - 8}
           text-anchor="middle"
         >
-          {label(k)}
+          {cap(k)}
         </text>
       ))}
       {ALL.map((asked, row) => {
@@ -172,7 +175,7 @@ export function MixupMap({ record }: { record: LearnerRecord }) {
         return (
           <g key={asked}>
             <text class="axis" x={CELL.left - 10} y={y + CELL.h / 2 + 4} text-anchor="end">
-              {keyName(asked)}
+              {cap(asked)}
             </text>
             {HIT_COLS.map((hit, col) => {
               const x = CELL.left + col * CELL.w;
@@ -250,7 +253,7 @@ export function MoveMap({ record }: { record: LearnerRecord }) {
           y={MOVE.top - 8}
           text-anchor="middle"
         >
-          then {keyName(k)}
+          then {cap(k)}
         </text>
       ))}
       {keys.map((from, row) => {
@@ -258,7 +261,7 @@ export function MoveMap({ record }: { record: LearnerRecord }) {
         return (
           <g key={from}>
             <text class="axis" x={MOVE.left - 10} y={y + MOVE.h / 2 + 4} text-anchor="end">
-              {keyName(from)}
+              {cap(from)}
             </text>
             {keys.map((to, col) => {
               const x = MOVE.left + col * MOVE.w;
@@ -649,7 +652,7 @@ export function FingerChart({ record }: { record: LearnerRecord }) {
                     />
                   )}
                   <text class="axis" x={BELL.left - 6} y={cy + 4} text-anchor="end">
-                    {keyName(s.key)}
+                    {cap(s.key)}
                   </text>
                 </g>
               );
@@ -691,7 +694,7 @@ export function PracticeChart({ record }: { record: LearnerRecord }) {
         return (
           <g key={s.key}>
             <text class="axis" x={left - 10} y={y + row / 2 + 4} text-anchor="end">
-              {keyName(s.key)}
+              {cap(s.key)}
             </text>
             <rect
               class="track"

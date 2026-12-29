@@ -113,7 +113,6 @@ test('the save survives a reload, mid-crossing and after results', async ({ page
   const after = await saved(page);
   // Only this crossing's dust is added: what was banked before the reload isn't counted twice.
   expect(after.game.dust).toBe(banked + (log.run?.dust ?? 0));
-  expect(after.game.dustEver).toBe(after.game.dust);
 
   await page.goto(testUrl(url));
   await setOut(page);

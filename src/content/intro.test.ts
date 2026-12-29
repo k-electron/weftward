@@ -26,6 +26,6 @@ describe('isle intro', () => {
   it('counts from the bumps', () => {
     const lines = phase.levels.flatMap((_, i) => isleIntro(phase, i + 1).lines);
     expect(lines).toContain('D: your left middle finger, one key left of F.');
-    expect(lines).toContain('The ; key: your right little finger, three keys right of J.');
+    expect(lines).toContain('Semicolon: your right little finger, three keys right of J.');
   });
 });

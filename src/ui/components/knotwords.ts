@@ -1,11 +1,17 @@
 /** How far a knot has got, in words. The play screen and the results both say it with these. */
 import type { RunLog } from '../../app/profile.ts';
-import { KEYS } from '../../core/layout.ts';
+import { keyName } from '../../core/layout.ts';
 import type { Requirement } from '../../core/types.ts';
+import { BARS } from '../book/phase.ts';
 
 const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
-const keyName = (key: string): string => (key === ' ' ? 'space' : (KEYS[key]?.label ?? key));
+/** The one way the game says what "solid" asks of a key, wherever a key's count shows. */
+export const SOLID_RULE = `A key is solid with ${BARS.solid} of its last ${BARS.of} right.`;
+
+/** Whether a list of knots has a count that needs that said. */
+export const asksSolid = (knots: readonly Requirement[]): boolean =>
+  knots.some((k) => !k.met && k.kind === 'solid');
 
 /** A mix-up "s/d" as "S with D", a move "s>d" as "S then D". */
 export function pairNames(id: string): string {
