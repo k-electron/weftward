@@ -61,9 +61,9 @@ export interface PullShape {
 }
 
 const PULLS: PullShape[] = [
-  { tier: 1, rows: 6, shake: 3, gain: 0.07 },
-  { tier: 2, rows: 10, shake: 5, gain: 0.11 },
-  { tier: 3, rows: 15, shake: 7, gain: 0.16 },
+  { tier: 1, rows: 8, shake: 3, gain: 0.07 },
+  { tier: 2, rows: 12, shake: 5, gain: 0.11 },
+  { tier: 3, rows: 16, shake: 7, gain: 0.16 },
 ];
 
 export function pullShape(weave: number): PullShape {

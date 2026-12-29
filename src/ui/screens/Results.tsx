@@ -1,29 +1,54 @@
-/** What a crossing brought home. No pass or fail: what changed, and the one thing to do next. */
+/**
+ * What a crossing brought home, in order: what got better, what to work on, and the way on. Then a
+ * short row of numbers and the knots still tied. The rest is behind "More".
+ */
 
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { clock } from '../../app/clock.ts';
 import type { Profile } from '../../app/profile.ts';
-import { type CrossingResult, go, lastResult, profile, updateProfile } from '../../app/store.ts';
+import {
+  audio,
+  type CrossingResult,
+  go,
+  lastResult,
+  profile,
+  updateProfile,
+} from '../../app/store.ts';
 import { pickTip } from '../../content/advisor.ts';
 import { isleFor } from '../../content/isles.ts';
 import { PAGES } from '../../content/pages.ts';
 import { type TutorialStep, type TutorialTrigger, tutorialSteps } from '../../content/tutorial.ts';
 import { runShare } from '../../core/scorer/measures.ts';
-import type { Requirement, RunSummary } from '../../core/types.ts';
-import { keyName, roughKey } from '../book/analysis.ts';
-import { findings } from '../book/findings.ts';
+import type { Requirement, RunSummary, StarGate } from '../../core/types.ts';
+import { nextToBuy } from '../../game/shop.ts';
+import { keyMark, keyName, MARK_LABEL } from '../book/analysis.ts';
+import { DataTable } from '../book/Figure.tsx';
 import { PHASE } from '../book/phase.ts';
+import { better, keyShares, nextUp } from '../book/story.ts';
+import { checkAhead, checkWords } from '../components/check.ts';
+import { Dialog } from '../components/Dialog.tsx';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
+import { knotCount, knotShort } from '../components/knotwords.ts';
 import { Meter } from '../components/Meter.tsx';
 import { MoreBelow } from '../components/MoreBelow.tsx';
 import { offeredIsle, setOut, waitsForRest } from '../components/play.ts';
 import { Stars } from '../components/Stars.tsx';
+import { useCheckGuard } from '../components/useCheckGuard.tsx';
 import { useCountUp } from '../components/useCountUp.ts';
 import { useQuietScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
-import { headline, looseWords, missingWords, nextStarWords, subline } from '../components/words.ts';
+import {
+  changeWords,
+  headline,
+  nextStarWords,
+  retiedWords,
+  sentence,
+  subline,
+} from '../components/words.ts';
 import '../styles/screens.css';
+
+const number = (n: number): string => n.toLocaleString('en-GB');
 
 /** The first tutorial card that is due after this crossing, if any. */
 function dueCard(p: Profile, summary: RunSummary): TutorialStep | null {
@@ -41,51 +66,53 @@ function dueCard(p: Profile, summary: RunSummary): TutorialStep | null {
   return null;
 }
 
-/**
- * Bobbin says one thing: a wobbly key after a pass, else the gate if it is shut, else the most
- * useful finding, else a tip.
- */
-function advice(p: Profile, summary: RunSummary): { id: string | null; text: string } | null {
-  const rough = summary.outcome === 'passed' ? roughKey(p.learner) : null;
-  if (rough) {
-    const name = rough.key === ' ' ? 'Space' : keyName(rough.key);
-    const text = `${name} is still a bit wobbly: right first time ${rough.right} of its last ${rough.of}. It is a good one to practise next.`;
-    return { id: null, text };
-  }
-  const finding = summary.gate ? undefined : findings(p.learner, p.runs, 1)[0];
-  if (finding) return { id: null, text: `${finding.title}. ${finding.why}` };
-  return pickTip({
-    trigger: 'results',
-    record: p.learner,
-    game: p.game,
-    summary,
-    now: clock.now(),
-    seed: p.game.crossings,
-  });
+const noteSeen = (id: string): void =>
+  updateProfile((now) => ({ ...now, game: { ...now.game, tips: [...now.game.tips, id] } }));
+
+interface Said {
+  /** Null once put away. */
+  card: TutorialStep | null;
+  tip: { id: string; text: string } | null;
+  better: ReturnType<typeof better>;
+  next: string;
 }
 
-function changeWords(summary: RunSummary): string[] {
-  const kept = new Set(summary.newlyKept);
-  const sentences = [
-    ...summary.newlyKept.map((k) => `${keyName(k)} is now Kept. It held up in a later sitting.`),
-    ...summary.changes
-      .filter((c) => !(c.to === 'solid' && kept.has(c.key)))
-      .map((c) => {
-        if (c.to === 'solid') return `${keyName(c.key)} is now solid.`;
-        if (c.from === 'solid')
-          return `${keyName(c.key)} has come loose. It goes into your next lines.`;
-        return c.to === 'settling'
-          ? `${keyName(c.key)} is settling.`
-          : `${keyName(c.key)} is new again.`;
-      }),
-  ];
-  // "space" is lower case in the middle of a sentence, not at the start of one.
-  return sentences.map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+/** What was said about a crossing, so coming back from the Pattern Book finds the same page. */
+const saidAbout = new WeakMap<CrossingResult, Said>();
+
+function sayAbout(p: Profile, result: CrossingResult): Said {
+  const { summary } = result;
+  // The crossing just ended is already the newest in the record.
+  const said = saidAbout.get(result) ?? {
+    card: dueCard(p, summary),
+    tip: pickTip({
+      trigger: 'results',
+      record: p.learner,
+      game: p.game,
+      summary,
+      now: clock.now(),
+      seed: p.game.crossings,
+    }),
+    better: better(summary, p.runs.slice(0, -1)),
+    next: nextUp(p.learner, summary, p.runs),
+  };
+  saidAbout.set(result, said);
+  return said;
 }
 
-function Knot({ knot }: { knot: Requirement }) {
-  const waiting = knot.notEnough ? 'not enough to tell yet' : missingWords(knot);
-  const counted = Number.isInteger(knot.have) && Number.isInteger(knot.need) && knot.need > 1;
+/** The next star gate not yet passed, with the stars counted towards it. */
+function gateAhead(p: Profile): StarGate | null {
+  const { passed, stars } = p.learner;
+  const at = PHASE.levels.findIndex((l, i) => l.needsStars > 0 && !passed.includes(i + 1));
+  if (at < 0) return null;
+  let have = 0;
+  for (let level = 1; level <= at; level++) have += stars[level] ?? 0;
+  return { level: at + 1, need: PHASE.levels[at]?.needsStars ?? 0, have };
+}
+
+function Knot({ knot, all = false }: { knot: Requirement; all?: boolean }) {
+  const waiting = knot.notEnough ? 'not enough to tell yet' : knotShort(knot);
+  const count = knotCount(knot);
   return (
     <li class={knot.met ? 'knot met' : 'knot'}>
       <span class="knot-mark" aria-hidden="true">
@@ -97,11 +124,11 @@ function Knot({ knot }: { knot: Requirement }) {
       </span>
       <span class="knot-state">
         {knot.met ? (
-          'Untied'
-        ) : counted ? (
+          all && 'Untied'
+        ) : count ? (
           <>
             <Meter have={knot.have} need={knot.need} />
-            {Math.min(knot.have, knot.need)}/{knot.need}
+            {count}
           </>
         ) : (
           'Still tied'
@@ -111,227 +138,317 @@ function Knot({ knot }: { knot: Requirement }) {
   );
 }
 
-interface Said {
-  card: TutorialStep | null;
-  tip: ReturnType<typeof advice>;
-  /** Whether it has been noted down as said. */
-  noted: boolean;
+/** The stars: shown when one was won, or while a gate ahead still wants more. */
+function StarLine({ summary, ahead }: { summary: RunSummary; ahead: StarGate | null }) {
+  const won = summary.stars.after - summary.stars.before;
+  const wanted = ahead && ahead.have < ahead.need ? ahead : null;
+  const any = summary.stars.after > 0 || (wanted?.have ?? 0) > 0;
+  if (won <= 0 && !summary.gate && !(wanted && any)) return null;
+  const gate = summary.gate ?? wanted;
+  return (
+    <p class="results-stars">
+      <Stars count={summary.stars.after} />
+      <span>
+        {won > 0 && <strong>You won {won === 1 ? 'a star' : `${won} stars`} here. </strong>}
+        {gate && `Isle ${gate.level} opens at ${gate.need} stars. You have ${gate.have}.`}
+      </span>
+    </p>
+  );
 }
 
-/** What was said about a crossing, so coming back from the Pattern Book finds the same page. */
-const saidAbout = new WeakMap<CrossingResult, Said>();
+function KeyTable({ p, summary }: { p: Profile; summary: RunSummary }) {
+  const shares = keyShares(summary);
+  const rows = Object.keys(p.learner.keys)
+    .filter((key) => shares.has(key))
+    .map((key) => {
+      const s = shares.get(key) ?? { right: 0, of: 0, helped: 0 };
+      return [
+        sentence(keyName(key)),
+        s.of ? `${s.right} of ${s.of}` : 'all with help',
+        MARK_LABEL[keyMark(p.learner.keys[key])],
+      ];
+    });
+  if (!rows.length) return null;
+  return (
+    <section>
+      <h3>Your keys this crossing</h3>
+      <DataTable head={['Key', 'Right first time, without help', 'Now']} rows={rows} />
+    </section>
+  );
+}
 
-function sayAbout(p: Profile, result: CrossingResult): Said {
-  const said = saidAbout.get(result) ?? {
-    card: dueCard(p, result.summary),
-    tip: advice(p, result.summary),
-    noted: false,
-  };
-  saidAbout.set(result, said);
-  return said;
+interface MoreProps {
+  p: Profile;
+  result: CrossingResult;
+  tip: Said['tip'];
+  onClose: () => void;
+}
+
+function More({ p, result, tip, onClose }: MoreProps) {
+  const { summary } = result;
+  const changes = changeWords(summary);
+  const page = PAGES.find((pg) => pg.id === result.page);
+  return (
+    <Dialog title="More about this crossing" class="more">
+      <div class="more-body scroll">
+        {summary.requirements.length > 0 && (
+          <section>
+            <h3>Knots</h3>
+            <ul class="knots">
+              {summary.requirements.map((k) => (
+                <Knot key={k.id} knot={k} all />
+              ))}
+            </ul>
+          </section>
+        )}
+        <KeyTable p={p} summary={summary} />
+        {changes.length > 0 && (
+          <section>
+            <h3>What changed</h3>
+            <ul class="plain">
+              {changes.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <section>
+          <h3>Moths, lines and stars</h3>
+          <ul class="plain">
+            <li>
+              {result.felled} {result.felled === 1 ? 'moth' : 'moths'} caught. They left the dust.
+            </li>
+            <li>
+              Your best line wove {number(result.bestLine)}
+              {result.newRecord ? ', the most you have ever woven in one line.' : '.'}
+            </li>
+            <li>
+              <Stars count={summary.stars.after} />{' '}
+              {nextStarWords(summary.stars.after, PHASE.stars)}
+            </li>
+          </ul>
+        </section>
+        {tip && (
+          <section>
+            <h3>Bobbin says</h3>
+            <p>{tip.text}</p>
+          </section>
+        )}
+        {page && (
+          <section>
+            <h3>A page turned up: {page.title}</h3>
+            <p>{page.text}</p>
+            <p class="muted small">It is kept in the Almanac.</p>
+          </section>
+        )}
+      </div>
+      <MoreBelow />
+      <button type="button" class="btn" data-nav data-nav-first data-nav-back onClick={onClose}>
+        Close
+      </button>
+    </Dialog>
+  );
 }
 
 function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const { summary } = result;
   const isle = isleFor(summary.level);
   const [said] = useState(() => sayAbout(p, result));
-  const { card, tip } = said;
-  const [reading, setReading] = useState(false);
+  const [card, setCard] = useState(said.card);
+  const [open, setOpen] = useState(false);
   const still = p.settings.reduceMotion;
   const dust = useCountUp(result.dust, still);
   const weave = useCountUp(result.weave, still);
-  const best = useCountUp(result.bestLine, still);
   const clean = useCountUp(Math.round(summary.clean * 100), still);
   // With help showing for most letters, a share right first time would mislead.
   const { enough } = runShare(summary.lines, PHASE.stars.judged);
+  const { start, warning } = useCheckGuard(p.learner);
+  // The way on takes the focus again once the card is put away.
+  useScreenFocus(card === null, true);
 
-  useEffect(() => {
-    if (said.noted) return;
-    said.noted = true;
-    const ids = [card?.id, tip?.id].filter((id): id is string => Boolean(id));
-    if (ids.length)
-      updateProfile((now) => ({ ...now, game: { ...now.game, tips: [...now.game.tips, ...ids] } }));
-  }, [said, card, tip]);
-
+  const guardian = isle?.guardian.name ?? 'The guardian';
+  const under = subline(summary, guardian, result.guardianLeft);
+  const tied = summary.requirements.filter((r) => !r.met);
+  const retied = retiedWords(result.retied);
+  const check = checkAhead(p.learner);
+  const goal = nextToBuy(p.game, p.learner.passed);
   const page = PAGES.find((pg) => pg.id === result.page);
-  const changes = changeWords(summary);
-  const stars = summary.stars.after;
   const { gate } = summary;
   const resting = waitsForRest(p.learner);
   const done = p.learner.phaseDone;
   const onward = !gate && !resting && !done;
   const replay = summary.level !== p.learner.level || done;
 
+  const putAway = () => {
+    if (!card) return;
+    audio.value?.ui('choose');
+    noteSeen(card.id);
+    said.card = null;
+    setCard(null);
+  };
+  const showMore = () => {
+    audio.value?.ui('choose');
+    if (said.tip && !p.game.tips.includes(said.tip.id)) noteSeen(said.tip.id);
+    setOpen(true);
+  };
+
   return (
     <main class="results">
-      <header class="results-head">
-        <p class="eyebrow">
-          {isle?.name ?? 'Crossing'} · isle {summary.level}
-          {summary.mode === 'practice' ? ' · practice' : ''}
-        </p>
-        <h1>{headline(summary, isle?.guardian.name ?? 'The guardian')}</h1>
-        <p class="results-sub">{subline(summary)}</p>
-      </header>
-
       <div class="results-body scroll">
-        {card && (
-          <aside class="panel card">
-            <h2 class="heading">{card.title}</h2>
-            <p>{card.text}</p>
-          </aside>
-        )}
-
-        <ul class="tally">
-          <li>
-            <span class="muted">Right first time</span>
-            {enough ? (
-              <strong>{clean}%</strong>
-            ) : (
-              <span class="small">Not enough typed without help to tell</span>
-            )}
-          </li>
-          <li>
-            <span class="muted">Weave</span>
-            <strong>{weave.toLocaleString('en-GB')}</strong>
-          </li>
-          <li>
-            <span class="muted">Best line</span>
-            <strong>{best.toLocaleString('en-GB')}</strong>
-            {result.newRecord && <em>New best</em>}
-          </li>
-          <li>
-            <span class="muted">Dust</span>
-            <strong>
-              <Dust amount={dust} label={false} />
-            </strong>
-            <span class="muted small">
-              {result.felled} {result.felled === 1 ? 'moth' : 'moths'} caught
-            </span>
-          </li>
-        </ul>
-
-        <div class="results-grid">
-          <section class="panel">
-            <h2 class="heading">Knots</h2>
-            <ul class="knots">
-              {summary.requirements.map((k) => (
-                <Knot key={k.id} knot={k} />
-              ))}
-            </ul>
-          </section>
-
-          <section class="panel stars-panel">
-            <h2 class="heading">Stars here</h2>
-            <p class="big-stars">
-              <Stars count={stars} text />
+        <article class="panel results-panel">
+          <header class="results-head">
+            <p class="eyebrow">
+              {isle?.name ?? 'Crossing'} · isle {summary.level}
+              {summary.mode === 'practice' ? ' · practice' : ''}
             </p>
-            {stars > summary.stars.before && (
-              <p class="won-star">
-                You won {stars - summary.stars.before === 1 ? 'a star' : 'new stars'}.
-              </p>
-            )}
-            <p class="muted">{nextStarWords(stars, PHASE.stars)}</p>
-            {gate && (
-              <p class="gate">
-                Isle {gate.level} opens at {gate.need} stars. You have {gate.have}. Replay any isle
-                to win more.
-              </p>
-            )}
-          </section>
+            <h1>{headline(summary, guardian, result.guardianLeft)}</h1>
+            {under && <p class="muted">{under}</p>}
+          </header>
 
-          {(changes.length > 0 || summary.carried.length > 0 || summary.tiedOff.length > 0) && (
-            <section class="panel">
-              <h2 class="heading">What changed</h2>
-              <ul class="plain">
-                {changes.map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-                {summary.tiedOff.map((e) => (
-                  <li key={`tied-${e.kind}-${e.id}`}>Tied off: {looseWords(e)}.</li>
-                ))}
-                {summary.carried.map((e) => (
-                  <li key={`carried-${e.kind}-${e.id}`}>
-                    Comes with you: {looseWords(e)}, by isle {e.dueLevel}.
-                  </li>
+          <dl class="results-story">
+            <dt>{said.better.improved ? 'Better' : 'This time'}</dt>
+            <dd class="results-better">{said.better.text}</dd>
+            <dt>Next</dt>
+            <dd class="results-next">{said.next}</dd>
+          </dl>
+          {check && !check.open && <p class="results-note">{checkWords(check)}</p>}
+
+          {onward ? (
+            <button
+              type="button"
+              class="btn btn-primary results-go"
+              data-nav
+              data-nav-first
+              onClick={() => setOut(p.learner, offeredIsle(p.learner))}
+            >
+              Next crossing
+            </button>
+          ) : (
+            <button
+              type="button"
+              class="btn btn-primary results-go"
+              data-nav
+              data-nav-first
+              data-nav-back
+              onClick={() => go({ name: 'homerow' })}
+            >
+              {gate ? 'Choose an isle' : 'Homerow'}
+            </button>
+          )}
+
+          <ul class="tally">
+            {enough && (
+              <li>
+                <span class="muted">Right first time</span>
+                <strong>{clean}%</strong>
+                <span class="muted small">of letters without help</span>
+              </li>
+            )}
+            <li>
+              <span class="muted">Weave</span>
+              <strong>{number(weave)}</strong>
+              {result.newIsleBest ? (
+                <em class="small">New best here</em>
+              ) : (
+                result.previousBest > 0 && (
+                  <span class="muted small">Best here {number(result.previousBest)}</span>
+                )
+              )}
+            </li>
+            <li class="tally-dust">
+              <span class="muted">Dust found</span>
+              <strong>
+                <Dust amount={dust} label={false} />
+              </strong>
+              {goal && (
+                <span class="small">
+                  {goal.name}: {number(goal.cost)} dust, you have {number(p.game.dust)}
+                  <Meter have={p.game.dust} need={goal.cost} />
+                </span>
+              )}
+            </li>
+          </ul>
+
+          {tied.length > 0 && (
+            <section class="results-knots">
+              <h2>{tied.length === 1 ? '1 knot' : `${tied.length} knots`} still tied</h2>
+              {retied && <p class="results-retied">{retied}</p>}
+              <ul class={tied.length > 3 ? 'knots knots-two' : 'knots'}>
+                {tied.map((k) => (
+                  <Knot key={k.id} knot={k} />
                 ))}
               </ul>
             </section>
           )}
 
-          {tip && (
-            <section class="panel bobbin">
-              <h2 class="heading">Bobbin says</h2>
-              <p>{tip.text}</p>
-            </section>
-          )}
+          <StarLine summary={summary} ahead={gateAhead(p)} />
 
-          {page && (
-            <section class="panel found-page">
-              <h2 class="heading">A page turned up</h2>
-              <p class="page-title">{page.title}</p>
-              {reading && <p class="page-text">{page.text}</p>}
+          <nav class="results-actions" aria-label="More and where next">
+            <button type="button" class="btn btn-small" data-nav onClick={showMore}>
+              More{page ? ': a page turned up' : ''}
+            </button>
+            {onward && (
               <button
                 type="button"
                 class="btn btn-small"
                 data-nav
-                aria-expanded={reading}
-                onClick={() => setReading(!reading)}
+                data-nav-back
+                onClick={() => go({ name: 'homerow' })}
               >
-                {reading ? 'Fold it away' : 'Read it'}
+                Homerow
               </button>
-              <p class="muted small">Kept in the Almanac.</p>
-            </section>
-          )}
-        </div>
+            )}
+            {replay && (
+              <button
+                type="button"
+                class="btn btn-small"
+                data-nav
+                onClick={() => start(summary.level)}
+              >
+                Replay {isle?.name}
+              </button>
+            )}
+            <button
+              type="button"
+              class="btn btn-small"
+              data-nav
+              onClick={() => go({ name: 'market' })}
+            >
+              Market
+            </button>
+            <button
+              type="button"
+              class="btn btn-small"
+              data-nav
+              onClick={() => go({ name: 'book' })}
+            >
+              Pattern Book
+            </button>
+          </nav>
+        </article>
       </div>
       <MoreBelow />
+      <KeyHint />
 
-      <nav class="results-actions" aria-label="Where next">
-        {onward && (
+      {open && !card && (
+        <More p={p} result={result} tip={said.tip} onClose={() => setOpen(false)} />
+      )}
+      {warning}
+      {card && (
+        <Dialog title={card.title} class="results-card">
+          <p>{card.text}</p>
           <button
             type="button"
             class="btn btn-primary"
             data-nav
             data-nav-first
-            onClick={() => setOut(p.learner, offeredIsle(p.learner))}
+            data-nav-back
+            onClick={putAway}
           >
-            Next crossing
+            Got it
           </button>
-        )}
-        <button
-          type="button"
-          class={onward ? 'btn' : 'btn btn-primary'}
-          data-nav
-          data-nav-back
-          {...(onward ? {} : { 'data-nav-first': true })}
-          onClick={() => go({ name: 'homerow' })}
-        >
-          {gate ? 'Choose an isle' : 'Homerow'}
-        </button>
-        {replay && (
-          <button
-            type="button"
-            class="btn"
-            data-nav
-            onClick={() => setOut(p.learner, summary.level)}
-          >
-            Replay {isle?.name}
-          </button>
-        )}
-        <button type="button" class="btn" data-nav onClick={() => go({ name: 'market' })}>
-          Market
-        </button>
-        <button type="button" class="btn" data-nav onClick={() => go({ name: 'book' })}>
-          Pattern Book
-        </button>
-      </nav>
-      {resting && (
-        <p class="results-note">
-          {isleFor(p.learner.level)?.name} only comes out after a rest. Come back later today or
-          tomorrow.
-        </p>
+        </Dialog>
       )}
-      <KeyHint />
     </main>
   );
 }
@@ -340,8 +457,12 @@ export function Results() {
   const p = profile.value;
   const result = lastResult.value;
   useQuietScene();
-  useScreenFocus(undefined, true);
   if (p && result) return <Report p={p} result={result} />;
+  return <Nothing />;
+}
+
+function Nothing() {
+  useScreenFocus();
   return (
     <main class="screen centred">
       <div class="panel stack narrow">

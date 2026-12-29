@@ -227,6 +227,29 @@ export function knot({ synth, dest, harmony }: Kit, at: number) {
   bell(synth, dest, at + 0.1, midiToHz(scaleNote(harmony, 5, 69)), 0.09, 1.6);
 }
 
+/** Every knot is loose: one quick run up the strings. */
+export function allLoose({ synth, dest, harmony }: Kit, at: number) {
+  [0, 2, 4, 7].forEach((degree, i) => {
+    synth.pluck({
+      dest,
+      at: at + i * 0.07,
+      midi: scaleNote(harmony, degree, 69),
+      cutoff: 3400,
+      gain: 0.08,
+      decay: i === 3 ? 1.1 : 0.6,
+      priority: 2,
+    });
+  });
+}
+
+/** Past the isle's best: two small bells, the second higher. */
+export function isleBest({ synth, dest, harmony }: Kit, at: number) {
+  [4, 7].forEach((degree, i) => {
+    const hz = midiToHz(scaleNote(harmony, degree, 81));
+    bell(synth, dest, at + i * 0.16, hz, 0.05, 0.9, i ? 0.3 : -0.3);
+  });
+}
+
 /** A short cadence while the guardian beats its way off and away. */
 export function guardianLeaves({ synth, dest, harmony }: Kit, at: number) {
   const low = 36 + harmony.root;

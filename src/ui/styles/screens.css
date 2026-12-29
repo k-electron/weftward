@@ -675,19 +675,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* The key hint's own strip. */
   padding-bottom: var(--s7);
-}
-.results-head {
-  padding: var(--s4) var(--s5) var(--s2);
-  text-align: center;
-  text-shadow: 0 2px 10px #000d;
-}
-.results-head h1 {
-  font: 600 clamp(2.2rem, 6.5vh, 3.6rem) / 1.05 var(--font-title);
-  text-wrap: balance;
-}
-.results-sub {
-  color: var(--linen-dim);
 }
 .results-body {
   display: flex;
@@ -696,61 +685,116 @@
   flex: 0 1 auto;
   flex-direction: column;
   align-items: center;
-  gap: var(--s3);
-  padding: var(--s2) var(--s5) var(--s5);
+  margin-block: auto;
+  padding: var(--s4) var(--s4) var(--s2);
 }
-.results-body > * {
-  width: min(960px, 100%);
+.results-panel {
+  display: flex;
+  width: min(720px, 100%);
   flex: none;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4) var(--s6);
+  text-align: center;
+}
+.results-head h1 {
+  font: 600 clamp(2rem, 6vh, 3.2rem) / 1.1 var(--font-title);
+  text-wrap: balance;
+}
+.results-story {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--s2) var(--s3);
+  margin: 0;
+  text-align: left;
+}
+.results-story dt {
+  color: var(--woad-soft);
+  font-size: 0.85em;
+  font-weight: 700;
+}
+.results-story dd {
+  margin: 0;
+  font-size: 1.12em;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.results-note {
+  padding: var(--s2) var(--s3);
+  border-left: 4px solid var(--weld);
+  border-radius: var(--radius);
+  background: var(--walnut-2);
+  font-size: 0.9em;
+  text-align: left;
+}
+.results-go {
+  min-width: 15rem;
+  min-height: 2.9em;
+  align-self: center;
+  font-size: 1.1em;
+}
+.tally,
+.results-knots,
+.results-actions {
+  border-top: 1px solid var(--seam);
+  padding-top: var(--s3);
 }
 .tally {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: var(--s3);
-  padding: 0;
+  margin: 0;
+  padding-inline: 0;
   list-style: none;
 }
 .tally li {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: var(--s2);
-  border-radius: var(--radius);
-  background: var(--walnut);
+  line-height: 1.35;
 }
 .tally strong {
-  font-size: 1.7em;
+  font-size: 1.6em;
   line-height: 1.2;
 }
 .tally em {
   color: var(--weld);
-  font-size: 0.85em;
   font-style: normal;
   font-weight: 700;
 }
-.results-grid {
-  columns: 2 380px;
-  column-gap: var(--s3);
+.tally-dust .meter {
+  width: min(11rem, 100%);
+  margin: 3px auto 0;
 }
-.results-grid > section {
-  break-inside: avoid;
-  margin-bottom: var(--s3);
-  padding: var(--s3) var(--s5);
+.results-knots {
+  text-align: left;
 }
-.results-grid .heading {
-  margin-bottom: var(--s2);
-  font-size: 1.1em;
+.results-knots h2 {
+  margin-bottom: var(--s1);
+  font-size: 1em;
+}
+.results-retied {
+  margin-bottom: var(--s1);
+  font-size: 0.9em;
 }
 .knots,
 .plain {
   padding: 0;
   list-style: none;
 }
+.knots-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--s5);
+}
 .knot {
   display: flex;
   align-items: baseline;
   gap: var(--s2);
-  padding-block: 3px;
+  padding-block: 2px;
+  line-height: 1.35;
 }
 .knot-mark {
   width: 1.1em;
@@ -772,50 +816,62 @@
   white-space: nowrap;
 }
 .knot-state .meter {
-  width: 70px;
+  width: 64px;
 }
-.big-stars {
-  font-size: 1.5em;
+/* Side by side, the words need the room more than the bar does. */
+.results-knots .knots-two .meter {
+  display: none;
 }
-.big-stars .stars-text {
-  font-size: 0.7em;
-}
-.won-star {
-  color: var(--weld);
-  font-weight: 700;
-}
-.gate {
-  margin-top: var(--s2);
-  padding-left: var(--s3);
-  border-left: 4px solid var(--weld);
-}
-.page-title {
-  font-weight: 700;
-}
-.page-text {
-  margin-block: var(--s2);
-}
-.card {
-  border-left: 4px solid var(--weld);
-  padding: var(--s3) var(--s5);
+.results-stars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
   font-size: 0.95em;
 }
-.card .heading {
-  font-size: 1.1em;
+.results-stars .stars {
+  font-size: 1.3em;
 }
 .results-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: var(--s3);
-  padding: var(--s3) var(--s5) var(--s1);
+  gap: var(--s2);
 }
-.results-actions .btn:not(.btn-primary) {
-  background: var(--walnut);
-}
-.results-note {
+.results-actions .btn {
+  min-height: 2.3em;
+  padding: var(--s1) var(--s3);
   font-size: 0.9em;
-  color: var(--linen-dim);
+}
+
+.results-card {
+  border-left: 4px solid var(--weld);
+}
+.more {
+  width: min(42rem, 100%);
+  max-width: none;
+  max-height: 100%;
+  min-height: 0;
+  gap: var(--s3);
+}
+.more-body {
+  display: flex;
+  min-height: 0;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--s4);
+  padding-right: var(--s2);
+}
+.more-body > * {
+  flex: none;
+}
+.more-body h3 {
+  margin-bottom: var(--s1);
+  font-size: 1em;
+}
+.more > .btn:last-child {
+  align-self: center;
+  min-width: 10rem;
 }
 
 /* ------------------------------------------------------------------ Pattern Book */
@@ -933,6 +989,14 @@
 }
 .cap-space .meter {
   width: 70px;
+}
+.wobbly {
+  color: var(--weld);
+  font-size: 0.9em;
+  font-weight: 700;
+}
+.board > .wobbly {
+  text-align: center;
 }
 .legend {
   display: flex;
@@ -1585,28 +1649,49 @@
 }
 
 @media (max-height: 720px) {
-  .results-head {
-    padding-top: var(--s3);
+  .results {
+    padding-bottom: var(--s7);
   }
   .results-body {
-    gap: var(--s2);
-    font-size: 0.92em;
+    padding-block: var(--s2) 0;
+    font-size: 0.88em;
   }
-  .results-body .card {
-    padding-block: var(--s2);
+  .results-panel {
+    width: min(780px, 100%);
+    gap: 6px;
+    padding: var(--s3) var(--s5);
   }
-  .tally li {
-    padding-block: var(--s2);
+  .results-head h1 {
+    font-size: 1.7rem;
+  }
+  .results-story {
+    row-gap: 2px;
+  }
+  .results-story dd {
+    font-size: 1.05em;
+  }
+  .results-note {
+    padding-block: var(--s1);
+    line-height: 1.35;
+  }
+  .results-go {
+    min-height: 2.4em;
+  }
+  .tally,
+  .results-knots,
+  .results-actions {
+    padding-top: 6px;
   }
   .tally strong {
-    font-size: 1.5rem;
+    font-size: 1.35em;
   }
-  .results-grid {
-    columns: 2 300px;
+  .results-knots h2,
+  .results-retied {
+    margin-bottom: 0;
+    line-height: 1.35;
   }
-  .results-grid > section {
-    margin-bottom: var(--s2);
-    padding: var(--s2) var(--s4);
+  .results-knots .knot {
+    padding-block: 0;
   }
   .route-progress {
     flex-wrap: nowrap;

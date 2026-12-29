@@ -5,6 +5,8 @@ import type { GameEvent, GameSave } from '../game/types.ts';
 
 /** How long the guardian's farewell takes, from `guardianLeaves` to the finished cloth. */
 export const LEAVE_MS = 3200;
+/** The same with reduced motion, where it is a fade. */
+export const LEAVE_MS_REDUCED = 2000;
 /** How long the finale takes before it settles and holds. */
 export const FINALE_MS = 8000;
 

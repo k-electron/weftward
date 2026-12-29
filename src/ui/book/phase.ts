@@ -33,6 +33,8 @@ export const BARS = {
   slipped: PHASE.bars.slipped,
   of: PHASE.bars.of,
   total: PHASE.total.presses,
+  /** Sittings the whole phase asks for at least. */
+  sittings: PHASE.levels.at(-1)?.pass.sessions ?? 1,
   /** Moves, mix-ups and noticing are judged on their last ten and pass at eight. */
   skillOf: 10,
   skillPass: 8,

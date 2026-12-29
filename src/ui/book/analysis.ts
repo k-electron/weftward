@@ -122,8 +122,14 @@ export interface Confusion {
   of: number;
 }
 
-/** A key still counted as solid that has missed a lot lately: the roughest one, or null. */
-export function roughKey(record: LearnerRecord): { key: Key; right: number; of: number } | null {
+export interface Rough {
+  key: Key;
+  right: number;
+  of: number;
+}
+
+/** Keys still counted as solid that have missed a lot lately, roughest first. */
+export function roughKeys(record: LearnerRecord): Rough[] {
   const of = BARS.settling;
   const rough = ALL.flatMap((key) => {
     const rec = record.keys[key];
@@ -132,8 +138,10 @@ export function roughKey(record: LearnerRecord): { key: Key; right: number; of: 
     // As many misses as would put the solid bar out of reach.
     return recent.length === of && of - right > BARS.of - BARS.solid ? [{ key, right, of }] : [];
   });
-  return rough.sort((a, b) => a.right - b.right)[0] ?? null;
+  return rough.sort((a, b) => a.right - b.right);
 }
+
+export const roughKey = (record: LearnerRecord): Rough | null => roughKeys(record)[0] ?? null;
 
 /** Wrong key for asked key over each key's last 20, the same window the core judges by. */
 export function confusions(record: LearnerRecord): Confusion[] {

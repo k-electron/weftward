@@ -13,6 +13,16 @@ export interface TypingLineProps {
   wrongs: number;
 }
 
+/** A run of chain stitch, where more is coming. It looks like no key, so nobody tries to type it. */
+function Stitch() {
+  const loop = 'c3-6 12-6 12 0c0 6-9 6-12 0z';
+  return (
+    <svg class="stitch-mark" viewBox="0 0 34 14" aria-hidden="true">
+      <path d={`M2 7${loop}M11 7${loop}M20 7${loop}`} />
+    </svg>
+  );
+}
+
 /** Index of the last letter to show when the text comes a phrase at a time. */
 function phraseEnd(parts: readonly LinePart[], cursor: number): number {
   let start = 0;
@@ -46,17 +56,20 @@ export function TypingLine({ text, parts, show, cursor, missed, wrongs }: Typing
       <div class="typing-line" ref={box} aria-hidden="true">
         {[...text].map((c, i) => {
           const state = i < cursor ? 'done' : i === cursor ? 'now' : i > until ? 'later' : 'todo';
+          /** The space after what shows, when more is coming. */
+          const stitched = i === until + 1 && until < text.length - 1;
           const cls = [
             'ch',
             state,
             c === ' ' ? 'space' : '',
             missed.has(i) ? 'missed' : '',
-            i === until + 1 && until < text.length - 1 ? 'slash' : '',
+            stitched ? 'stitched' : '',
             i === cursor && wrongs ? (wrongs % 2 ? 'wrong-a' : 'wrong-b') : '',
           ];
           return (
             <span key={i} class={cls.filter(Boolean).join(' ')}>
               {c}
+              {stitched && i !== cursor && <Stitch />}
             </span>
           );
         })}

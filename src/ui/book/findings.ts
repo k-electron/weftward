@@ -11,11 +11,12 @@ import {
   keyName,
   keyStats,
   moveMark,
+  roughKeys,
 } from './analysis.ts';
 import { introLevel, SKILL_LEVEL } from './phase.ts';
 
 export type FindingKind =
-  'total' | 'slipped' | 'weak' | 'mixup' | 'noticed' | 'move' | 'fade' | 'slow';
+  'total' | 'slipped' | 'weak' | 'rough' | 'mixup' | 'noticed' | 'move' | 'fade' | 'slow';
 
 export interface Finding {
   id: string;
@@ -86,6 +87,23 @@ function keyFindings(stats: readonly KeyStat[]): Ranked[] {
         score: (slipped ? 900 : 700) + missed * 5,
       },
     ];
+  });
+}
+
+/** Keys still counted as solid that are missing a lot lately. */
+function roughFindings(record: LearnerRecord): Ranked[] {
+  return roughKeys(record).map((r): Ranked => {
+    const name = keyName(r.key);
+    return {
+      id: `rough:${r.key}`,
+      kind: 'rough',
+      title: `${name === 'space' ? 'Space' : name} is solid but wobbly`,
+      evidence: `Right first time on ${r.right} of its last ${r.of}.`,
+      why: `It still counts as solid. A few careful turns will steady it, with your ${fingerWords(r.key)}.`,
+      keys: [r.key],
+      level: introLevel(r.key),
+      score: 600 + (r.of - r.right) * 5,
+    };
   });
 }
 
@@ -237,7 +255,7 @@ function totalFinding(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[
 export function findings(record: LearnerRecord, runs: readonly RunLog[], most = 3): Finding[] {
   if (!hasEvidence(record)) return [];
   const stats = keyStats(record);
-  const keys = keyFindings(stats);
+  const keys = [...keyFindings(stats), ...roughFindings(record)];
   // One card a key: its weakness already says what gets pressed instead.
   const taken = new Set(keys.flatMap((f) => f.keys));
   const mixups = mixupFindings(record, taken);

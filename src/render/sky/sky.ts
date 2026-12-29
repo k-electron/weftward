@@ -18,8 +18,8 @@ import { GLSL_FRAGMENT, GLSL_VERTEX, MARGIN, PATCHES, WGSL } from './shader.ts';
 
 export const SkyMode = { crossing: 0, torn: 1, isles: 2, cloth: 3 } as const;
 
-/** The stars and dye wash drift so slowly that ten steps a second look the same as sixty. */
-const TIME_STEP = 0.1;
+/** The stars and dye wash drift so slowly that a few steps a second look the same as sixty. */
+const TIME_STEP = 0.15;
 
 function writeDye(into: Float32Array, at: number, hex: number, w: number): void {
   into[at] = ((hex >> 16) & 255) / 255;

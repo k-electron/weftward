@@ -10,7 +10,8 @@ export function useCountUp(target: number, still: boolean, ms = 800): number {
     }
     const start = performance.now();
     let frame = requestAnimationFrame(function tick(now) {
-      const part = Math.min(1, (now - start) / ms);
+      // A frame's time can be from just before `start`, which would count below zero.
+      const part = Math.min(1, Math.max(0, (now - start) / ms));
       setShown(Math.round(target * (1 - (1 - part) ** 3)));
       if (part < 1) frame = requestAnimationFrame(tick);
     });

@@ -132,6 +132,13 @@ export function createAudio(
         case 'knot':
           if (event.requirement.met) fx.knot(sound, after + 0.35 + knots++ * 0.4);
           break;
+        // It follows the knots that snapped in the same line.
+        case 'allLoose':
+          fx.allLoose(sound, after + 0.55 + knots * 0.4);
+          break;
+        case 'isleBest':
+          fx.isleBest(sound, after + 0.1);
+          break;
         case 'guardianLeaves': {
           const start = after + 0.9;
           fx.guardianLeaves(sound, start);

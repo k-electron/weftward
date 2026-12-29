@@ -1,7 +1,7 @@
 /** Charmwright, town and shipyard. Dust changes how things look and score, never how typing is judged. */
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
-import { audio, back, go, profile, type Screen, updateProfile } from '../../app/store.ts';
+import { useEffect, useState } from 'preact/hooks';
+import { audio, back, go, profile, type Screen, stage, updateProfile } from '../../app/store.ts';
 import { ISLES } from '../../content/isles.ts';
 import { CHARMS } from '../../game/charms.ts';
 import { buyCharm, buyFinish, buyTown, FINISHES, TOWN, wear } from '../../game/shop.ts';
@@ -9,6 +9,7 @@ import type { Charm, Finish, GameSave, TownPiece } from '../../game/types.ts';
 import { keyName } from '../book/analysis.ts';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
+import { MoreBelow } from '../components/MoreBelow.tsx';
 import { MothMark } from '../components/MothMark.tsx';
 import { Tabs } from '../components/Tabs.tsx';
 import { useHomeScene } from '../components/useScene.ts';
@@ -46,12 +47,14 @@ interface RowProps {
   stock: Stock;
   armed: boolean;
   onPress: () => void;
+  /** Called as the row is looked at and as it is left. */
+  onLook?: (on: boolean) => void;
   children?: ComponentChildren;
   tag?: ComponentChildren;
 }
 
 /** One thing for sale. The whole row is the button, so it can be read by stepping onto it. */
-function Row({ name, text, stock, armed, onPress, children, tag }: RowProps) {
+function Row({ name, text, stock, armed, onPress, onLook, children, tag }: RowProps) {
   return (
     <li>
       <button
@@ -59,6 +62,10 @@ function Row({ name, text, stock, armed, onPress, children, tag }: RowProps) {
         class={`ware ware-${stock.state} ${armed ? 'is-armed' : ''}`}
         data-nav
         onClick={onPress}
+        onFocus={() => onLook?.(true)}
+        onBlur={() => onLook?.(false)}
+        onPointerEnter={() => onLook?.(true)}
+        onPointerLeave={() => onLook?.(false)}
       >
         <span class="ware-top">
           <span class="ware-name">{name}</span>
@@ -89,8 +96,15 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
       CHARMS.filter((c) => known.includes(c.id)),
     ] as const;
   });
+  /** The finish being looked at, shown on the boat before it is bought. */
+  const [preview, setPreview] = useState<string | null>(null);
   useHomeScene();
   useScreenFocus();
+  const canvas = stage.value;
+  useEffect(() => {
+    canvas?.shipyard?.(tab === 'shipyard' ? { preview } : null);
+  }, [canvas, tab, preview]);
+  useEffect(() => () => canvas?.shipyard?.(null), [canvas]);
 
   const p = profile.value;
   if (!p) return null;
@@ -101,6 +115,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
     setTab(next);
     setArmed(null);
     setSaid('');
+    setPreview(null);
   };
 
   const deny = (message: string) => {
@@ -262,6 +277,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
                               wear(buyFinish(g, f.id, passed), f.id),
                             )
                           }
+                          onLook={(on) => setPreview(on ? f.id : null)}
                           tag={<RarityMark rarity={f.rarity} />}
                         >
                           <span class="swatches" aria-hidden="true">
@@ -313,6 +329,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
             </>
           )}
         </div>
+        <MoreBelow />
       </section>
       <KeyHint />
     </main>

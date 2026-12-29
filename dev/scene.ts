@@ -145,12 +145,16 @@ function pull(weave = 90): void {
 }
 
 function knot(): void {
-  const requirement = { id: `k${knots++}`, met: true } as Requirement;
+  const requirement = { id: ['a', 'b', 'c'][knots++ % 3], met: true } as Requirement;
   send({ type: 'knot', requirement });
 }
 
+/** As a crossing finishes: the moths still out are felled, and the guardian is cut loose. */
 function leave(): void {
-  send({ type: 'guardianLeaves' });
+  const caught = alive.splice(0);
+  const moths = caught.map((m) => ({ id: m.id, dust: m.dust }));
+  send({ type: 'felled', moths, dust: moths.length * 2 }, { type: 'guardianLeaves' });
+  line.style.display = 'none';
 }
 
 function show(name: string): void {

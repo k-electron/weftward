@@ -116,59 +116,6 @@ const CREDITS: readonly [string, string, string][] = [
   ['Grenze Gotisch', 'SIL Open Font License 1.1', 'https://github.com/Omnibus-Type/Grenze-Gotisch'],
 ];
 
-function NameRow({ name }: { name: string }) {
-  const [editing, setEditing] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const done = (save: boolean) => {
-    if (save && input.current) {
-      const next = input.current.value.trim().slice(0, 40);
-      updateProfile((p) => ({ ...p, name: next }));
-    }
-    setEditing(false);
-    requestAnimationFrame(() => button.current?.focus());
-  };
-  return (
-    <div class="setting">
-      <span class="setting-name">
-        Your name
-        <span class="setting-note">
-          {editing ? 'Enter to keep it, Esc to leave it' : name || 'You can leave this empty'}
-        </span>
-      </span>
-      {editing ? (
-        <input
-          ref={input}
-          class="field"
-          aria-label="Your name"
-          maxLength={40}
-          defaultValue={name}
-          onBlur={() => done(true)}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter' && e.key !== 'Escape') return;
-            e.preventDefault();
-            e.stopPropagation();
-            done(e.key === 'Enter');
-          }}
-        />
-      ) : (
-        <button
-          ref={button}
-          type="button"
-          class="btn"
-          data-nav
-          onClick={() => {
-            setEditing(true);
-            requestAnimationFrame(() => input.current?.select());
-          }}
-        >
-          Change name
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function SettingsScreen() {
   const [erasing, setErasing] = useState(false);
   const [undoing, setUndoing] = useState(false);
@@ -283,8 +230,7 @@ export function SettingsScreen() {
         </section>
 
         <section class="panel">
-          <h2 class="heading">You and your save</h2>
-          <NameRow name={p.name} />
+          <h2 class="heading">Your save</h2>
           <p class="muted">
             Your progress is kept in this browser. Keep a copy if it matters to you.
           </p>

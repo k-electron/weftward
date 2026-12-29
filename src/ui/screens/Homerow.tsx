@@ -9,12 +9,14 @@ import { startRun } from '../../core/index.ts';
 import type { LearnerRecord, StarGate } from '../../core/types.ts';
 import { phaseProgress } from '../book/analysis.ts';
 import { PHASE } from '../book/phase.ts';
+import { atCheck, checkAhead, checkWords } from '../components/check.ts';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
 import { Meter } from '../components/Meter.tsx';
 import { MothMark } from '../components/MothMark.tsx';
-import { gateFor, offeredIsle, setOut, waitsForRest } from '../components/play.ts';
+import { gateFor, offeredIsle, waitsForRest } from '../components/play.ts';
 import { Stars } from '../components/Stars.tsx';
+import { useCheckGuard } from '../components/useCheckGuard.tsx';
 import { useHomeScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
 import '../styles/screens.css';
@@ -97,8 +99,9 @@ export function Homerow() {
   const [chosen, setChosen] = useState(() => (p ? offeredIsle(p.learner) : 1));
   const [said, setSaid] = useState('');
   const [seen, setSeen] = useState<number | null>(null);
+  // With the check ahead its notice does the talking: Bobbin's "no help today" may not be true yet.
   const [tip] = useState(() =>
-    p
+    p && !atCheck(p.learner)
       ? pickTip({
           trigger: 'before',
           record: p.learner,
@@ -108,6 +111,7 @@ export function Homerow() {
         })
       : null,
   );
+  const { start, warning } = useCheckGuard(p?.learner);
   useHomeScene();
   useScreenFocus();
 
@@ -127,6 +131,7 @@ export function Homerow() {
   const isle = isleFor(chosen) ?? (ISLES[0] as Isle);
   const gate = gateFor(record);
   const resting = waitsForRest(record);
+  const check = checkAhead(record);
   const ahead = nextGate(record);
   const progress = progressWords(record);
   const total = ISLES.reduce((n, i) => n + starsOn(record, i.level), 0);
@@ -169,12 +174,7 @@ export function Homerow() {
 
         <IsleCard p={p} isle={isle} />
 
-        {resting && !gate && (
-          <p class="notice-line">
-            {isleFor(record.level)?.name} only comes out after a rest. Come back later today or
-            tomorrow. Practice is open any time.
-          </p>
-        )}
+        {check && <p class="notice-line">{checkWords(check)}</p>}
         {record.phaseDone && (
           <p class="notice-line">Phase 1 is done. Keep your keys warm on any isle you like.</p>
         )}
@@ -189,7 +189,7 @@ export function Homerow() {
           class="btn btn-primary go"
           data-nav
           data-nav-first
-          onClick={() => setOut(record, chosen)}
+          onClick={() => start(chosen)}
         >
           {goLabel}
         </button>
@@ -265,6 +265,7 @@ export function Homerow() {
         )}
       </div>
       <KeyHint back={false} />
+      {warning}
     </main>
   );
 }

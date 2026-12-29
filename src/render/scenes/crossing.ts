@@ -88,6 +88,8 @@ export function createCrossingScene(
   }) as [Container3D, Container3D];
   const guardian = buildGuardian(world, env.renderer, request.level);
   const moths = createMoths(world, (spot, amount) => {
+    // In the calm farewell they are simply gone, one after another.
+    if (leaving >= 0 && env.settings().reduceMotion) return;
     dust.puff(spot.x, spot.y, Math.min(16, 6 + amount), DYE.dust, true);
     dust.puff(spot.x, spot.y, 5, 0xb9ab97, false, 0.7);
   });
@@ -189,8 +191,8 @@ export function createCrossingScene(
       // Off the isle and out into open sky, clear of the words and the score.
       const lift = easeInOut((gone - 0.72) / 0.75);
       const big = Math.min(w * 0.115, h * 0.185);
-      const stageX = w * 0.6;
-      const stageY = h * 0.215;
+      const stageX = w * 0.47;
+      const stageY = h * 0.225;
       // Then off into the light.
       away = ramp(gone, 2.15, LEAVE - 0.15);
       const goal = easeInOut(away);
@@ -412,8 +414,7 @@ export function createCrossingScene(
           if (leaving >= 0) break;
           leaving = 0;
           tether.release();
-          if (env.settings().reduceMotion) moths.clear();
-          else moths.sweep(frame.w, 1.2);
+          moths.sweep(frame.w, 1.2);
           break;
       }
     }

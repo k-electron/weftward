@@ -3,7 +3,9 @@
  * read from the level file, so they can't drift from what the game does.
  */
 import type { Level, Phase } from '../core/config/types.ts';
+import { PAIR_RIGHT_NEEDED } from '../core/learner/record.ts';
 import type { Key } from '../core/types.ts';
+import { CLOTH_STEP } from '../game/crossing.ts';
 import { ISLES } from './isles.ts';
 
 export type Block =
@@ -81,7 +83,9 @@ function knotsAsk(phase: Phase, level: Level, paced: boolean): string {
     asks.push('every move between two fingers of one hand is tried 3 times');
     asks.push('none is right half the time or less');
   }
-  if (pass.pairs === 'own') asks.push('each mix-up is right 8 of the last 10 times, both ways');
+  if (pass.pairs === 'own') {
+    asks.push(`each mix-up is right ${PAIR_RIGHT_NEEDED} of the last 10 times, both ways`);
+  }
   if (pass.noticed) {
     asks.push('you are back within two presses after 8 of your last 10 misses');
   }
@@ -133,6 +137,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
   const numbered = phase.levels.map((level, i) => ({ level, isle: i + 1 }));
   const where = (test: (level: Level) => boolean) =>
     numbered.filter(({ level }) => test(level)).map(({ isle }) => isle);
+  const cloth = (isle: number) => Math.round((1 + CLOTH_STEP * (isle - 1)) * 10) / 10;
   const gates = numbered.filter(({ level }) => level.needsStars > 0);
   const firstGate = gates[0];
   const paced = where((l) => l.pass.pace !== undefined);
@@ -205,6 +210,9 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ['start-home', 'learn-help'],
       p('Watch the line, not the keyboard. You will want to peek. Feel for the bumps instead.'),
       p('If you pause or miss, help shows you the key on screen.'),
+      p(
+        `On ${isles(where((l) => l.settings.show === 'phrase'))} the line comes a piece at a time. A small stitch after the letters means more is coming. It is not a key.`,
+      ),
     ),
     entry(
       'start-slips',
@@ -251,6 +259,29 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ),
     ),
     entry(
+      'cross-cloth',
+      'How a crossing works',
+      'Isle cloth',
+      ['cross-pull', 'cross-best'],
+      p(
+        `Cloth on farther isles is worth more. Each isle's cloth is worth a tenth more Weave than the one before, so isle ${phase.levels.length} is worth ${cloth(phase.levels.length)} times isle 1.`,
+      ),
+      p(
+        'After a pull, the sum shows it as Isle cloth, beside anything your charms multiply by. Weave is rounded to a whole number.',
+      ),
+      p('It only changes your score. The moths do not feel it.'),
+    ),
+    entry(
+      'cross-best',
+      'How a crossing works',
+      'Isle best',
+      ['cross-pull', 'cross-cloth'],
+      p(
+        'The most Weave you have made to an isle in one crossing is kept. It shows under Weave, and turns gold once you beat it.',
+      ),
+      p('It is for fun. No knot, star or purchase depends on it.'),
+    ),
+    entry(
       'cross-moths',
       'How a crossing works',
       'Moths',
@@ -278,13 +309,31 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'cross-knots',
       'How a crossing works',
       'Knots and guardians',
-      ['world-ten', 'cross-stars', 'learn-states'],
+      ['cross-loose-knots', 'world-ten', 'cross-stars', 'learn-states'],
       p(
         'Each isle has a guardian moth, tied on with knots. Each knot is one thing to show. Charms cannot untie them.',
+      ),
+      p(
+        `The guardian leaves only when you finish a crossing with every knot holding. On isle ${phase.levels.length} it leaves when all of Phase 1 is done.`,
       ),
       table(
         ['Isle', 'What the knots ask'],
         ...numbered.map(({ level, isle }) => [String(isle), knotsAsk(phase, level, mayHearPace)]),
+      ),
+    ),
+    entry(
+      'cross-loose-knots',
+      'How a crossing works',
+      'Loose knots',
+      ['cross-knots', 'cross-results'],
+      p(
+        'A knot comes loose the moment you meet it, and stays loose for the rest of that crossing. When every knot is loose, finish the crossing.',
+      ),
+      p(
+        'A knot marked "being checked" was already met when you set out, but typing could still undo it, so it is not ticked yet.',
+      ),
+      p(
+        'The finish looks at them all once more. If a loose knot did not hold, the results say which.',
       ),
     ),
     entry(
@@ -397,7 +446,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       p(
         `If you hit the same wrong key 3 times in a key's last ${bars.of} tries, that pair is a mix-up. The key you need then lights up, with the other one drawn faintly beside it and marked “not”, and ${isles(where((l) => l.pass.pairs === 'own'))} is built from them.`,
       ),
-      p('A pair is sorted when each way round is right 8 of the last 10 times.'),
+      p(`A pair is sorted when each way round is right ${PAIR_RIGHT_NEEDED} of the last 10 times.`),
     ),
     entry(
       'learn-loose',
@@ -447,7 +496,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ...(mayHearPace
         ? [
             p(
-              `On ${isles(paced)} there is a gentle pace to keep: ${paced.map((n) => phase.levels[n - 1]?.pass.pace).join(' and then ')} words a minute. ${sentence(isles(where((l) => l.settings.beat !== null)))} has a soft beat, which you can turn off in Settings.`,
+              `On ${isles(paced)} there is a gentle pace to keep: ${paced.map((n) => phase.levels[n - 1]?.pass.pace).join(' and then ')} words a minute. ${sentence(isles(where((l) => l.settings.beat !== null)))} has a soft beat: a tick for each letter or space. It is a guide, not a race. Stop for 3 seconds and it waits for your next press. You can turn it off in Settings.`,
             ),
           ]
         : []),
@@ -482,7 +531,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'The Ten',
       ['cross-knots', 'world-moths'],
       p(
-        'Ten guardian moths, one to an isle, ranked from 10 down to 1. Each leaves when you show the skill its isle teaches. You can look back at them in the shipyard.',
+        'Ten guardian moths, one to an isle, ranked from 10 down to 1. Each leaves at the end of a crossing that shows the skill its isle teaches. The last one waits until all of Phase 1 is done. You can look back at them in the shipyard.',
       ),
     ),
     ...ISLES.map(({ level, name, guardian }) => ({
@@ -641,9 +690,12 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['Home row', 'The middle row of the keyboard, where fingers rest'],
         ['Homerow', 'The town you start from'],
         ['Isle', 'One step of the course, with its own guardian'],
+        ['Isle best', 'The most Weave you have made to an isle in one crossing'],
+        ['Isle cloth', 'What an isle multiplies your Weave by'],
         ['Kept', 'A solid key that held up in a later sitting'],
         ['Knot', 'One thing an isle asks you to show'],
         ['Loose end', 'Something unfinished that comes with you'],
+        ['Loose knot', 'A knot you have met. It stays loose until the crossing ends.'],
         ['Mix-up', 'Two keys you keep swapping'],
         ['Phase', 'A stage of the course. Phase 1 is the home row.'],
         ['Pull', 'The scoring moment at the end of a line'],
@@ -653,7 +705,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['Strand', 'One key, as a thread of the sky'],
         ['Tension', 'Grows with each group typed with no miss'],
         ['Thread', 'Grows with each letter typed without a miss'],
-        ['Weave', 'Thread times Tension: your score'],
+        ['Weave', 'Thread times Tension, then any charms and isle cloth: your score'],
         ['Weftward', 'Your flying loom-shuttle'],
       ),
     ),
@@ -672,7 +724,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ),
       p('Much of the rest is reasoned guesswork:'),
       list(
-        `The pass marks: ${bars.solid} of ${bars.of}, 8 of 10 and ${presses} presses a key.`,
+        `The pass marks: ${bars.solid} of ${bars.of}, ${PAIR_RIGHT_NEEDED} of 10 and ${presses} presses a key.`,
         'Making the line wait, and having no backspace.',
         'The order of the keys, the number of isles and the star gates.',
         'Whether a game teaches any better than plain drills. We would not promise that.',

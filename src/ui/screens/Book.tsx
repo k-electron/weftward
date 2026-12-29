@@ -12,9 +12,11 @@ import {
   handShare,
   keyName,
   keyStat,
+  MARK_LABEL,
   paceOpen,
   paceSeries,
   percent,
+  roughKeys,
   share,
 } from '../book/analysis.ts';
 import {
@@ -39,9 +41,9 @@ import {
 import { introLevel, SKILL_LEVEL } from '../book/phase.ts';
 import { MarkShape } from '../components/MarkShape.tsx';
 import { Meter } from '../components/Meter.tsx';
-import { setOut } from '../components/play.ts';
 import { ReadingPage } from '../components/ReadingPage.tsx';
 import { Tabs } from '../components/Tabs.tsx';
+import { useCheckGuard } from '../components/useCheckGuard.tsx';
 import { useQuietScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
 import '../styles/screens.css';
@@ -55,15 +57,11 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]['id'];
 
-function FindingCard({
-  finding,
-  record,
-  lead,
-}: {
-  finding: Finding;
-  record: LearnerRecord;
-  lead: boolean;
-}) {
+const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+type Start = (level: number) => void;
+
+function FindingCard({ finding, start, lead }: { finding: Finding; start: Start; lead: boolean }) {
   const isle = isleFor(finding.level)?.name ?? `isle ${finding.level}`;
   return (
     <li class={`panel finding ${lead ? 'finding-lead' : ''}`}>
@@ -74,7 +72,7 @@ function FindingCard({
         type="button"
         class={`btn ${lead ? 'btn-primary' : ''}`}
         data-nav
-        onClick={() => setOut(record, finding.level)}
+        onClick={() => start(finding.level)}
       >
         Practise at {isle}
       </button>
@@ -82,7 +80,7 @@ function FindingCard({
   );
 }
 
-function Next({ record, list }: { record: LearnerRecord; list: Finding[] }) {
+function Next({ record, list, start }: { record: LearnerRecord; list: Finding[]; start: Start }) {
   if (!hasEvidence(record)) {
     const left = ENOUGH_PRESSES - judgedPresses(record);
     return (
@@ -114,7 +112,7 @@ function Next({ record, list }: { record: LearnerRecord; list: Finding[] }) {
   return (
     <ul class="findings">
       {list.map((f, i) => (
-        <FindingCard key={f.id} finding={f} record={record} lead={i === 0} />
+        <FindingCard key={f.id} finding={f} start={start} lead={i === 0} />
       ))}
     </ul>
   );
@@ -132,6 +130,7 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
   const stat = keyStat(p.learner, keyId);
   const strand = strandFor(keyId);
   const name = keyId === ' ' ? 'Space' : keyName(keyId);
+  const rough = roughKeys(p.learner).find((r) => r.key === keyId);
   return (
     <section class="panel detail" aria-label={`${name} in detail`} aria-live="polite">
       <header>
@@ -154,12 +153,19 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
               Last {stat.of}: {stat.right} right first time
             </h4>
             <Strip verdicts={stat.strip} name={name} />
+            {rough && (
+              <p class="wobbly">
+                Solid, but wobbly lately: {rough.right} right of its last {rough.of}.
+              </p>
+            )}
           </div>
           <dl class="facts">
             <dt>Pressed instead</dt>
             <dd>
               {stat.hits.length
-                ? stat.hits.map((h) => `${keyName(h.key)} ×${h.count}`).join(', ')
+                ? stat.hits
+                    .map((h) => `${keyName(h.key)} ${h.count === 1 ? 'once' : `${h.count} times`}`)
+                    .join(', ')
                 : 'Nothing lately'}
             </dd>
             {/* Nothing about time until a level asks for evenness. */}
@@ -176,7 +182,7 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
             </dd>
           </dl>
           <div>
-            <h4>Sitting by sitting</h4>
+            <h4>Right first time, sitting by sitting</h4>
             <KeyTrend runs={p.runs} keyId={keyId} />
           </div>
         </>
@@ -186,10 +192,11 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
   );
 }
 
-function Keys({ p, list }: { p: Profile; list: Finding[] }) {
+function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start }) {
   const [picked, setPicked] = useState<Key>(list.find((f) => f.keys.length)?.keys[0] ?? 'f');
   const [asTable, setAsTable] = useState(false);
   const stats = [...HOME, ' '].map((k) => keyStat(p.learner, k));
+  const wobbly = roughKeys(p.learner).map((r) => keyName(r.key));
 
   const cap = (key: Key) => {
     const s = keyStat(p.learner, key);
@@ -210,7 +217,7 @@ function Keys({ p, list }: { p: Profile; list: Finding[] }) {
       >
         <span class="cap-letter">{name}</span>
         <MarkShape mark={s.mark} />
-        <span class="cap-score">{s.of ? `${s.right}/${s.of}` : 'not yet'}</span>
+        <span class="cap-score">{s.of ? `${s.right} of ${s.of}` : 'not yet'}</span>
         <span class="sr-only">{s.total} clean presses</span>
         <Meter have={s.total} need={BARS.total} />
       </button>
@@ -221,15 +228,15 @@ function Keys({ p, list }: { p: Profile; list: Finding[] }) {
     <>
       <section>
         <h2 class="section-title">Work on this next</h2>
-        <Next record={p.learner} list={list} />
+        <Next record={p.learner} list={list} start={start} />
       </section>
       <section class="keys-grid">
         <div class="panel board">
           <header>
             <h2 class="section-title">Your home row</h2>
             <p class="muted">
-              Choose a key to look closer. Each shows its last {BARS.of} presses, and a bar towards{' '}
-              {BARS.total} clean ones.
+              Choose a key to look closer. The numbers say how many of its last {BARS.of} presses
+              were right first time. The bar fills towards {BARS.total} clean ones.
             </p>
           </header>
           <div>
@@ -238,8 +245,8 @@ function Keys({ p, list }: { p: Profile; list: Finding[] }) {
                 head={['Key', 'State', `Right of last ${BARS.of}`, 'Clean presses']}
                 rows={stats.map((s) => [
                   keyName(s.key),
-                  s.mark,
-                  s.of ? `${s.right} of ${s.of}` : '-',
+                  MARK_LABEL[s.mark],
+                  s.of ? `${s.right} of ${s.of}` : 'not yet',
                   s.total,
                 ])}
               />
@@ -256,6 +263,12 @@ function Keys({ p, list }: { p: Profile; list: Finding[] }) {
               <MarkShape key={m} mark={m} label />
             ))}
           </div>
+          {wobbly.length > 0 && (
+            <p class="wobbly">
+              Solid but wobbly lately: {listed.format(wobbly)}. A few careful turns will steady{' '}
+              {wobbly.length === 1 ? 'it' : 'them'}.
+            </p>
+          )}
           <p class="muted small">
             Solid is {BARS.solid} of the last {BARS.of}, and a solid key stays solid until it drops
             to {BARS.slipped}. Kept means it held up in a later sitting.
@@ -308,6 +321,7 @@ export function Book() {
   }, [tab]);
   useScreenFocus();
   const p = profile.value;
+  const { start, warning } = useCheckGuard(p?.learner);
   if (!p) return null;
   const { learner, runs } = p;
   const list = findings(learner, runs);
@@ -317,7 +331,8 @@ export function Book() {
       title="Pattern Book"
       tools={<Tabs tabs={TABS} now={tab} onPick={setTab} label="Pattern Book pages" />}
     >
-      {tab === 'keys' && <Keys p={p} list={list} />}
+      {tab === 'keys' && <Keys p={p} list={list} start={start} />}
+      {warning}
       {tab === 'pairs' && (
         <>
           <MixupMap record={learner} />

@@ -13,7 +13,10 @@ export type TutorialTrigger =
   | 'second-sitting'
   | 'quiet-misses'
   | 'pace'
-  | 'check';
+  | 'check'
+  | 'cloth'
+  | 'isle-best'
+  | 'loose-knots';
 
 export interface TutorialStep {
   id: string;
@@ -75,7 +78,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-knots',
     trigger: 'first-results',
     title: 'Knots and guardians',
-    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show, such as a key gone solid: right nearly every time. Untie them all and it leaves. "Keep going" means not yet.',
+    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show, such as a key gone solid: right nearly every time. Finish with them all undone and it leaves. "Keep going" means not yet.',
   },
   {
     id: 'tut-stars',
@@ -123,13 +126,31 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-pace',
     trigger: 'pace',
     title: 'A gentle pace',
-    text: 'For the first time, pace counts: 8 words a minute, which is quite relaxed. A soft beat helps you keep it, unless you turn it off in Settings.',
+    text: 'Pace counts now: 8 words a minute, which is relaxed. The soft beat is a guide, not a race: a tick for each letter or space. Stop for 3 seconds and it waits for your next press.',
   },
   {
     id: 'tut-check',
     trigger: 'check',
     title: 'The check',
     text: 'First thing in a new sitting, with no help: 85 in 100 letters right, at 10 words a minute. If it is not there yet, you practise and try in a later sitting.',
+  },
+  {
+    id: 'tut-cloth',
+    trigger: 'cloth',
+    title: 'Isle cloth',
+    text: 'Cloth on farther isles is worth more, a tenth for each isle. That is the Isle cloth number in your sum. It is only for your score: the moths do not feel it.',
+  },
+  {
+    id: 'tut-loose-knot',
+    trigger: 'loose-knots',
+    title: 'Loose knots',
+    text: 'A knot comes loose when you meet it and stays loose all crossing. "Being checked" means you met it before. The finish looks again: if every knot holds, the guardian leaves.',
+  },
+  {
+    id: 'tut-best',
+    trigger: 'isle-best',
+    title: 'Your isle best',
+    text: 'The most Weave you have made here in one crossing is kept. Beat it and it turns gold. Nothing depends on it. It is just nice to beat.',
   },
 ];
 
@@ -145,6 +166,8 @@ export const explained = (seen: readonly string[]) => ({
   /** Weave and Dust. */
   pull: seen.includes('tut-pull'),
   knots: seen.includes('tut-knots'),
+  /** The isle's best Weave. */
+  best: seen.includes('tut-best'),
 });
 
 export type Explained = ReturnType<typeof explained>;

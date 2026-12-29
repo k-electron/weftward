@@ -175,10 +175,25 @@
 .guardian-knots li.fresh {
   animation: loosen 1.4s var(--ease);
 }
-.knot-meter {
+.guardian-knots li.checking svg {
+  stroke-dasharray: 3 3.8;
+}
+.knot-note {
   grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 0.85em;
+  color: var(--linen-dim);
+}
+.drilling {
+  margin-top: var(--s2);
+  font-weight: 700;
+  color: var(--weld);
+}
+.knot-meter {
   height: 3px;
-  width: 7rem;
+  width: 5rem;
   border-radius: 2px;
   background: #efe6d226;
 }
@@ -267,12 +282,16 @@
   margin: 0;
   font-weight: 700;
 }
+.hud-purse .new-best {
+  color: var(--weld);
+  font-weight: 700;
+}
 
 .score {
   position: absolute;
   left: 50%;
   translate: -50% 0;
-  bottom: calc(100% - var(--line-y) + 70px * var(--text-scale));
+  bottom: calc(100% - var(--line-y) + 80px * var(--text-scale));
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -305,16 +324,13 @@
 .score-part.tension b {
   color: var(--verdigris-soft);
 }
-.score-part.weave b {
+.score-part.weave b,
+.score-part.times b {
   color: var(--weld);
 }
-.score-op,
-.score-times {
+.score-op {
   font: 700 calc(24px * var(--ui-scale)) / calc(38px * var(--ui-scale)) var(--font-type);
   color: var(--linen-dim);
-}
-.score-times {
-  color: var(--weld);
 }
 .score .pop {
   animation: pop 220ms var(--ease);
@@ -347,7 +363,7 @@
   z-index: 1;
   left: var(--s5);
   right: var(--s5);
-  bottom: calc(100% - var(--line-y) + 42px * var(--text-scale));
+  bottom: calc(100% - var(--line-y) + 52px * var(--text-scale));
   text-align: center;
   font-weight: 600;
 }
@@ -391,18 +407,25 @@
 .ch.done {
   color: #a9cfc0;
 }
+/* What is still to come takes no room, so what shows stays centred. It moves once a phrase. */
 .ch.later {
-  visibility: hidden;
+  display: none;
 }
-.ch.slash {
-  visibility: visible;
-  color: transparent;
+.ch.stitched {
+  display: inline-block;
 }
-.ch.slash::before {
-  content: "/";
+.stitch-mark {
   position: absolute;
-  inset: 0;
-  color: #efe6d266;
+  left: 0.05em;
+  top: 50%;
+  translate: 0 -50%;
+  width: 0.8em;
+  height: 0.33em;
+  overflow: visible;
+  fill: none;
+  stroke: var(--linen-dim);
+  stroke-width: 2;
+  stroke-linejoin: round;
 }
 .ch.now {
   color: var(--indigo);
@@ -432,7 +455,7 @@
   color: transparent;
 }
 .ch.now.space::before {
-  background: radial-gradient(circle, var(--indigo) 0.09em, #0000 0.11em), #e6b549b3;
+  background: radial-gradient(circle, var(--indigo) 0.09em, #0000 0.11em), var(--weld);
 }
 .ch.wrong-a::before {
   animation: wrong-a 500ms var(--ease);
@@ -478,6 +501,15 @@
 .help .hands {
   display: block;
   width: 100%;
+}
+/* Where help would be, so its absence reads as meant. */
+.cold-note {
+  position: absolute;
+  top: calc(var(--line-y) + 52px * var(--text-scale));
+  left: var(--s5);
+  right: var(--s5);
+  text-align: center;
+  color: var(--linen-dim);
 }
 .help-caption {
   min-height: 1.5em;
@@ -656,8 +688,12 @@
   text-shadow: none;
 }
 .pause {
-  width: min(20rem, 100%);
+  width: min(23rem, 100%);
   text-align: center;
+}
+/* The dialog itself holds focus until something is picked, and shows no ring for it. */
+.overlay:focus {
+  outline: none;
 }
 .small {
   font-size: 0.85em;

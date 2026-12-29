@@ -83,7 +83,7 @@ export function createLights(textures: Textures, windows: number): Lights {
         sprite.visible = spot !== undefined && lit > 0;
         if (!spot) continue;
         sprite.position.set(spot.x, spot.y);
-        sprite.scale.set(u * (0.62 + 0.1 * Math.sin(time * 1.7 + i)));
+        sprite.scale.set(u * (0.82 + 0.1 * Math.sin(time * 1.7 + i)));
         sprite.alpha = lit * 0.85;
       }
       for (const [i, m] of moths.entries()) {

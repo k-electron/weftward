@@ -7,7 +7,7 @@ import { pickTip } from '../content/advisor.ts';
 import { isleIntro } from '../content/intro.ts';
 import { nextPage } from '../content/pages.ts';
 import { explained, type TutorialTrigger, tutorialSteps } from '../content/tutorial.ts';
-import { loadPhase, metKeys, starGate, startRun, weakKeys } from '../core/index.ts';
+import { confusedPairs, loadPhase, metKeys, starGate, startRun, weakKeys } from '../core/index.ts';
 import { keyFromCode } from '../core/layout.ts';
 import type {
   HelpCue,
@@ -18,8 +18,9 @@ import type {
   Requirement,
 } from '../core/types.ts';
 import { createCrossing } from '../game/crossing.ts';
-import { bankCrossing } from '../game/shop.ts';
+import { bankCrossing, nextToBuy } from '../game/shop.ts';
 import type { CharmId, GameEvent } from '../game/types.ts';
+import { LEAVE_MS, LEAVE_MS_REDUCED } from '../render/api.ts';
 import { guardNav, holdNav, setNavEnabled } from '../ui/nav.ts';
 import { createQuietGate } from '../ui/quiet.ts';
 import { clock } from './clock.ts';
@@ -33,8 +34,10 @@ import type { CrossingView, Phase } from './view.ts';
 const BEAT_MS = 900;
 /** After the last line: time to watch the sky close. */
 const END_MS = 2200;
-/** Longer when the guardian goes, so it is seen to fly. */
-const LEAVE_MS = 5500;
+/** A look at the mended cloth once the guardian has gone. */
+const MENDED_MS = 400;
+/** The soft beat waits for someone who has stopped, and starts again with their next press. */
+const BEAT_REST_MS = 3000;
 /** The longest pause that counts as time. Anything longer is the learner being away. */
 const LONGEST_GAP_MS = 10_000;
 /** A card stops the flow, so only so many in one crossing. */
@@ -107,6 +110,7 @@ export function startSession(practiceLevel?: number): Session {
   let pulls = 0;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let beat: ReturnType<typeof setTimeout> | undefined;
+  let beatRest: ReturnType<typeof setTimeout> | undefined;
   let help: HelpDirective = { now: [], ifIdle: null };
   let said = '';
   const fired = new Map<CharmId, number>();
@@ -120,6 +124,18 @@ export function startSession(practiceLevel?: number): Session {
   /** Where a card goes when it is put away. */
   let afterCard: 'ready' | 'typing' = 'ready';
   const cardGate = createQuietGate();
+  const drillsMixups = phase.levels[run.level - 1]?.settings.pairs === 'own';
+  /** The pairs the lines are built from just now, the same ones the engine picks. */
+  const drilling = () =>
+    drillsMixups ? confusedPairs(run.record()).slice(0, phase.mixupPairs) : [];
+  /** Met before a key is pressed, and able to go wrong again before the finish. */
+  const checking = new Set(
+    requirementsBefore
+      .filter((r) => r.met && !['runs', 'total', 'sessions'].includes(r.kind))
+      // A move that has been tried stays tried.
+      .filter((r) => r.id !== 'moves:tried')
+      .map((r) => r.id),
+  );
   const intro = first.runs.some((r) => r.level === run.level) ? null : isleIntro(phase, run.level);
 
   const view = signal<CrossingView>({
@@ -133,17 +149,22 @@ export function startSession(practiceLevel?: number): Session {
     cursor: 0,
     missed: new Set(),
     wrongs: 0,
+    cold: plan?.cold ?? false,
     help: [],
     message: null,
     thread: 0,
     tension: 1,
     weave: 0,
+    best: first.game.isleBest?.[run.level] ?? 0,
     dust: 0,
     pull: null,
     woven: 0,
     charms: [],
     knots: requirementsBefore,
     loosened: new Set(),
+    checking,
+    drilling: drilling(),
+    leaving: false,
     cards: null,
     rerolls: crossing.rerolls,
     homed: { f: false, j: false },
@@ -274,6 +295,13 @@ export function startSession(practiceLevel?: number): Session {
   function soundBeat(): void {
     const wanted = profile.value?.settings.softBeat !== false;
     audio.value?.beat(wanted ? (plan?.display.beat ?? null) : null);
+    clearTimeout(beatRest);
+    beatRest = setTimeout(() => audio.value?.beat(null), BEAT_REST_MS);
+  }
+
+  function stopBeat(): void {
+    clearTimeout(beatRest);
+    audio.value?.beat(null);
   }
 
   /** Starts the line that is on screen. */
@@ -305,6 +333,8 @@ export function startSession(practiceLevel?: number): Session {
       cursor: 0,
       missed: new Set(),
       wrongs: 0,
+      cold: plan?.cold ?? false,
+      drilling: drilling(),
       help: [],
       tip: null,
     });
@@ -325,11 +355,20 @@ export function startSession(practiceLevel?: number): Session {
     return true;
   }
 
-  /** The card due before this line, if one is: what a line scores, then what the pull does. */
+  /**
+   * The card due before this line, if one is. What a line scores and what the pull does come first;
+   * then whatever has just turned up on screen for the first time.
+   */
   function lesson(): boolean {
     if (!plan) return false;
+    const { explained: known, pull, mode, loosened, checking: unsure, best } = view.value;
+    const knotsShow = known.knots && mode === 'level' && loosened.size + unsure.size > 0;
     return (
-      (plan.index >= 1 && teach('crossing1-line2')) || (plan.index >= 2 && teach('crossing1-line3'))
+      (plan.index >= 1 && teach('crossing1-line2')) ||
+      (plan.index >= 2 && teach('crossing1-line3')) ||
+      (known.pull && (pull?.cloth ?? 1) > 1 && teach('cloth')) ||
+      (knotsShow && teach('loose-knots')) ||
+      (known.pull && best > 0 && teach('isle-best'))
     );
   }
 
@@ -373,7 +412,7 @@ export function startSession(practiceLevel?: number): Session {
     const allLoose = events.some((e) => e.type === 'allLoose');
     const woven = view.value.woven + 1;
     clearTimeout(idle);
-    audio.value?.beat(null);
+    stopBeat();
     const earned = crossing.dust - banked;
     banked = crossing.dust;
     updateProfile((p) => ({
@@ -387,13 +426,14 @@ export function startSession(practiceLevel?: number): Session {
     }));
 
     if (pulled) {
-      const { thread, tension, times, weave } = pulled;
+      const { thread, tension, times, weave, cloth = 1 } = pulled;
       pulls += 1;
       set({
         pull: {
           thread,
           tension,
           times,
+          cloth,
           weave,
           id: pulls,
           tier: weave >= 150 ? 3 : weave >= 60 ? 2 : 1,
@@ -407,6 +447,8 @@ export function startSession(practiceLevel?: number): Session {
       dust: crossing.dust,
       knots: crossing.knots,
       loosened: new Set(knots.map((k) => k.id)),
+      // Every knot holding settles the ones that were being checked.
+      ...(allLoose ? { checking: new Set<string>() } : {}),
       help: [],
       message: null,
       tip: null,
@@ -419,7 +461,9 @@ export function startSession(practiceLevel?: number): Session {
       // Banked now, so a reload while the sky closes loses nothing. Only the move on waits.
       bank();
       askToPersist();
-      beat = setTimeout(finish, departing ? LEAVE_MS : END_MS);
+      const still = profile.value?.settings.reduceMotion;
+      const farewell = (still ? LEAVE_MS_REDUCED : LEAVE_MS) + MENDED_MS;
+      beat = setTimeout(finish, departing ? farewell : END_MS);
       return;
     }
     // Leave the finished line up for a moment so the last letter is seen to land.
@@ -476,8 +520,12 @@ export function startSession(practiceLevel?: number): Session {
       announce: reply.handMoved ? HAND_MOVED : view.value.announce,
     });
 
-    if (reply.lineDone && reply.score) finishLine(reply.score);
-    else showHelp(reply.help);
+    if (reply.lineDone && reply.score) {
+      finishLine(reply.score);
+      return;
+    }
+    soundBeat();
+    showHelp(reply.help);
   }
 
   /** Backspace, Caps Lock, digits and the like are not tries at a letter, so nothing is missed. */
@@ -504,7 +552,13 @@ export function startSession(practiceLevel?: number): Session {
     departing = result.events.some((e) => e.type === 'guardianLeaves');
     if (departing) {
       emit(result.events);
-      set({ dust: crossing.dust, announce: `${view.value.announce} The guardian moth leaves.` });
+      set({
+        dust: crossing.dust,
+        leaving: true,
+        checking: new Set(),
+        bark: null,
+        announce: `${view.value.announce} The guardian moth leaves.`,
+      });
     }
     const p = profile.value;
     if (!p) return summary;
@@ -535,11 +589,20 @@ export function startSession(practiceLevel?: number): Session {
       };
     });
     if (complete) {
+      const { dust, weave, bestLine, felled, previousBest, newIsleBest, retied } = result;
       lastResult.value = {
         summary,
-        ...result,
-        newRecord: p.game.bestLine > 0 && result.bestLine > p.game.bestLine,
+        dust,
+        weave,
+        bestLine,
+        felled,
+        newRecord: p.game.bestLine > 0 && bestLine > p.game.bestLine,
         page: page?.id ?? null,
+        previousBest,
+        newIsleBest,
+        retied,
+        guardianLeft: departing,
+        nextToBuy: nextToBuy(profile.value?.game ?? p.game, record.passed),
       };
     }
     return summary;
@@ -568,7 +631,7 @@ export function startSession(practiceLevel?: number): Session {
     pausedAt = performance.now();
     clearTimeout(idle);
     clearTimeout(beat);
-    audio.value?.beat(null);
+    stopBeat();
     setNavEnabled(true);
     guardNav(250);
     // Someone still typing the line must not work the menu.
@@ -658,7 +721,7 @@ export function startSession(practiceLevel?: number): Session {
     clearTimeout(beat);
     window.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisibility);
-    audio.value?.beat(null);
+    stopBeat();
     stage.value?.setAnchors(() => null);
     setNavEnabled(true);
     if (session.value === self) session.value = null;

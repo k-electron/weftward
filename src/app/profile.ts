@@ -48,7 +48,6 @@ export interface RunLog {
 export interface Profile {
   version: number;
   createdAt: number;
-  name: string;
   onboarded: boolean;
   learner: LearnerRecord;
   game: GameSave;

@@ -35,8 +35,15 @@ describe('readSave', () => {
     const doc = fresh();
     doc.learner.level = 4;
     doc.game.dust = 72;
+    doc.game.isleBest = { 2: 340, 4: 512 };
+    doc.game.lastOpening = ['neat-ends'];
     const read = read10(JSON.parse(JSON.stringify(doc)));
     expect(read.ok && read.profile).toEqual(doc);
+  });
+
+  it('still opens a save from when players had names', () => {
+    const read = read10(stored((d) => (d.name = 'Robin')));
+    expect(read.ok && read.profile).not.toHaveProperty('name');
   });
 
   it('refuses a damaged document instead of guessing', () => {

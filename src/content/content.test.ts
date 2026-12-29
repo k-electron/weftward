@@ -108,6 +108,9 @@ describe('content', () => {
       'tut-silent': 'start-slips',
       'tut-pace': 'learn-no-timer',
       'tut-check': 'learn-sittings',
+      'tut-cloth': 'cross-cloth',
+      'tut-loose-knot': 'cross-loose-knots',
+      'tut-best': 'cross-best',
     };
     const ids = new Set(BOOK.map((e) => e.id));
     for (const step of TUTORIAL) expect(ids, step.id).toContain(entryFor[step.id]);
@@ -219,6 +222,14 @@ describe('pickTip', () => {
     expect(tip?.id).toBe('bob-before-mixup');
     expect(tip?.text).toContain('S is your left ring finger');
     expect(tip?.text).toContain('D your left middle finger');
+  });
+
+  it('leaves alone a mix-up that has passed, however many old misses it still shows', () => {
+    const passed = [false, false, true, true, true, true, true, true, true, true];
+    const mixups = { 's/d': passed, 'd/s': passed };
+    const keys = { s: key(), d: key() };
+    const tip = pickTip(context({ record: record({ level: 5, mixups, keys }) }));
+    expect(tip?.text ?? '').not.toContain('swapping');
   });
 
   it('says nothing about a mix-up with a key the learner has not met', () => {

@@ -4,7 +4,7 @@ import { ALL } from '../core/layout.ts';
 import { DEFAULT_BARS, newRecord } from '../core/learner/record.ts';
 import type { KeyRecord, LearnerRecord, LooseEnd, Verdicts } from '../core/types.ts';
 import { CHARMS } from '../game/charms.ts';
-import { FINISHES, newGameSave, TOWN } from '../game/shop.ts';
+import { FINISHES, newGameSave, readIsleBest, TOWN } from '../game/shop.ts';
 import type { GameSave } from '../game/types.ts';
 import { PROFILE_VERSION, type Profile, type RunLog, type Settings } from './profile.ts';
 
@@ -32,7 +32,6 @@ export function newProfile(now: number, prefs: Prefs): Profile {
   return {
     version: PROFILE_VERSION,
     createdAt: now,
-    name: '',
     onboarded: false,
     learner: newRecord(),
     game: newGameSave(),
@@ -56,7 +55,7 @@ const MIGRATIONS: Record<number, (doc: Obj) => Obj> = {};
 const MAX_DATE = 8.64e15;
 /** Moves, mix-ups and noticing keep their last ten tries. */
 const SKILL_WINDOW = 10;
-const MOST = { name: 40, id: 60, runs: 5000, tips: 5000, read: 500, loose: 200, label: 200 };
+const MOST = { id: 60, runs: 5000, tips: 5000, read: 500, loose: 200, label: 200 };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -195,6 +194,8 @@ function gameSave(v: Obj): GameSave {
     bestLine: whole(v.bestLine),
     felled: whole(v.felled),
     crossings: whole(v.crossings),
+    isleBest: readIsleBest(v.isleBest),
+    lastOpening: known(v.lastOpening, CHARMS),
     pages: known(v.pages, PAGES),
     read: unique(items(v.read, isId)).slice(0, MOST.read),
     tips,
@@ -298,7 +299,6 @@ export function readSave(raw: unknown, levels: number): ReadResult {
     profile: {
       version: PROFILE_VERSION,
       createdAt: num(doc.createdAt, 0, 0, MAX_DATE),
-      name: typeof doc.name === 'string' ? doc.name.slice(0, MOST.name) : '',
       onboarded: doc.onboarded === true,
       learner: learnerRecord(learner, level, levels),
       game: gameSave(game),

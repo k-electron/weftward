@@ -46,7 +46,8 @@ test('typing on after pausing does not work the menu', async ({ page, baseURL })
   await playCrossing(page, { stopAfter: 1 });
   await page.keyboard.press('Escape');
   await page.keyboard.type('jfj jjf ', { delay: 150 });
-  await expect(page.getByRole('button', { name: 'Keep going' })).toBeFocused();
+  // Nothing was picked, so there was nothing for a Space to choose.
+  await expect(page.locator('.pause button:focus')).toHaveCount(0);
   expect((await read(page)).phase).toBe('paused');
   await expect(page.locator('.reading-over')).toHaveCount(0);
 

@@ -1,9 +1,11 @@
 /** Shared app state. Screens read signals and call the functions here. No screen talks to storage. */
 import { signal } from '@preact/signals';
 import type { AudioApi } from '../audio/api.ts';
-import type { RunSummary } from '../core/types.ts';
 import type { StageApi } from '../render/api.ts';
 import type { Profile } from './profile.ts';
+import type { CrossingResult } from './view.ts';
+
+export type { CrossingResult };
 
 export type Screen =
   | { name: 'title' }
@@ -17,18 +19,6 @@ export type Screen =
   | { name: 'book' }
   | { name: 'almanac'; entry?: string }
   | { name: 'settings' };
-
-/** What the results screen shows about the crossing that just ended. */
-export interface CrossingResult {
-  summary: RunSummary;
-  dust: number;
-  weave: number;
-  bestLine: number;
-  felled: number;
-  newRecord: boolean;
-  /** Lore page found, if any. */
-  page: string | null;
-}
 
 export const screen = signal<Screen>({ name: 'title' });
 /** Null until loaded. Replace it with `updateProfile`, never mutate it. */

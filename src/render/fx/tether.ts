@@ -1,7 +1,7 @@
 /** The guardian's tie: a cord to the isle with one glowing knot per thing still to show. */
 import { Container, Sprite } from 'pixi.js';
 import type { Requirement } from '../../core/types.ts';
-import { clamp, easeOut } from '../math.ts';
+import { clamp, damp, easeOut, ramp } from '../math.ts';
 import type { Textures } from '../textures.ts';
 import type { Dust } from './dust.ts';
 import type { Point2 } from './needles.ts';
@@ -16,9 +16,12 @@ export interface Tether {
   node: Container;
   /** Starts again with one knot for each requirement; the ones already met are left undone. */
   tie(requirements: readonly Pick<Requirement, 'id' | 'met'>[]): void;
-  /** Undoes the knot for a requirement; ties it again if it is no longer met. */
+  /** Loosens the knot for a requirement; ties it again if it is no longer met. */
   knot(id: string, met: boolean): void;
-  /** Undoes whatever is left, one after another, and then the cord is cut. */
+  /**
+   * Snaps every knot one after another and then cuts the cord. Only this cuts it: with every knot
+   * loose it just hangs slack.
+   */
   release(): void;
   /** The cord runs from the guardian to its stake, pulled out towards `bow`. */
   update(
@@ -38,6 +41,8 @@ interface Knot {
   id: string | null;
   /** -1 tied, else seconds since it started to come undone (negative start = waiting). */
   undone: number | null;
+  /** Was already hanging loose when the cord was released. */
+  slack: boolean;
 }
 
 export function createTether(textures: Textures): Tether {
@@ -49,12 +54,26 @@ export function createTether(textures: Textures): Tether {
     const sprite = new Sprite(textures.knot);
     sprite.anchor.set(0.5);
     node.addChild(sprite);
-    return { sprite, id: null, undone: null };
+    return { sprite, id: null, undone: null, slack: false };
   });
   let count = 0;
   let parted = 0;
   /** Seconds since release, or -1 while the cord still holds. */
   let released = -1;
+  /** 0 the cord is taut .. 1 every knot is loose. */
+  let droop = 0;
+
+  /** A knot that has come loose but cannot fall away while the guardian holds the cord. */
+  function hang(k: Knot, i: number, time: number, u: number, still: boolean, shown: number) {
+    const swing = still ? 0 : Math.sin(time * 1.6 + i * 2.3);
+    k.sprite.position.x += swing * 2.5 * u;
+    k.sprite.position.y += 11 * u;
+    k.sprite.rotation = i * 1.3 + swing * 0.35;
+    k.sprite.scale.set((u * 0.8 + 0.15) * 0.62);
+    k.sprite.tint = 0xa89a80;
+    k.sprite.alpha = 0.55 * shown;
+    k.sprite.visible = i < count && shown > 0;
+  }
 
   const tied = () => knots.slice(0, count).filter((k) => k.undone === null);
 
@@ -65,12 +84,14 @@ export function createTether(textures: Textures): Tether {
       count = Math.min(SPARE, requirements.length);
       parted = 0;
       released = -1;
+      droop = 0;
       for (const [i, k] of knots.entries()) {
         const requirement = requirements[i];
         k.id = requirement?.id ?? null;
         // Long enough ago that it has finished flying apart.
         k.undone = requirement?.met ? 1 : null;
-        k.sprite.visible = i < count && !requirement?.met;
+        k.slack = false;
+        k.sprite.visible = i < count;
       }
     },
 
@@ -89,12 +110,10 @@ export function createTether(textures: Textures): Tether {
 
     release() {
       released = 0;
-      // Those still tied, and those that only just came undone, snap one by one.
-      const last = knots.slice(0, count).filter((k) => k.undone === null || k.undone < 0.1);
-      const gap = Math.min(SNAP_GAP, (CUT_AT - 0.1) / Math.max(1, last.length - 1));
-      for (const [i, k] of last.entries()) {
+      const gap = Math.min(SNAP_GAP, (CUT_AT - 0.1) / Math.max(1, count - 1));
+      for (const [i, k] of knots.slice(0, count).entries()) {
+        k.slack = k.undone !== null;
         k.undone = -gap * i;
-        k.sprite.visible = true;
       }
     },
 
@@ -112,9 +131,11 @@ export function createTether(textures: Textures): Tether {
         );
       }
       parted = cut ? parted + dt : 0;
-      const sway = still ? 0 : Math.sin(time * 0.8) * 4 * u;
-      const cx = bow.x + sway;
-      const cy = bow.y + sway * 0.6;
+      const allLoose = count > 0 && tied().length === 0;
+      droop = still ? Number(allLoose) : damp(droop, Number(allLoose), 3, dt);
+      const sway = still ? 0 : Math.sin(time * 0.8) * (4 + droop * 5) * u;
+      const cx = bow.x + sway - droop * 6 * u;
+      const cy = bow.y + sway * 0.6 + droop * 26 * u;
       // Once every knot is gone the cord parts in the middle and hangs from both ends.
       const gap = still ? 0 : clamp(parted / 0.5);
       cord.lay(from.x, from.y, cx, cy + gap * 60 * u, to.x, to.y, 0, gap > 0 ? 0.5 - gap * 0.3 : 1);
@@ -133,13 +154,21 @@ export function createTether(textures: Textures): Tether {
         );
         s.visible = true;
         s.alpha = 1;
+        s.tint = 0xffffff;
         s.rotation = i * 1.3;
         s.scale.set(u * 0.8 + 0.15 + (still ? 0 : Math.sin(time * 2 + i * 2) * 0.03));
         if (k.undone === null) continue;
         const before = k.undone;
         k.undone += dt;
-        if (k.undone < 0) continue;
+        if (k.undone < 0) {
+          if (k.slack) hang(k, i, time, u, still, 1);
+          continue;
+        }
         if (before <= 0) dust.puff(s.x, s.y, 12, 0xf2d586, false);
+        if (released < 0 && k.undone >= 0.6) {
+          hang(k, i, time, u, still, ramp(k.undone, 0.6, 1));
+          continue;
+        }
         const p = easeOut(k.undone / 0.6);
         const fly = still ? 0 : p;
         s.scale.set((u * 0.8 + 0.15) * (1 + fly * 1.6));

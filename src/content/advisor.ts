@@ -2,6 +2,7 @@
  * Bobbin, the brass spool-bird. Tips are data; `pickTip` chooses one, or none.
  * Append the returned id to `GameSave.tips`: cooldowns are counted from that list.
  */
+import { confusedPairs } from '../core/learner/record.ts';
 import type { Key, LearnerRecord, LineScore, RunSummary, StarGate } from '../core/types.ts';
 import type { GameSave } from '../game/types.ts';
 import { isleFor } from './isles.ts';
@@ -93,16 +94,15 @@ const SIGNALS = {
     return hit ? keySlots(hit[0]) : null;
   },
   mixup: ({ record }) => {
-    let worst: Slots | null = null;
-    let most = 1;
-    for (const [pair, tries] of Object.entries(record.mixups)) {
-      const [asked = '', pressed = ''] = pair.split('/');
-      const misses = tries.filter((right) => !right).length;
-      if (misses <= most || !met(record, asked) || !met(record, pressed)) continue;
-      most = misses;
-      worst = { ...keySlots(asked), ...keySlots(pressed, '2') };
+    // Only pairs the game still counts as unsorted, the most swapped first.
+    for (const [a = '', b = ''] of confusedPairs(record)) {
+      const missed = (asked: Key, hit: Key) =>
+        record.mixups[`${asked}/${hit}`]?.filter((right) => !right).length ?? 0;
+      const [asked, pressed] = missed(b, a) > missed(a, b) ? [b, a] : [a, b];
+      if (missed(asked, pressed) < 2 || !met(record, asked) || !met(record, pressed)) continue;
+      return { ...keySlots(asked), ...keySlots(pressed, '2') };
     }
-    return worst;
+    return null;
   },
   'little-behind': ({ record }) => {
     for (const little of ['a', ';']) {

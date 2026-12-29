@@ -46,7 +46,7 @@ test('the last level stays closed until a new sitting', async ({ page, baseURL }
   );
   await open(page, url);
   await choose(page, /^Continue$/);
-  await expect(page.getByText(`${last.name} only comes out after a rest`)).toBeVisible();
+  await expect(page.getByText(`${last.name}’s check comes first thing`)).toBeVisible();
 
   await setOut(page);
   await expect(page.locator('.guardian-knots h2')).not.toHaveText(`${last.guardian.name}'s knots`);

@@ -6,7 +6,7 @@ import type { CrossingView, Note } from '../../app/view.ts';
 import type { Intro } from '../../content/intro.ts';
 import { isleFor } from '../../content/isles.ts';
 import type { HelpCue, Key } from '../../core/types.ts';
-import { focusFirst } from '../nav.ts';
+import { pairNames } from '../components/knotwords.ts';
 import { Almanac } from '../screens/Almanac.tsx';
 import { Draft } from './Draft.tsx';
 import { Hands } from './Hands.tsx';
@@ -74,11 +74,16 @@ function Lesson({ tip, onDone }: { tip: Note; onDone: () => void }) {
 function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
   /** Leaving takes a second press. */
   const [sure, setSure] = useState(false);
-  useEffect(() => focusFirst(), []);
+  // Nothing is picked until F, J or an arrow, so someone still typing can't choose by accident.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), []);
   return (
     <div
+      ref={box}
       class="overlay"
       data-nav-scope
+      data-nav-idle
+      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="pause-title"
@@ -88,14 +93,7 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
           Paused. Typing is off.
         </h2>
         <p class="muted">The sky will wait.</p>
-        <button
-          type="button"
-          class="btn btn-primary"
-          data-nav
-          data-nav-first
-          data-nav-back
-          onClick={() => run.resume()}
-        >
+        <button type="button" class="btn" data-nav data-nav-back onClick={() => run.resume()}>
           Keep going
         </button>
         <button type="button" class="btn" data-nav onClick={onAlmanac}>
@@ -111,8 +109,23 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
           {sure ? 'Press again to leave' : 'Leave for Homerow'}
         </button>
         <p class="muted small">Leaving keeps your practice, but nothing moves on.</p>
+        <p class="muted small">
+          <kbd>F</kbd> <kbd>J</kbd> move &ensp; <kbd>Space</kbd> choose &ensp; <kbd>Esc</kbd> keep
+          going
+        </p>
       </div>
     </div>
+  );
+}
+
+/** The most woven to this isle in one crossing, gold once this one has passed it. */
+function Best({ best, weave }: { best: number; weave: number }) {
+  const passed = weave > best;
+  return (
+    <>
+      <dt class={passed ? 'new-best' : ''}>{passed ? 'New best' : 'Isle best'}</dt>
+      <dd class={passed ? 'new-best' : ''}>{(passed ? weave : best).toLocaleString('en-GB')}</dd>
+    </>
   );
 }
 
@@ -154,13 +167,19 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
     <main class="play" inert={reading}>
       <div class="hud-knots">
         {isle && <p class="isle-name">{isle.name}</p>}
+        {v.drilling.length > 0 && (
+          <p class="drilling">Sorting out: {v.drilling.map(pairNames).join(', ')}</p>
+        )}
         {known.knots && (
           <Knots
             title={isle ? `${isle.guardian.name}'s knots` : 'Knots'}
             knots={v.knots}
             loosened={v.loosened}
+            checking={v.checking}
             practice={v.mode === 'practice'}
             gate={v.gate}
+            ending={v.phase === 'ending'}
+            leaving={v.leaving}
           />
         )}
       </div>
@@ -172,6 +191,7 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
         <dl class="hud-purse">
           <dt>Weave</dt>
           <dd>{v.weave.toLocaleString('en-GB')}</dd>
+          {known.best && v.best > 0 && <Best best={v.best} weave={v.weave} />}
           <dt>Dust</dt>
           <dd>{v.dust.toLocaleString('en-GB')}</dd>
         </dl>
@@ -192,6 +212,7 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
             wrongs={v.wrongs}
           />
           <Help cues={v.help} wanted={v.text[v.cursor] ?? ''} />
+          {v.cold && !v.tip && <p class="cold-note">First lines: no help, to see what stayed</p>}
         </>
       )}
       {ready && <Ready homed={v.homed} intro={v.intro} />}
@@ -203,9 +224,11 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
           <p>{v.bark}</p>
         </aside>
       )}
-      <p class="pause-hint">
-        <kbd>Esc</kbd> pause
-      </p>
+      {v.phase !== 'ending' && (
+        <p class="pause-hint">
+          <kbd>Esc</kbd> pause
+        </p>
+      )}
 
       {drafting && v.cards && (
         <Draft

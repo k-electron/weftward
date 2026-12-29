@@ -322,10 +322,8 @@ fn mainFrag(@location(0) px: vec2<f32>) -> @location(0) vec4<f32> {
         if (row == 0.0 || row == rows - 1.0) { dye = vec3<f32>(0.9, 0.84, 0.68); }
         else if (row == 1.0 || row == rows - 2.0) { dye = sky.uDyeB.rgb; }
         let fresh = 1.0 - smoothstep(0.0, 200.0 * s, head - p.x);
-        // A shade darker in the row the letters sit on, so the next line can be read at once.
-        let ink = 1.0 - 0.34 * (1.0 - smoothstep(20.0 * s, 44.0 * s, abs(p.y - sky.uCalm.x)));
         let flash = max(0.0, sky.uBand.z - 1.0);
-        let band = weave(p, s, dye * (1.06 + 0.25 * fresh + 0.5 * flash)) * ink;
+        let band = weave(p, s, dye * (1.06 + 0.25 * fresh + 0.5 * flash));
         let tip = sky.uLight * fresh * fresh * fresh * step(done, 0.999);
         col = mix(col, band + vec3<f32>(0.6, 0.47, 0.2) * tip, sky.uBand.w);
         justWoven = sky.uBand.w;
@@ -355,7 +353,7 @@ fn mainFrag(@location(0) px: vec2<f32>) -> @location(0) vec4<f32> {
     col = col * mix(1.0, min(1.0, 0.3 / luma), help * sky.uCalm.w);
   }
   // The corners of a crossing hold small words too: knots, score and "Esc pause".
-  if (i32(sky.uMode) == 0) {
+  if (i32(sky.uMode) == 0 && (p.y < 300.0 || p.y > sky.uRes.y - 80.0) && (p.x < 380.0 || p.x > sky.uRes.x - 230.0)) {
     let esc = (1.0 - smoothstep(112.0, 190.0, p.x)) * smoothstep(sky.uRes.y - 80.0, sky.uRes.y - 46.0, p.y);
     let knots = (1.0 - smoothstep(280.0, 380.0, p.x)) * (1.0 - smoothstep(200.0, 300.0, p.y));
     let score = smoothstep(sky.uRes.x - 230.0, sky.uRes.x - 150.0, p.x) * (1.0 - smoothstep(80.0, 140.0, p.y));
@@ -652,9 +650,8 @@ void main() {
         if (row == 0.0 || row == rows - 1.0) dye = vec3(0.9, 0.84, 0.68);
         else if (row == 1.0 || row == rows - 2.0) dye = uDyeB.rgb;
         float fresh = 1.0 - smoothstep(0.0, 200.0 * s, head - p.x);
-        float ink = 1.0 - 0.34 * (1.0 - smoothstep(20.0 * s, 44.0 * s, abs(p.y - uCalm.x)));
         float flash = max(0.0, uBand.z - 1.0);
-        vec3 band = weave(p, s, dye * (1.06 + 0.25 * fresh + 0.5 * flash)) * ink;
+        vec3 band = weave(p, s, dye * (1.06 + 0.25 * fresh + 0.5 * flash));
         float tip = uLight * fresh * fresh * fresh * step(done, 0.999);
         col = mix(col, band + vec3(0.6, 0.47, 0.2) * tip, uBand.w);
         justWoven = uBand.w;
@@ -679,7 +676,7 @@ void main() {
     float help = (1.0 - smoothstep(236.0, 340.0, abs(p.x - uRes.x * 0.5))) * smoothstep(uCalm.x + 30.0, uCalm.x + 70.0, p.y);
     col *= mix(1.0, min(1.0, 0.3 / luma), help * uCalm.w);
   }
-  if (int(uMode) == 0) {
+  if (int(uMode) == 0 && (p.y < 300.0 || p.y > uRes.y - 80.0) && (p.x < 380.0 || p.x > uRes.x - 230.0)) {
     float esc = (1.0 - smoothstep(112.0, 190.0, p.x)) * smoothstep(uRes.y - 80.0, uRes.y - 46.0, p.y);
     float knots = (1.0 - smoothstep(280.0, 380.0, p.x)) * (1.0 - smoothstep(200.0, 300.0, p.y));
     float score = smoothstep(uRes.x - 230.0, uRes.x - 150.0, p.x) * (1.0 - smoothstep(80.0, 140.0, p.y));

@@ -345,7 +345,7 @@ export async function playCrossing(page: Page, options: PlayOptions = {}): Promi
       await sleep(50);
     } else if (state.phase === 'paused') {
       await settle();
-      await page.keyboard.press('Space');
+      await page.keyboard.press('Escape');
     } else if (state.phase === 'typing') {
       counted = false;
       const want = line.charAt(state.cursor);
@@ -373,6 +373,14 @@ export async function playCrossing(page: Page, options: PlayOptions = {}): Promi
     const headline = page.locator('.results-head h1');
     await headline.waitFor();
     log.headline = await headline.innerText();
+    // A card may sit over the results. A player reads it and puts it away, so this does too.
+    const card = page.locator('.results-card');
+    if (await card.isVisible()) {
+      log.said.push((await card.innerText()).replace(/\s+/g, ' ').trim());
+      await settle();
+      await page.keyboard.press('Space');
+      await card.waitFor({ state: 'detached' });
+    }
     const runs = (await savedProfile<{ runs: RunLog[] }>(page)).runs;
     const last = runs.at(-1);
     if (last) {

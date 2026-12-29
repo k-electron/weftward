@@ -124,7 +124,7 @@ export function MixupMap({ record }: { record: LearnerRecord }) {
   return (
     <Figure
       title="Mix-up map"
-      note="Rows are the key the line asked for. Columns are what you pressed instead, over each key's last 20."
+      note="Rows are the key the line asked for. Columns are what you pressed instead. Each number is how many times in that key's last 20."
       width={width}
       height={height}
       marks={marks}
@@ -301,7 +301,7 @@ export function MoveMap({ record }: { record: LearnerRecord }) {
   return (
     <Figure
       title="Same-hand moves"
-      note="From the key at the side to the key at the top. Each box counts your last 10 tries."
+      note="From the key at the side to the key at the top. 7/10 means right on 7 of your last 10 tries."
       width={width}
       height={height}
       marks={marks}
@@ -523,7 +523,7 @@ export function MissChart({ runs }: { runs: readonly RunLog[] }) {
   return (
     <Figure
       title="How your misses end"
-      note="Over your last 20 crossings. Catch a slip early and there are fewer letters to put right."
+      note="Each share is out of your misses in the last 20 crossings. Catch a slip early and there are fewer letters to put right."
       width={width}
       height={34}
       marks={parts.map((p) => ({
@@ -672,7 +672,7 @@ export function PracticeChart({ record }: { record: LearnerRecord }) {
   return (
     <Figure
       title="Practice counted"
-      note={`Every key needs ${BARS.total} clean presses to finish the phase. Extra presses on one key can't stand in for another.`}
+      note={`Every key needs ${BARS.total} clean presses to finish the phase. The number at the end is yours so far. Extra presses on one key can't stand in for another.`}
       width={width}
       height={height}
       marks={stats.map((s, i) => ({

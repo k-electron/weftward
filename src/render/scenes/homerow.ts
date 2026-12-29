@@ -245,7 +245,9 @@ export function createHomerowScene(
       else if (finale) {
         const start = 0.4 + i * 0.46;
         woven = ramp(age, start, start + 0.75);
-        light = 0.5 * Math.sin(Math.PI * ramp(age, start + 0.35, start + 1.3));
+        const flash = 0.5 * Math.sin(Math.PI * ramp(age, start + 0.35, start + 1.3));
+        // Then the whole sky brightens and stays so.
+        light = Math.max(flash, 0.16 * ramp(age, 5.4, 7));
       }
       const [x, y] = PATCH[i] as [number, number];
       sky.u.uPatch[i * 4] = x * w + pan.x;
