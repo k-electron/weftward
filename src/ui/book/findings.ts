@@ -13,7 +13,7 @@ import {
   moveMark,
   roughKeys,
 } from './analysis.ts';
-import { introLevel, SKILL_LEVEL } from './phase.ts';
+import { introLevel, PHASE, SKILL_LEVEL } from './phase.ts';
 
 export type FindingKind =
   'total' | 'slipped' | 'weak' | 'rough' | 'mixup' | 'noticed' | 'move' | 'fade' | 'slow';
@@ -246,7 +246,8 @@ function totalFinding(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[
         ? 'You passed the check. Every key needs its full count before the phase is done.'
         : 'It is falling behind the others. Habit comes from plenty of turns.',
       keys: [behind.key],
-      level: late ? SKILL_LEVEL.even : introLevel(behind.key),
+      // Once late, this is the crossing Homerow offers: the last isle's, filled.
+      level: late ? PHASE.levels.length : introLevel(behind.key),
       score: late ? 1000 : 150,
     },
   ];

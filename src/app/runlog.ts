@@ -51,7 +51,7 @@ export function toRunLog(summary: RunSummary, extra: RunExtra): RunLog {
 
   return {
     ...extra,
-    level: summary.level,
+    level: summary.isle,
     mode: summary.mode,
     outcome: summary.outcome,
     clean: summary.clean,

@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { audio, back, go, profile, type Screen, stage, updateProfile } from '../../app/store.ts';
-import { ISLES } from '../../content/isles.ts';
+import { homeIsles, ISLES } from '../../content/isles.ts';
 import { CHARMS } from '../../game/charms.ts';
 import { buyCharm, buyFinish, buyTown, FINISHES, TOWN, wear } from '../../game/shop.ts';
 import type { Charm, Finish, GameSave, TownPiece } from '../../game/types.ts';
@@ -109,7 +109,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
   const p = profile.value;
   if (!p) return null;
   const { game, learner } = p;
-  const passed = learner.passed;
+  const passed = homeIsles(learner);
 
   const pick = (next: Tab) => {
     setTab(next);

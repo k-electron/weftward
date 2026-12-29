@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { audio, profile, stage } from '../../app/store.ts';
+import { homeIsles } from '../../content/isles.ts';
 
 /** The home isle behind Homerow and the market, redrawn when the town or the shuttle changes. */
 export function useHomeScene(): void {
@@ -13,7 +14,7 @@ export function useHomeScene(): void {
     s.setScene({
       name: 'homerow',
       town: p.game.town,
-      passed: p.learner.passed,
+      passed: homeIsles(p.learner),
       stars: p.learner.stars,
       level: p.learner.level,
       worn: p.game.worn,

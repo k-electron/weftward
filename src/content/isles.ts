@@ -1,4 +1,5 @@
 /** Ten isles, one per level, and the guardian moth tied to each. The Ten rank from 10 down to 1. */
+import type { LearnerRecord } from '../core/types.ts';
 
 export interface Guardian {
   name: string;
@@ -174,3 +175,7 @@ export const ISLES: readonly Isle[] = [
 export function isleFor(level: number): Isle | null {
   return ISLES.find((isle) => isle.level === level) ?? null;
 }
+
+/** The isles to show as mended. The last guardian stays until the whole phase is done. */
+export const homeIsles = (record: LearnerRecord): number[] =>
+  record.passed.filter((level) => level !== ISLES.length || record.phaseDone);

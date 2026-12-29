@@ -4,7 +4,7 @@ import { clock } from '../../app/clock.ts';
 import type { Profile } from '../../app/profile.ts';
 import { audio, go, profile, stage, updateProfile } from '../../app/store.ts';
 import { pickTip } from '../../content/advisor.ts';
-import { ISLES, type Isle, isleFor } from '../../content/isles.ts';
+import { homeIsles, ISLES, type Isle, isleFor } from '../../content/isles.ts';
 import { startRun } from '../../core/index.ts';
 import type { LearnerRecord, StarGate } from '../../core/types.ts';
 import { phaseProgress } from '../book/analysis.ts';
@@ -13,6 +13,7 @@ import { PHASE } from '../book/phase.ts';
 import { atCheck, checkAhead, checkWords } from '../components/check.ts';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
+import { knotShort } from '../components/knotwords.ts';
 import { Meter } from '../components/Meter.tsx';
 import { Portrait } from '../components/Portrait.tsx';
 import { gateFor, offeredIsle, waitsForRest } from '../components/play.ts';
@@ -31,7 +32,7 @@ const STATE_WORD: Record<State, string> = {
 };
 
 const stateOf = (record: LearnerRecord, level: number): State =>
-  record.passed.includes(level) ? 'home' : level === record.level ? 'current' : 'adrift';
+  homeIsles(record).includes(level) ? 'home' : level === record.level ? 'current' : 'adrift';
 
 const starsOn = (record: LearnerRecord, level: number): number => record.stars[level] ?? 0;
 
@@ -44,13 +45,13 @@ function nextGate(record: LearnerRecord): StarGate | null {
   return { level: at + 1, need: PHASE.levels[at]?.needsStars ?? 0, have };
 }
 
-/** What the guardian still holds on to, by name. */
+/** What the guardian still holds on to, by name. Practice still owed says which keys. */
 function knotsLeft(p: Profile): string[] {
   const run = startRun(PHASE, { record: p.learner, now: clock.now(), seed: 1 });
   return run
     .requirements()
     .filter((r) => !r.met)
-    .map((r) => r.label);
+    .map((r) => (r.kind === 'total' ? `${r.label}: ${knotShort(r)}` : r.label));
 }
 
 function progressWords(record: LearnerRecord) {
@@ -63,13 +64,15 @@ function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
   const state = stateOf(record, isle.level);
   const current = state === 'current';
   const knots = current ? knotsLeft(p) : [];
+  /** The last isle once its check is passed: what it asked on arrival is no longer the task. */
+  const owing = isle.level === ISLES.length && record.checkPassed && !record.phaseDone;
   return (
     <section class="panel isle-card" aria-live="polite">
       <p class="eyebrow">
         Isle {isle.level} of {ISLES.length} · {STATE_WORD[state]}
       </p>
       <h2>{isle.name}</h2>
-      <p>{isle.skill}</p>
+      <p>{owing ? 'Its check is passed. Now every key gets its practice.' : isle.skill}</p>
       <div class="guardian">
         <Portrait level={isle.level} rank={isle.guardian.rank} met left={state === 'home'} />
         <p>
@@ -123,9 +126,9 @@ export function Homerow() {
   const [chosen, setChosen] = useState(() => useful?.level ?? (p ? offeredIsle(p.learner) : 1));
   const [said, setSaid] = useState('');
   const [seen, setSeen] = useState<number | null>(null);
-  // With the check ahead its notice does the talking: Bobbin's "no help today" may not be true yet.
+  // Round the check the notices do the talking: Bobbin's "no help today" may not be true.
   const [tip] = useState(() =>
-    p && !atCheck(p.learner) && !p.learner.phaseDone
+    p && !atCheck(p.learner) && !p.learner.checkPassed
       ? pickTip({
           trigger: 'before',
           record: p.learner,

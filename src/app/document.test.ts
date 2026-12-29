@@ -13,6 +13,7 @@ const read10 = (raw: unknown) => readSave(raw, 10);
 
 const summary = {
   level: 2,
+  isle: 2,
   mode: 'level' as const,
   lines: [],
   texts: [],

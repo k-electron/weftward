@@ -83,7 +83,9 @@ const SIGNALS = {
     summary?.requirements.some((r) => !r.met && r.notEnough) ? {} : null,
   carried: ({ summary }) => (summary?.carried.length ? {} : null),
   'tied-off': ({ summary }) => (summary?.tiedOff.length ? {} : null),
-  practice: ({ summary }) => (summary?.mode === 'practice' ? {} : null),
+  // A replay, that is. Filling the last isle's total is not one to the player.
+  practice: ({ summary }) =>
+    summary?.mode === 'practice' && summary.isle === summary.level ? {} : null,
   'no-dust': ({ game }) => (game.dust === 0 ? {} : null),
   'new-solid': ({ summary }) => {
     const change = summary?.changes.find((c) => c.to === 'solid');

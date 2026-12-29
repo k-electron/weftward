@@ -126,7 +126,7 @@ export function better(summary: RunSummary, before: readonly RunLog[]): Better {
     );
   if (up.length)
     return yes(`${names(up.map((u) => u.key))} were right first time more often than before.`);
-  const last = before.findLast((r) => r.level === summary.level && toldApart(r));
+  const last = before.findLast((r) => r.level === summary.isle && toldApart(r));
   const told = [...keyShares(summary).values()];
   const judged = told.reduce((n, s) => n + s.of, 0);
   const all = told.reduce((n, s) => n + s.of + s.helped, 0);

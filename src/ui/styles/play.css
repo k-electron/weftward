@@ -303,6 +303,10 @@
   white-space: nowrap;
   pointer-events: none;
 }
+.score-total {
+  display: flex;
+  gap: inherit;
+}
 .score-part {
   display: flex;
   flex-direction: column;
@@ -356,6 +360,42 @@
   border: 2px dashed var(--weld);
   border-radius: 999px;
   animation: ring 800ms var(--ease) forwards;
+}
+
+/*
+ * A narrower window: the sum keeps between the knots and the isle, smaller, and takes a second row
+ * where one won't hold it.
+ */
+@media (max-width: 1400px) {
+  .score {
+    left: calc(var(--s5) + 15.5rem * var(--ui-scale) + var(--s3));
+    right: 40%;
+    translate: none;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s3);
+    padding-inline: 0;
+  }
+  .score-part {
+    min-width: 2.6rem;
+  }
+  .score-part b {
+    font-size: 26px;
+  }
+  .score-op {
+    font-size: 19px;
+    line-height: 30px;
+  }
+  .score.tier-2 .weave b {
+    font-size: 32px;
+  }
+  .score.tier-3 .weave b {
+    font-size: 36px;
+  }
+  /* The guardian crosses here on its way off: the sum is read, then makes room. */
+  .score.parting {
+    animation: fade-out 500ms 900ms var(--ease) forwards;
+  }
 }
 
 .message {
@@ -830,5 +870,10 @@
   0%,
   60% {
     background-color: var(--madder-soft);
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }

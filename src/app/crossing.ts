@@ -5,6 +5,7 @@
 import { type Signal, signal } from '@preact/signals';
 import { pickTip } from '../content/advisor.ts';
 import { isleIntro } from '../content/intro.ts';
+import { homeIsles } from '../content/isles.ts';
 import { LAST_PAGE, nextPage } from '../content/pages.ts';
 import { explained, type TutorialTrigger, tutorialSteps } from '../content/tutorial.ts';
 import { confusedPairs, loadPhase, metKeys, starGate, startRun, weakKeys } from '../core/index.ts';
@@ -13,6 +14,7 @@ import type {
   HelpCue,
   HelpDirective,
   Key,
+  LearnerRecord,
   LinePlan,
   LineScore,
   Requirement,
@@ -83,16 +85,19 @@ export function startSession(practiceLevel?: number): Session {
     ...(practiceLevel === undefined ? {} : { practiceLevel }),
   });
   const firstEver = first.game.crossings === 0;
+  const finalIsle = phase.levels.length;
+  /** The last isle's practice is being filled: its story, told over the isle before's lines. */
+  const filling = run.isle !== run.level;
   const crossing = createCrossing({
-    level: run.level,
+    level: run.isle,
     seed,
     charmsKnown: first.game.charmsKnown,
     town: first.game.town,
     keysInPlay: metKeys(phase, run.level),
     weakestKey: weakKeys(first.learner)[0] ?? null,
-    finalIsle: run.level === phase.levels.length,
-    practice: run.mode === 'practice',
-    best: first.game.isleBest?.[run.level] ?? 0,
+    finalIsle: run.isle === finalIsle,
+    practice: run.mode === 'practice' && !filling,
+    best: first.game.isleBest?.[run.isle] ?? 0,
     lastOpening: first.game.lastOpening ?? [],
   });
 
@@ -137,12 +142,13 @@ export function startSession(practiceLevel?: number): Session {
       .filter((r) => r.id !== 'moves:tried')
       .map((r) => r.id),
   );
-  const intro = first.runs.some((r) => r.level === run.level) ? null : isleIntro(phase, run.level);
+  const intro = first.runs.some((r) => r.level === run.isle) ? null : isleIntro(phase, run.isle);
 
   const view = signal<CrossingView>({
     phase: 'ready',
-    level: run.level,
-    mode: run.mode,
+    level: run.isle,
+    // There is practice still owed to show as knots, so it is not a plain replay.
+    mode: filling ? 'level' : run.mode,
     gate,
     text: plan?.text ?? '',
     parts: plan?.parts ?? [],
@@ -156,7 +162,7 @@ export function startSession(practiceLevel?: number): Session {
     thread: 0,
     tension: 1,
     weave: 0,
-    best: first.game.isleBest?.[run.level] ?? 0,
+    best: first.game.isleBest?.[run.isle] ?? 0,
     dust: 0,
     pull: null,
     woven: 0,
@@ -548,11 +554,32 @@ export function startSession(practiceLevel?: number): Session {
 
   // ---------------------------------------------------------------- ending
 
+  /**
+   * The phase can end on a replay of any isle, but the only guardian left to go is the last one, so
+   * the scene and the words move to its isle for the farewell. `before` is the record as it was.
+   */
+  function toLastIsle(before: LearnerRecord): void {
+    const owed = startRun(phase, { record: before, now: clock.now(), seed }).requirements();
+    const knots = owed.map((r) => ({ ...r, met: true, missing: [] }));
+    set({ level: finalIsle, mode: 'level', gate: null, knots, checking: new Set() });
+    const worn = profile.value?.game.worn ?? opening.game.worn;
+    stage.value?.setScene({
+      name: 'crossing',
+      level: finalIsle,
+      mended: self.mended,
+      worn,
+      seed,
+      knots,
+    });
+  }
+
   function bank(): RunSummary {
+    const before = run.record();
     const { record, summary } = run.finish();
     const result = crossing.finish(summary);
     departing = result.events.some((e) => e.type === 'guardianLeaves');
     if (departing) {
+      if (summary.outcome === 'phase done' && view.value.level !== finalIsle) toLastIsle(before);
       emit(result.events);
       set({
         dust: crossing.dust,
@@ -737,7 +764,7 @@ export function startSession(practiceLevel?: number): Session {
   const self: Session = {
     view,
     seed,
-    mended: first.learner.passed.length / phase.levels.length,
+    mended: homeIsles(first.learner).length / phase.levels.length,
     take(id) {
       crossing.take(id);
       const chosen = view.value.cards?.find((c) => c.id === id);

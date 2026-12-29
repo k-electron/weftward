@@ -39,10 +39,14 @@ export function looseWords(end: LooseEnd): string {
   }
 }
 
+/** Practice on an isle for its own sake, not the filling of the last isle's total. */
+export const replayed = (summary: RunSummary): boolean =>
+  summary.mode === 'practice' && summary.isle === summary.level;
+
 /** The big words at the top of the results. A guardian has gone only if it was seen to go. */
 export function headline(summary: RunSummary, guardian: string, guardianLeft: boolean): string {
   if (summary.outcome === 'phase done') return 'The edge of the sky holds';
-  if (summary.mode === 'practice') return 'Practice done';
+  if (replayed(summary)) return 'Practice done';
   if (summary.outcome === 'passed')
     return guardianLeft ? `${guardian} has gone` : 'You passed the check';
   if (summary.outcome === 'travels on') return 'Onwards';
@@ -52,12 +56,13 @@ export function headline(summary: RunSummary, guardian: string, guardianLeft: bo
 /** A line under the headline, only where the headline needs one. */
 export function subline(summary: RunSummary, guardian: string, guardianLeft: boolean): string {
   if (summary.outcome === 'phase done') return 'Every key is yours. Phase 1 is complete.';
-  if (summary.mode === 'practice') return '';
+  if (replayed(summary)) return '';
   if (summary.outcome === 'travels on') return 'What is not finished yet comes with you.';
+  const stays = `${guardian} stays until every key has ${BARS.total} clean presses`;
+  // Filling the total: the check is passed, and this is all that is left.
+  if (summary.isle !== summary.level) return `${stays}.`;
   if (summary.outcome !== 'passed') return '';
-  return guardianLeft
-    ? 'The isle is mended.'
-    : `${guardian} stays until every key has ${BARS.total} clean presses, over ${BARS.sittings} sittings or more.`;
+  return guardianLeft ? 'The isle is mended.' : `${stays}, over ${BARS.sittings} sittings or more.`;
 }
 
 /** Knots that showed loose during the crossing and were tight again at the end. */

@@ -232,6 +232,7 @@ function result(who: string, p: Profile): CrossingResult | null {
   const level = finished ? 10 : gated ? 4 : p.learner.level;
   const summary: RunSummary = {
     level,
+    isle: level,
     mode: 'level',
     lines: [],
     texts: [],

@@ -185,6 +185,7 @@ function record(more: Partial<LearnerRecord> = {}): LearnerRecord {
 function summary(more: Partial<RunSummary> = {}): RunSummary {
   return {
     level: 1,
+    isle: more.level ?? 1,
     mode: 'level',
     lines: [],
     texts: [],

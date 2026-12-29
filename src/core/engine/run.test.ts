@@ -120,3 +120,28 @@ describe('stars and gates', () => {
     expect(record).toMatchObject({ level: 5, loose: [], failedRuns: 0 });
   });
 });
+
+describe('after the check, with practice still owed', () => {
+  const last = phase.levels.length;
+  const passed = Array.from({ length: last }, (_, i) => i + 1);
+  /** Has passed the last level's test, one clean press short of the total on S. */
+  function owing(): LearnerRecord {
+    const record = learner(last, { checkPassed: true, passed, sitting: 3 });
+    for (const [key, k] of Object.entries(record.keys))
+      k.clean = phase.total.presses - (key === 's' ? 1 : 0);
+    return record;
+  }
+
+  it("is about the last isle, typed with the one before's settings", () => {
+    const run = start(owing());
+    expect(run).toMatchObject({ isle: last, level: last - 1, mode: 'practice' });
+    expect(run.requirements().find((r) => r.kind === 'total')?.missing).toEqual(['s']);
+    const { summary } = typeAll(run);
+    expect(summary).toMatchObject({ isle: last, level: last - 1, outcome: 'phase done' });
+  });
+
+  it('leaves a replay picked by hand on the isle picked', () => {
+    const run = startRun(phase, { record: owing(), now: NOW, seed: 7, practiceLevel: last - 1 });
+    expect(run).toMatchObject({ isle: last - 1, level: last - 1 });
+  });
+});

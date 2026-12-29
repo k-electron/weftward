@@ -1,7 +1,7 @@
 /** Thread x Tension, the charms held, line stitches, dust and the guardian's knots. */
 import type { CrossingView, Pull } from '../../app/view.ts';
 import type { Requirement, StarGate } from '../../core/types.ts';
-import { knotCount } from '../components/knotwords.ts';
+import { knotCount, knotShort } from '../components/knotwords.ts';
 import { RarityMark } from './Rarity.tsx';
 
 export function Score({ view }: { view: CrossingView }) {
@@ -10,7 +10,7 @@ export function Score({ view }: { view: CrossingView }) {
   const thread = view.pull?.thread ?? view.thread;
   const tension = view.pull?.tension ?? view.tension;
   return (
-    <div class={`score ${pull ? `pulled tier-${pull.tier}` : ''}`}>
+    <div class={`score ${pull ? `pulled tier-${pull.tier}` : ''} ${view.leaving ? 'parting' : ''}`}>
       <div class="score-part thread">
         <b key={thread} class="pop">
           {thread}
@@ -29,13 +29,16 @@ export function Score({ view }: { view: CrossingView }) {
           {/* Whatever else multiplied the line is in the sum, so the sum is always right. */}
           <Factor times={pull.times / pull.cloth} name="Charms" />
           <Factor times={pull.cloth} name="Isle cloth" />
-          <span class="score-op">=</span>
-          <div class="score-part weave">
-            {/* The sum is only ever shown finished: a number counting up would read as wrong. */}
-            <b key={pull.id} class="pop">
-              {pull.weave}
-            </b>
-            <span>Weave</span>
+          {/* One piece, so a narrow window never splits "=" from its answer. */}
+          <div class="score-total">
+            <span class="score-op">=</span>
+            <div class="score-part weave">
+              {/* The sum is only ever shown finished: a number counting up would read as wrong. */}
+              <b key={pull.id} class="pop">
+                {pull.weave}
+              </b>
+              <span>Weave</span>
+            </div>
           </div>
         </>
       )}
@@ -115,7 +118,8 @@ function Knot({ r, fresh, checking }: KnotProps) {
           <span class="knot-meter" aria-hidden="true">
             <i style={{ width: `${part * 100}%` }} />
           </span>
-          {knotCount(r)}
+          {/* The practice total counts keys, which says more than its share out of 100. */}
+          {r.kind === 'total' ? knotShort(r) : knotCount(r)}
         </span>
       )}
     </li>

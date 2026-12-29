@@ -13,7 +13,7 @@ export const gateFor = (record: LearnerRecord): StarGate | null => starGate(PHAS
 
 /** The isle the engine would play next: the learner's own, or another while that one has to wait. */
 export const offeredIsle = (record: LearnerRecord, now = clock.now()): number =>
-  startRun(PHASE, { record, now, seed: 1 }).level;
+  startRun(PHASE, { record, now, seed: 1 }).isle;
 
 /**
  * Sets out. The offered isle is left to the engine, so it counts for what the engine chose it for

@@ -24,6 +24,7 @@ export interface Settings {
 export interface RunLog {
   at: number;
   sitting: number;
+  /** The isle the crossing was about. */
   level: number;
   mode: RunSummary['mode'];
   outcome: RunSummary['outcome'];

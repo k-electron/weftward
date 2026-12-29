@@ -104,6 +104,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
   const opened = sittingAt(phase, options.record, options.now);
   const choice = chooseLevel(phase, opened, options);
   const { level, mode } = choice;
+  const isle = choice.filling ? phase.levels.length : level;
   const definition = phase.levels[level - 1] as Level;
   const noMixups = definition.pass.pairs === 'own' && weakerWays(opened).length === 0;
   const plan = planRun(definition, mode === 'level' ? opened.failedRuns : 0, noMixups);
@@ -326,6 +327,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     const ms = lines.reduce((sum, line) => sum + line.duration, 0);
     return {
       level,
+      isle,
       mode,
       lines: [...lines],
       texts: [...texts],
@@ -345,6 +347,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
 
   return {
     level,
+    isle,
     mode,
     nextLine() {
       if (result) return null;

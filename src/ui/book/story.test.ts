@@ -15,6 +15,7 @@ const letters = (key: string, clean: number, missed = 0, helped = 0): LetterVerd
 function summary(typed: LetterVerdict[], rest: Partial<RunSummary> = {}): RunSummary {
   return {
     level: 1,
+    isle: rest.level ?? 1,
     mode: 'level',
     lines: [{ letters: typed, clean: 1, judged: 0, offHome: 0, swaps: [], duration: 1, wpm: 1 }],
     texts: [],

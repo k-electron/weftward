@@ -275,6 +275,8 @@ export interface Requirement {
 
 export interface RunSummary {
   level: number;
+  /** The isle the crossing was about. See `Run.isle`. */
+  isle: number;
   /** 'practice' = replaying an older level, or filling the total: moves nothing on. */
   mode: 'level' | 'practice';
   lines: LineScore[];
@@ -308,7 +310,13 @@ export interface StarGate {
 }
 
 export interface Run {
+  /** Whose text and scoring rules the crossing uses. */
   readonly level: number;
+  /**
+   * The isle the crossing is about, which the player is shown. It differs from `level` only while
+   * the last isle's practice is being filled: that isle, typed with the one before's settings.
+   */
+  readonly isle: number;
   readonly mode: 'level' | 'practice';
   /** Next line, or null when the run is over. Decided only after the last line was typed. */
   nextLine(): LinePlan | null;

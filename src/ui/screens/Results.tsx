@@ -42,6 +42,7 @@ import {
   changeWords,
   headline,
   nextStarWords,
+  replayed,
   retiedWords,
   sentence,
   subline,
@@ -222,10 +223,12 @@ function More({ p, result, tip, onClose }: MoreProps) {
               Your best line wove {number(result.bestLine)}
               {result.newRecord ? ', the most you have ever woven in one line.' : '.'}
             </li>
-            <li>
-              <Stars count={summary.stars.after} />{' '}
-              {nextStarWords(summary.stars.after, PHASE.stars)}
-            </li>
+            {summary.isle === summary.level && (
+              <li>
+                <Stars count={summary.stars.after} />{' '}
+                {nextStarWords(summary.stars.after, PHASE.stars)}
+              </li>
+            )}
           </ul>
         </section>
         {tip && (
@@ -252,7 +255,9 @@ function More({ p, result, tip, onClose }: MoreProps) {
 
 function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const { summary } = result;
-  const isle = isleFor(summary.level);
+  const isle = isleFor(summary.isle);
+  // Stars go by `level`, so where that is not the isle shown they are left unsaid.
+  const starsHere = summary.isle === summary.level;
   const [said] = useState(() => sayAbout(p, result));
   const [card, setCard] = useState(said.card);
   const [open, setOpen] = useState(false);
@@ -277,7 +282,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const resting = waitsForRest(p.learner);
   const done = p.learner.phaseDone;
   const onward = !gate && !resting && !done;
-  const replay = summary.level !== p.learner.level || done;
+  const replay = summary.isle !== p.learner.level || done;
 
   const putAway = () => {
     if (!card) return;
@@ -298,8 +303,8 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
         <article class="panel results-panel">
           <header class="results-head">
             <p class="eyebrow">
-              {isle?.name ?? 'Crossing'} · isle {summary.level}
-              {summary.mode === 'practice' ? ' · practice' : ''}
+              {isle?.name ?? 'Crossing'} · isle {summary.isle}
+              {replayed(summary) ? ' · practice' : ''}
             </p>
             <h1>{headline(summary, guardian, result.guardianLeft)}</h1>
             {under && <p class="muted">{under}</p>}
@@ -381,7 +386,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
             </section>
           )}
 
-          <StarLine summary={summary} ahead={gateAhead(p)} />
+          {starsHere && <StarLine summary={summary} ahead={gateAhead(p)} />}
 
           <nav class="results-actions" aria-label="More and where next">
             <button type="button" class="btn btn-small" data-nav onClick={showMore}>
@@ -403,7 +408,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
                 type="button"
                 class="btn btn-small"
                 data-nav
-                onClick={() => start(summary.level)}
+                onClick={() => start(summary.isle)}
               >
                 Replay {isle?.name}
               </button>

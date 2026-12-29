@@ -81,6 +81,15 @@ async function endThePhase(page: Page, url: string): Promise<Profile> {
   return saved(page);
 }
 
+/** Presses on as a player would: past the finale and its page, to the results. */
+async function throughTheFinale(page: Page): Promise<void> {
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(700);
+    expect((await read(page)).screen).toBe('results');
+  }).toPass();
+}
+
 test('the last crossing of the phase ends it', async ({ page, baseURL }) => {
   const done = await endThePhase(page, baseURL as string);
   expect(done.runs.at(-1)).toMatchObject({ outcome: 'phase done', mode: 'level' });
@@ -132,3 +141,83 @@ test('a reload during the finale loses nothing', async ({ page, baseURL }) => {
   expect(after.runs).toHaveLength(before.runs.length);
   expect(after.game.pages).toContain(LAST_PAGE.id);
 });
+
+const FINAL = ISLES.at(-1) as (typeof ISLES)[number];
+const BEFORE = ISLES.at(-2) as (typeof ISLES)[number];
+
+/** The HUD names this isle, its guardian holding the knots. */
+async function expectCrossing(page: Page, isle: typeof FINAL): Promise<void> {
+  await expect(page.locator('.isle-name')).toHaveText(isle.name);
+  await expect(page.locator('.guardian-knots h2')).toHaveText(`${isle.guardian.name}'s knots`);
+}
+
+test('passing the check with practice still owed leads to more of the last isle', async ({
+  page,
+  baseURL,
+}) => {
+  const url = baseURL as string;
+  const runs = playedSave((r) => r.phaseDone).runs.length;
+  const save = playedSave((_, n) => n === runs - 1);
+  (save.learner.keys.s as { clean: number }).clean = 100;
+  await plant(page, url, save);
+  await open(page, url);
+  await newSitting(page);
+  await choose(page, /^Continue$/);
+  await setOut(page);
+  await playCrossing(page);
+
+  await onScreen(page, 'results');
+  await expect(page.locator('.results-head h1')).toHaveText('You passed the check');
+  await expect(page.locator('.results-head')).toContainText(`${FINAL.name} · isle ${FINAL.level}`);
+  await expect(page.locator('.results-head')).toContainText(`${FINAL.guardian.name} stays until`);
+
+  await choose(page, /^Next crossing$/);
+  await expectCrossing(page, FINAL);
+  await expect(page.locator('.guardian-knots')).toContainText('S short');
+  await leaveCrossing(page);
+
+  // Homerow offers the same crossing, and it is not taken as a replay picked by hand.
+  await expect(page.locator('.isle-card')).toContainText(FINAL.guardian.title);
+  await choose(page, new RegExp(`^Practise at ${FINAL.name}$`));
+  await expectCrossing(page, FINAL);
+});
+
+for (const picked of [FINAL, BEFORE]) {
+  test(`practice at ${picked.name} that fills the total sends off the last guardian`, async ({
+    page,
+    baseURL,
+  }) => {
+    const url = baseURL as string;
+    // Passed the check, and one press short on S.
+    const save = playedSave((r) => r.phaseDone);
+    save.learner.phaseDone = false;
+    (save.learner.keys.s as { clean: number }).clean = 299;
+    await plant(page, url, save);
+    await open(page, url);
+    await choose(page, /^Continue$/);
+    if (picked !== FINAL) await choose(page, new RegExp(`^Isle ${picked.level},`));
+    await choose(page, new RegExp(`^Practise at ${picked.name}$`));
+    await expect(page.locator('.isle-name')).toHaveText(picked.name);
+
+    let leaving = false;
+    await playCrossing(page, {
+      onLine: async () => {
+        if ((await read(page)).phase !== 'ending') return;
+        await expectCrossing(page, FINAL);
+        await expect(page.locator('.guardian-knots p')).toHaveText('The guardian is leaving.');
+        leaving = true;
+      },
+    });
+    expect(leaving).toBe(true);
+    await onScreen(page, 'finale');
+    expect((await saved(page)).runs.at(-1)).toMatchObject({
+      level: picked.level,
+      mode: 'practice',
+      outcome: 'phase done',
+    });
+
+    await throughTheFinale(page);
+    await expect(page.locator('.results-head h1')).toHaveText('The edge of the sky holds');
+    await expect(page.locator('.results-head')).toContainText(`${picked.name} · isle`);
+  });
+}

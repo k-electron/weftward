@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'preact/hooks';
 import { audio, back, go, profile, stage } from '../../app/store.ts';
+import { homeIsles } from '../../content/isles.ts';
 import { LAST_PAGE } from '../../content/pages.ts';
 import { FINALE_MS } from '../../render/api.ts';
 import { focusFirst, guardNav, holdNav, setNavEnabled } from '../nav.ts';
@@ -134,7 +135,7 @@ export function Finale({ again = false }: { again?: boolean }) {
     canvas?.setScene({
       name: 'homerow',
       town: p.game.town,
-      passed: p.learner.passed,
+      passed: homeIsles(p.learner),
       stars: p.learner.stars,
       level: p.learner.level,
       worn: p.game.worn,

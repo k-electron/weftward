@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { audio, go, profile, screen, updateProfile } from '../../app/store.ts';
 import { almanac, type Block, type Entry, SECTIONS } from '../../content/almanac.ts';
-import { isleFor } from '../../content/isles.ts';
+import { homeIsles, isleFor } from '../../content/isles.ts';
 import { LAST_PAGE, PAGES } from '../../content/pages.ts';
 import { PHASE } from '../book/phase.ts';
 import { HomeKeys } from '../components/HomeKeys.tsx';
@@ -261,7 +261,7 @@ export function Almanac({ entry: asked, onClose }: { entry?: string; onClose?: (
                 level={moth.level}
                 rank={moth.guardian.rank}
                 met
-                left={profile.value?.learner.passed.includes(moth.level) ?? false}
+                left={profile.value ? homeIsles(profile.value.learner).includes(moth.level) : false}
               />
             )}
             {open.body.map((block, i) => (
