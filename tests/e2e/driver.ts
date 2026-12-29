@@ -192,10 +192,15 @@ async function spaceTo(page: Page, screen: string): Promise<void> {
 export async function onboard(page: Page, name = ''): Promise<void> {
   await choose(page, /^Begin$/);
   await onScreen(page, 'onboarding');
-  await page.locator('.name-field input:focus').waitFor();
-  if (name) await page.keyboard.type(name);
-  // The name box takes F, J and Space as letters, so Enter is the way on.
-  await page.keyboard.press('Enter');
+  await page.locator('button.btn-primary:focus').waitFor();
+  if (name) {
+    // F moves back to the name box; Enter in the box hands the focus back to Next.
+    await page.keyboard.press('KeyF');
+    await page.locator('.name-field input:focus').waitFor();
+    await page.keyboard.type(name);
+    await page.keyboard.press('Enter');
+  }
+  await choose(page, /^Next$/);
   await page.locator('.onboard-hands').waitFor();
   // The screen starts listening a moment after it is drawn. Until then F only moves the focus,
   // so it is safe to press again; J and Space wait until F has been ticked off.

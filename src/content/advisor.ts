@@ -32,6 +32,9 @@ const DAY = 24 * HOUR;
 
 const label = (key: Key): string => (key === ' ' ? 'space' : key.toUpperCase());
 
+/** A line has asked for this key. Nothing is said about one the learner hasn't met. */
+const met = (record: LearnerRecord, key: Key): boolean => (record.keys[key]?.judged ?? 0) > 0;
+
 function keySlots(key: Key, suffix = ''): Slots {
   return { [`key${suffix}`]: label(key), [`finger${suffix}`]: strandFor(key)?.finger ?? '' };
 }
@@ -95,7 +98,7 @@ const SIGNALS = {
     for (const [pair, tries] of Object.entries(record.mixups)) {
       const [asked = '', pressed = ''] = pair.split('/');
       const misses = tries.filter((right) => !right).length;
-      if (misses <= most || !strandFor(asked) || !strandFor(pressed)) continue;
+      if (misses <= most || !met(record, asked) || !met(record, pressed)) continue;
       most = misses;
       worst = { ...keySlots(asked), ...keySlots(pressed, '2') };
     }
@@ -105,7 +108,7 @@ const SIGNALS = {
     for (const little of ['a', ';']) {
       const mine = record.keys[little];
       const others = Object.entries(record.keys).filter(([key]) => key !== little);
-      if (!mine || others.length === 0) continue;
+      if (!mine || !met(record, little) || others.length === 0) continue;
       const usual = others.reduce((sum, [, k]) => sum + k.clean, 0) / others.length;
       if (usual >= 30 && mine.clean < usual * 0.85) return keySlots(little);
     }
@@ -240,14 +243,14 @@ export const TIPS: readonly Tip[] = [
     90,
     1,
     { signal: 'stuck', levels: [1, 1] },
-    'Two goes, no pass. So the practice changes now: shorter groups.',
+    'Two crossings, no pass. So the practice changes now: shorter groups.',
   ),
   tip(
     'bob-before-stuck-keys',
     90,
     1,
     { signal: 'stuck', levels: [2, 5] },
-    'Two goes, not yet. The practice changes now, so you are not just doing it again.',
+    'Two crossings, not yet. The practice changes now, so you are not just doing it again.',
   ),
   tip(
     'bob-before-stuck-moves',
@@ -387,14 +390,14 @@ export const TIPS: readonly Tip[] = [
     58,
     5,
     { signal: 'not-enough', outcome: 'keep going' },
-    'Not enough presses to say either way yet. It only means more goes.',
+    'Not enough presses to say either way yet. It only means more crossings.',
   ),
   tip(
     'bob-results-stuck',
     90,
     1,
     { signal: 'stuck', levels: [1, 5] },
-    'Two goes without a pass. Next time the practice changes.',
+    'Two crossings without a pass. Next time the practice changes.',
   ),
   tip(
     'bob-results-kept',

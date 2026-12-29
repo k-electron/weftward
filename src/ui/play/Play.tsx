@@ -1,11 +1,12 @@
 /** A crossing. The words come first: everything else keeps to the edges and holds still. */
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Session, session, startSession } from '../../app/crossing.ts';
-import { go, profile, stage } from '../../app/store.ts';
+import { profile, stage } from '../../app/store.ts';
 import type { CrossingView } from '../../app/view.ts';
 import { isleFor } from '../../content/isles.ts';
 import type { HelpCue } from '../../core/types.ts';
 import { focusFirst } from '../nav.ts';
+import { Almanac } from '../screens/Almanac.tsx';
 import { Draft } from './Draft.tsx';
 import { cueCaption, Hands } from './Hands.tsx';
 import { Charms, Knots, Score, Stitches } from './Hud.tsx';
@@ -45,7 +46,7 @@ function Ready({ homed }: { homed: CrossingView['homed'] }) {
   );
 }
 
-function Pause({ run }: { run: Session }) {
+function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
   useEffect(() => focusFirst(), []);
   return (
     <div
@@ -70,7 +71,7 @@ function Pause({ run }: { run: Session }) {
         >
           Keep going
         </button>
-        <button type="button" class="btn" data-nav onClick={() => go({ name: 'almanac' })}>
+        <button type="button" class="btn" data-nav onClick={onAlmanac}>
           Open the almanac
         </button>
         <button type="button" class="btn" data-nav onClick={() => run.leave()}>
@@ -84,6 +85,12 @@ function Pause({ run }: { run: Session }) {
 
 export function Play({ practiceLevel }: { practiceLevel?: number }) {
   const run = session.value;
+  /** The almanac is laid over the crossing, so the sky behind it stays as it was. */
+  const [reading, setReading] = useState(false);
+  const from = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!reading) from.current?.focus();
+  }, [reading]);
   useEffect(() => {
     if (!session.value) startSession(practiceLevel);
   }, [practiceLevel]);
@@ -98,13 +105,17 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
 
   if (!run) return null;
   const v = run.view.value;
-  const still = profile.value?.settings.reduceMotion ?? false;
   const isle = isleFor(v.level);
   const ready = v.phase === 'ready';
   const drafting = v.phase === 'draft';
 
-  return (
-    <main class="play">
+  const openAlmanac = () => {
+    from.current = document.activeElement as HTMLElement | null;
+    setReading(true);
+  };
+
+  const crossing = (
+    <main class="play" inert={reading}>
       <div class="hud-knots">
         {isle && <p class="isle-name">{isle.name}</p>}
         <Knots
@@ -128,7 +139,7 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
 
       {!ready && !drafting && (
         <>
-          <Score view={v} still={still} />
+          <Score view={v} />
           <p class="message" role="status">
             {v.message}
           </p>
@@ -171,11 +182,22 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
           onPause={run.pause}
         />
       )}
-      {v.phase === 'paused' && <Pause run={run} />}
+      {v.phase === 'paused' && <Pause run={run} onAlmanac={openAlmanac} />}
 
       <p class="sr-only" aria-live="polite">
         {v.announce}
       </p>
     </main>
+  );
+
+  return (
+    <>
+      {crossing}
+      {reading && (
+        <div class="reading-over" data-nav-scope>
+          <Almanac onClose={() => setReading(false)} />
+        </div>
+      )}
+    </>
   );
 }

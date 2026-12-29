@@ -597,6 +597,13 @@
   color: var(--linen-dim);
 }
 
+.reading-over {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  background: #141c33f2;
+}
+
 .overlay {
   position: absolute;
   inset: 0;

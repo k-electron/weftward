@@ -78,6 +78,8 @@ async function startApp(
         resizeTo: host.clientWidth > 0 && host.clientHeight > 0 ? host : window,
         background: DYE.indigo,
         antialias,
+        // The canvas is only for looking at.
+        eventFeatures: { move: false, globalMove: false, click: false, wheel: false },
         autoDensity: true,
         resolution,
         powerPreference: 'high-performance',

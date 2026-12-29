@@ -3,6 +3,7 @@ import { useState } from 'preact/hooks';
 import { layoutNotice } from '../app/boot.ts';
 import { storageNotice, tabState, takeOver } from '../app/storage.ts';
 import { profile, screen } from '../app/store.ts';
+import { Boundary } from './components/Boundary.tsx';
 import { Onboarding } from './onboarding/Onboarding.tsx';
 import { Play } from './play/Play.tsx';
 import { Almanac } from './screens/Almanac.tsx';
@@ -111,7 +112,9 @@ export function App() {
   if (!anyway) return <NeedsKeyboard onContinue={() => setAnyway(true)} />;
   return (
     <>
-      <Current />
+      <Boundary>
+        <Current />
+      </Boundary>
       <Notices />
     </>
   );

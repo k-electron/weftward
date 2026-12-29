@@ -70,6 +70,16 @@ describe('findings', () => {
     expect(found?.evidence).toContain('asked for D, you pressed S 3 times');
   });
 
+  it('leaves out a mix-up with a key no line has asked for yet', () => {
+    const unmet = key(0, 'g', { last: [], wrong: [], judged: 0 });
+    expect(ids(learner({ f: key(17, 'a'), a: unmet }, { level: 1 }))).toEqual([]);
+  });
+
+  it('calls the thumb a thumb', () => {
+    const [found] = findings(learner({ ' ': key(12, 'f') }), []);
+    expect(found?.why).toContain('use your thumb each time');
+  });
+
   it('drops a mix-up once it has been passed since', () => {
     const passed = Array(10).fill(true);
     expect(ids(learner({ d: key(17, 's') }, { mixups: { 'd/s': passed } }))).toEqual([]);

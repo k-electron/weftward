@@ -4,6 +4,7 @@
  */
 import { signal } from '@preact/signals';
 import { type IDBPDatabase, openDB } from 'idb';
+import { loadPhase } from '../core/index.ts';
 import { newProfile, type Prefs, readSave } from './document.ts';
 import type { Profile } from './profile.ts';
 import { makeSaver } from './saver.ts';
@@ -13,21 +14,30 @@ import { profile, setSaver } from './store.ts';
 export const storageNotice = signal<string | null>(null);
 /** 'elsewhere': another tab holds the save, so this one must not write. */
 export const tabState = signal<'ok' | 'elsewhere'>('ok');
+/** An import has replaced a save that can still be brought back. */
+export const canUndoImport = signal(false);
 
 const STORE = 'docs';
 const LOCK = 'weftward-save';
+/** The save as it was before the last import. */
+const BEFORE = 'before-import';
+const LEVELS = loadPhase().levels.length;
+/** The same save, held here too for when nothing can be stored. */
+let replaced: Profile | undefined;
 let db: IDBPDatabase | null = null;
 let readOnly = false;
 
 const saver = makeSaver<Profile>(write, () => {
-  storageNotice.value = 'Your progress could not be saved just now. Export it in Settings.';
+  storageNotice.value =
+    'Your progress could not be saved just now. Use Export my save in Settings.';
 });
 
 async function write(doc: Profile): Promise<void> {
   if (!db || readOnly || tabState.value !== 'ok') return;
   const tx = db.transaction(STORE, 'readwrite');
   const previous = await tx.store.get('profile');
-  if (previous !== undefined && readSave(previous).ok) await tx.store.put(previous, 'backup');
+  if (previous !== undefined && readSave(previous, LEVELS).ok)
+    await tx.store.put(previous, 'backup');
   await tx.store.put(doc, 'profile');
   await tx.done;
 }
@@ -48,11 +58,12 @@ async function read(): Promise<Profile> {
         d.createObjectStore(STORE);
       },
     });
+    canUndoImport.value = (await db.getKey(STORE, BEFORE)) !== undefined;
     const main: unknown = await db.get(STORE, 'profile');
     const backup: unknown = await db.get(STORE, 'backup');
     if (main === undefined && backup === undefined) return fresh();
 
-    const first = readSave(main);
+    const first = readSave(main, LEVELS);
     if (first.ok) return first.profile;
     if (first.reason === 'newer') {
       readOnly = true;
@@ -60,7 +71,7 @@ async function read(): Promise<Profile> {
         'This save is from a newer Weftward. Reload to update. Nothing will be overwritten.';
       return fresh();
     }
-    const second = readSave(backup);
+    const second = readSave(backup, LEVELS);
     if (second.ok) {
       storageNotice.value = 'Your last save was damaged, so we used the one before it.';
       return second.profile;
@@ -118,6 +129,34 @@ export function exportSave(): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/**
+ * Swaps in another save, keeping `old` to come back to. All of it is stored or none of it is, and
+ * the game only changes over once it is. False if it could not be stored.
+ */
+async function replaceSave(next: Profile, old?: Profile): Promise<boolean> {
+  await saver.flush();
+  if (db && tabState.value === 'ok') {
+    try {
+      const tx = db.transaction(STORE, 'readwrite');
+      if (old) {
+        await tx.store.put(old, BEFORE);
+        await tx.store.put(old, 'backup');
+      }
+      await tx.store.put(next, 'profile');
+      await tx.done;
+    } catch {
+      return false;
+    }
+  }
+  if (old) {
+    replaced = old;
+    canUndoImport.value = true;
+  }
+  profile.value = next;
+  storageNotice.value = null;
+  return true;
+}
+
 /** Replaces the profile with the one in the file. Returns a message if it could not. */
 export async function importSave(file: File): Promise<string | null> {
   if (file.size > 20_000_000) return 'That file is too big to be a Weftward save.';
@@ -127,25 +166,57 @@ export async function importSave(file: File): Promise<string | null> {
   } catch {
     return 'That file is not a Weftward save.';
   }
-  const result = readSave(raw);
+  const result = readSave(raw, LEVELS);
   if (!result.ok) {
     return result.reason === 'newer'
       ? 'That save is from a newer Weftward.'
       : 'That file is not a Weftward save.';
   }
-  readOnly = false;
-  profile.value = result.profile;
-  saver.save(result.profile);
-  await saver.flush();
-  storageNotice.value = null;
+  if (readOnly) return 'Your own save is from a newer Weftward. Reload to update first.';
+  const mine = profile.value;
+  const worthKeeping = mine && (mine.onboarded || mine.runs.length > 0) ? mine : undefined;
+  if (await replaceSave(result.profile, worthKeeping)) return null;
+  const failed = 'Your browser could not store that save, so nothing has changed.';
+  storageNotice.value = failed;
+  return failed;
+}
+
+async function stored(key: string): Promise<Profile | null> {
+  const raw: unknown = db ? await db.get(STORE, key) : key === BEFORE ? replaced : undefined;
+  const result = readSave(raw, LEVELS);
+  return result.ok ? result.profile : null;
+}
+
+async function forgetReplaced(): Promise<void> {
+  replaced = undefined;
+  canUndoImport.value = false;
+  await db?.delete(STORE, BEFORE);
+}
+
+/** The save to fall back on if this one breaks a screen: from before an import, else the last write. */
+export async function goodCopy(): Promise<Profile | null> {
+  return (await stored(BEFORE)) ?? (await stored('backup'));
+}
+
+/** Goes back to an earlier copy, from `goodCopy` or an import. Returns a message if it could not. */
+export async function restore(copy: Profile | null): Promise<string | null> {
+  if (!copy) return 'The earlier save could not be read, so nothing has changed.';
+  // The one being set aside is kept, in case it is wanted after all.
+  if (profile.value) await db?.put(STORE, profile.value, 'damaged').catch(() => {});
+  if (!(await replaceSave(copy))) return 'That could not be stored, so nothing has changed.';
+  await forgetReplaced();
   return null;
 }
+
+/** Puts back the save an import replaced. */
+export const undoImport = async (): Promise<string | null> => restore(await stored(BEFORE));
 
 /** Start over. The old save stays in the backup until the next write. */
 export function resetSave(): void {
   const next = newProfile(Date.now(), prefs());
   profile.value = next;
   saver.save(next);
+  forgetReplaced().catch(() => {});
 }
 
 /** Ask the browser not to clear the save when space runs low. */

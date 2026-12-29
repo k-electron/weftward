@@ -24,20 +24,19 @@ function levelsAsJson(): Plugin {
 }
 
 /**
- * `@pixi/3d` registers model loaders and 3D pointer picking as it is imported, which keeps both in
- * the download. No model is loaded and the canvas takes no pointer, so they are left out.
+ * `@pixi/3d` registers its model loaders as it is imported, which keeps them in the download. No
+ * model is loaded, so they are left out. (Its 3D pointer registration has to stay: views call it.)
  */
-function unused3d(): Plugin {
-  const UNUSED = ['import "./assets/init.mjs";', 'import "./events/init.mjs";'];
+function noModelLoaders(): Plugin {
+  const LOADERS = 'import "./assets/init.mjs";';
   return {
-    name: 'unused-3d',
+    name: 'no-model-loaders',
     apply: 'build',
     transform(code, id) {
       if (!id.endsWith('/@pixi/3d/dist/init.mjs')) return;
-      return UNUSED.reduce((out, line) => {
-        if (!out.includes(line)) this.error(`@pixi/3d changed: ${line} is gone from init.mjs`);
-        return out.replace(line, '');
-      }, code);
+      if (!code.includes(LOADERS))
+        this.error(`@pixi/3d changed: init.mjs no longer has ${LOADERS}`);
+      return code.replace(LOADERS, '');
     },
   };
 }
@@ -69,7 +68,7 @@ function preloadFonts(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [levelsAsJson(), unused3d(), preloadFonts()],
+  plugins: [levelsAsJson(), noModelLoaders(), preloadFonts()],
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: { target: 'es2023', chunkSizeWarningLimit: 800 },
   server: { host: '127.0.0.1' },

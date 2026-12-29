@@ -56,7 +56,7 @@ function advice(p: Profile, summary: RunSummary): { id: string | null; text: str
 function changeWords(summary: RunSummary): string[] {
   const kept = new Set(summary.newlyKept);
   const sentences = [
-    ...summary.newlyKept.map((k) => `${keyName(k)} is now kept. It held up on a later day.`),
+    ...summary.newlyKept.map((k) => `${keyName(k)} is now Kept. It held up in a later sitting.`),
     ...summary.changes
       .filter((c) => !(c.to === 'solid' && kept.has(c.key)))
       .map((c) => {
@@ -86,7 +86,7 @@ function Knot({ knot }: { knot: Requirement }) {
       </span>
       <span class="knot-state">
         {knot.met ? (
-          'Undone'
+          'Untied'
         ) : counted ? (
           <>
             <Meter have={knot.have} need={knot.need} />
@@ -191,7 +191,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
                 You won {stars - summary.stars.before === 1 ? 'a star' : 'new stars'}.
               </p>
             )}
-            <p class="muted">{nextStarWords(stars, PHASE.stars.fine)}</p>
+            <p class="muted">{nextStarWords(stars, PHASE.stars)}</p>
             {gate && (
               <p class="gate">
                 Isle {gate.level} opens at {gate.need} stars. You have {gate.have}. Replay any isle

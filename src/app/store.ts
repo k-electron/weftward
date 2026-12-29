@@ -46,11 +46,20 @@ export function go(next: Screen): void {
   screen.value = next;
 }
 
-/** Back to where the player came from. Never back into a crossing. */
-export function back(): void {
+/** Screens that are only ever gone forward into. */
+const ONE_WAY: ReadonlySet<Screen['name']> = new Set(['onboarding', 'crossing', 'results']);
+
+/**
+ * Back to where the player came from. Title and Homerow are as far back as it goes: false there,
+ * and nothing happens.
+ */
+export function back(): boolean {
+  const at = screen.value.name;
+  if (at === 'title' || at === 'homerow') return false;
   let prev = trail.pop();
-  while (prev && (prev.name === 'crossing' || prev.name === 'results')) prev = trail.pop();
-  screen.value = prev ?? { name: 'homerow' };
+  while (prev && ONE_WAY.has(prev.name)) prev = trail.pop();
+  screen.value = prev ?? { name: profile.value?.onboarded ? 'homerow' : 'title' };
+  return true;
 }
 
 type Saver = (p: Profile) => void;

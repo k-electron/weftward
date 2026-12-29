@@ -85,7 +85,7 @@ function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
       {current && knots.length > 0 && (
         <div class="knots-left">
           <h3>
-            {knots.length} {knots.length === 1 ? 'knot' : 'knots'} to undo
+            {knots.length} {knots.length === 1 ? 'knot' : 'knots'} to untie
           </h3>
           <ul>
             {knots.slice(0, 3).map((k) => (

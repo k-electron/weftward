@@ -162,8 +162,13 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
                 ? stat.hits.map((h) => `${keyName(h.key)} ×${h.count}`).join(', ')
                 : 'Nothing lately'}
             </dd>
-            <dt>Time to find it</dt>
-            <dd>{timeWords(p.learner, keyId)}</dd>
+            {/* Nothing about time until a level asks for evenness. */}
+            {(p.learner.level >= SKILL_LEVEL.even || p.learner.phaseDone) && (
+              <>
+                <dt>Time to find it</dt>
+                <dd>{timeWords(p.learner, keyId)}</dd>
+              </>
+            )}
             <dt>Clean presses</dt>
             <dd>
               {stat.total} of {BARS.total}
@@ -230,7 +235,7 @@ function Keys({ p, list }: { p: Profile; list: Finding[] }) {
           <div>
             {asTable ? (
               <DataTable
-                head={['Key', 'State', 'Right of last 20', 'Clean presses']}
+                head={['Key', 'State', `Right of last ${BARS.of}`, 'Clean presses']}
                 rows={stats.map((s) => [
                   keyName(s.key),
                   s.mark,

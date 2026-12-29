@@ -66,9 +66,10 @@ function onKey(e: KeyboardEvent): void {
   if (move || e.repeat) return;
   if (e.code === 'Escape') {
     const close = scope().querySelector<HTMLElement>('[data-nav-back]');
-    audio.value?.ui('back');
-    if (close) close.click();
-    else back();
+    if (close) {
+      audio.value?.ui('back');
+      close.click();
+    } else if (back()) audio.value?.ui('back');
     return;
   }
   if (el && items().includes(el)) el.click();

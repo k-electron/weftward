@@ -80,12 +80,6 @@ export async function boot(canvas: HTMLElement): Promise<void> {
     if (settings) applySettings(settings as Settings);
   });
 
-  // The crossing lives on while the almanac is open from pause; any way back returns to it.
-  effect(() => {
-    const at = screen.value.name;
-    if (session.peek() && at !== 'crossing' && at !== 'almanac')
-      screen.value = { name: 'crossing' };
-  });
   effect(() => {
     if (tabState.value === 'elsewhere') session.peek()?.destroy();
   });

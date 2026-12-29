@@ -12,9 +12,9 @@ export type TutorialTrigger =
   | 'after-crossing2'
   | 'first-loose-end'
   | 'second-sitting'
-  | 'level8'
-  | 'level9'
-  | 'level10';
+  | 'quiet-misses'
+  | 'pace'
+  | 'check';
 
 export interface TutorialStep {
   id: string;
@@ -82,13 +82,13 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-knots',
     trigger: 'first-results',
     title: 'Knots and guardians',
-    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show. Loosen them all and it leaves. "Keep going" just means not yet.',
+    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show. Untie them all and it leaves. "Keep going" just means not yet.',
   },
   {
     id: 'tut-stars',
     trigger: 'first-stars',
     title: 'Stars come back',
-    text: 'The moths took the stars too. An isle gives one for moving on, two for undoing every knot, three for a very clean crossing as well. Your best counts.',
+    text: 'The moths took the stars too. An isle gives one for moving on, two for untying every knot, three for a very clean crossing as well. Your best counts.',
   },
   {
     id: 'tut-gate',
@@ -118,25 +118,25 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-kept',
     trigger: 'second-sitting',
     title: 'Kept strands',
-    text: 'Welcome back. You start cold, with no help. A solid key that holds up today becomes Kept. That is the one that stays with you.',
+    text: 'Welcome back. You start cold, with no help. A solid key that holds up in this sitting becomes Kept. That is the one that stays with you.',
   },
   {
     id: 'tut-silent',
-    trigger: 'level8',
+    trigger: 'quiet-misses',
     title: 'Quiet misses',
     text: 'From here a miss makes no sound. Watch the screen and you will see it at once. Then press the letter that is waiting.',
   },
   {
     id: 'tut-pace',
-    trigger: 'level9',
+    trigger: 'pace',
     title: 'A gentle pace',
-    text: 'For the first time, pace counts: 8 words a minute, which is quite relaxed. You can turn on a soft beat. Get the letters right and the rest follows.',
+    text: 'For the first time, pace counts: 8 words a minute, which is quite relaxed. A soft beat helps you keep it, unless you turn it off in Settings.',
   },
   {
     id: 'tut-check',
-    trigger: 'level10',
+    trigger: 'check',
     title: 'The check',
-    text: 'First thing in a new sitting, with no help: 85 in 100 letters right, at 10 words a minute. If it is not there yet, you practise and try another day.',
+    text: 'First thing in a new sitting, with no help: 85 in 100 letters right, at 10 words a minute. If it is not there yet, you practise and try in a later sitting.',
   },
 ];
 

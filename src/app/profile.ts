@@ -16,6 +16,8 @@ export interface Settings {
   textSize: number;
   highContrast: boolean;
   quality: 'auto' | 'low' | 'high';
+  /** The tick on the level that has one. On unless switched off. */
+  softBeat?: boolean;
 }
 
 /** One finished run, kept forever for the Pattern Book. Small on purpose. */

@@ -4,6 +4,7 @@ import { importSave } from '../../app/storage.ts';
 import { audio, go, profile, stage, updateProfile } from '../../app/store.ts';
 import { TUTORIAL } from '../../content/tutorial.ts';
 import type { HelpCue, Key } from '../../core/types.ts';
+import { KeyHint } from '../components/KeyHint.tsx';
 import { focusFirst, guardNav, setNavEnabled } from '../nav.ts';
 import { Hands } from '../play/Hands.tsx';
 
@@ -23,11 +24,13 @@ function Step({ id, small = false }: { id: string; small?: boolean }) {
 
 function Welcome({ next }: { next: (name: string) => void }) {
   const name = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState('');
   const carryOn = () => next(name.current?.value.trim() ?? '');
 
-  useEffect(() => name.current?.focus(), []);
+  // Next first, so F, J and Space get past this page without ever landing in the name box.
+  useEffect(() => focusFirst(), []);
 
   return (
     <>
@@ -39,21 +42,30 @@ function Welcome({ next }: { next: (name: string) => void }) {
         <input
           ref={name}
           class="field"
+          data-nav
+          placeholder="Press Enter when done"
           maxLength={40}
           autocomplete="off"
           spellcheck={false}
           defaultValue={profile.value?.name ?? ''}
           onKeyDown={(e) => {
-            if (e.key !== 'Enter') return;
+            if (e.key !== 'Enter' && e.key !== 'Escape') return;
             e.preventDefault();
             e.stopPropagation();
-            carryOn();
+            button.current?.focus();
           }}
         />
       </label>
       <div class="row">
-        <button type="button" class="btn btn-primary" data-nav onClick={carryOn}>
-          Next <kbd>Enter</kbd>
+        <button
+          ref={button}
+          type="button"
+          class="btn btn-primary"
+          data-nav
+          data-nav-first
+          onClick={carryOn}
+        >
+          Next
         </button>
         <button type="button" class="btn" data-nav onClick={() => file.current?.click()}>
           I have a saved game
@@ -76,6 +88,7 @@ function Welcome({ next }: { next: (name: string) => void }) {
       <p class="problem" role="alert">
         {problem}
       </p>
+      <KeyHint back={false} />
     </>
   );
 }

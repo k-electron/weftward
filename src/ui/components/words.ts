@@ -1,6 +1,7 @@
 /** Turning the record into short, kind sentences. */
 import type { LooseEnd, Requirement, RunSummary } from '../../core/types.ts';
 import { keyName, percent } from '../book/analysis.ts';
+import { BARS } from '../book/phase.ts';
 
 const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
@@ -74,7 +75,8 @@ export function subline(summary: RunSummary): string {
   if (summary.outcome === 'passed') return 'The isle is mended.';
   if (summary.outcome === 'travels on')
     return 'You move on. What is not finished yet comes with you.';
-  if (unsolid(summary).length) return 'A key is solid when 17 of its last 20 are right first time.';
+  if (unsolid(summary).length)
+    return `A key is solid when ${BARS.solid} of its last ${BARS.of} are right first time.`;
   const first = summary.requirements.find((r) => !r.met);
   if (!first) return 'One more crossing and the guardian should go.';
   return first.notEnough
@@ -82,10 +84,10 @@ export function subline(summary: RunSummary): string {
     : `Still to show: ${first.label}.`;
 }
 
-export function nextStarWords(stars: number, fine: number): string {
+export function nextStarWords(stars: number, rules: { fine: number; judged: number }): string {
   if (stars <= 0) return 'Move on from this isle to win the first star.';
-  if (stars === 1) return 'Undo every knot here to win the second star.';
+  if (stars === 1) return 'Untie every knot here to win the second star.';
   if (stars === 2)
-    return `For the third, type one crossing here with ${percent(fine)} of letters right first time.`;
+    return `For the third, type one crossing here with ${percent(rules.fine)} of letters right first time, and at least ${percent(rules.judged)} of them typed without help.`;
   return 'All three stars. Nothing left to win here.';
 }

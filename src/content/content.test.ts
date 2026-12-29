@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { loadPhase } from '../core/index.ts';
 import { ALL } from '../core/layout.ts';
 import type { KeyRecord, LearnerRecord, RunSummary } from '../core/types.ts';
+import { DRAFT_AFTER } from '../game/crossing.ts';
 import { pickTip, TIPS, type TipContext } from './advisor.ts';
-import { ALMANAC, almanacEntry, SECTIONS } from './almanac.ts';
+import { almanac, SECTIONS } from './almanac.ts';
 import { ISLES } from './isles.ts';
 import { nextPage, PAGES } from './pages.ts';
 import { STRANDS } from './strands.ts';
-import { TUTORIAL, tutorialSteps } from './tutorial.ts';
+import { TUTORIAL, type TutorialTrigger, tutorialSteps } from './tutorial.ts';
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
@@ -17,11 +19,17 @@ function strings(value: unknown): string[] {
   return [];
 }
 
-const EVERYTHING = strings([ISLES, STRANDS, PAGES, TUTORIAL, TIPS, ALMANAC]);
+const phase = loadPhase();
+const BOOK = almanac(phase, phase.levels.length);
+const EVERYTHING = strings([ISLES, STRANDS, PAGES, TUTORIAL, TIPS, BOOK]);
+/** The isle where pace first counts. */
+const PACED = phase.levels.findIndex((l) => l.pass.pace !== undefined) + 1;
+const PACE_TALK =
+  /\b(speed|fast|faster|slow|slower|quick|quickly|pace|wpm|words a minute|soft beat)\b/i;
 
 describe('content', () => {
   it('has unique ids', () => {
-    for (const set of [PAGES, TUTORIAL, TIPS, ALMANAC]) {
+    for (const set of [PAGES, TUTORIAL, TIPS, BOOK]) {
       expect(new Set(set.map((item) => item.id)).size).toBe(set.length);
     }
   });
@@ -33,11 +41,11 @@ describe('content', () => {
   });
 
   it('links only to almanac entries that exist, and fills every section', () => {
-    for (const entry of ALMANAC) {
-      for (const id of entry.seeAlso)
-        expect(almanacEntry(id), `${entry.id} -> ${id}`).not.toBeNull();
+    const ids = new Set(BOOK.map((e) => e.id));
+    for (const entry of BOOK) {
+      for (const id of entry.seeAlso) expect(ids.has(id), `${entry.id} -> ${id}`).toBe(true);
     }
-    expect(new Set(ALMANAC.map((e) => e.section))).toEqual(new Set(SECTIONS));
+    expect(new Set(BOOK.map((e) => e.section))).toEqual(new Set(SECTIONS));
   });
 
   it('keeps to its lengths', () => {
@@ -60,12 +68,30 @@ describe('content', () => {
     }
   });
 
-  it('leaves speed out of tips before level 9', () => {
-    for (const tip of TIPS) {
-      if ((tip.when.levels?.[0] ?? 1) < 9) {
-        expect(tip.text, tip.id).not.toMatch(/\b(speed|fast|faster|quick|wpm|words a minute)\b/i);
-      }
-    }
+  it('says nothing about pace before the isle that counts it', () => {
+    const early = [
+      ...TIPS.filter((tip) => (tip.when.levels?.[0] ?? 1) < PACED).map((tip) => tip.text),
+      ...strings(almanac(phase, PACED - 1).filter((e) => (e.fromLevel ?? 1) < PACED)),
+      ...strings([PAGES, STRANDS]),
+    ];
+    for (const text of early) expect(text).not.toMatch(PACE_TALK);
+    expect(strings(almanac(phase, PACED)).join(' ')).toMatch(/words a minute/);
+  });
+
+  // The cards are written out by hand, so they are held to the level file here.
+  it('quotes the level file in the tutorial', () => {
+    const card = (trigger: TutorialTrigger) => tutorialSteps(trigger, [])[0]?.text ?? '';
+    const paced = phase.levels[PACED - 1];
+    const check = phase.levels.at(-1);
+    expect(card('pace')).toContain(`${paced?.pass.pace} words a minute`);
+    expect(card('check')).toContain(`${(check?.pass.score ?? 0) * 100} in 100`);
+    expect(card('check')).toContain(`${check?.pass.pace} words a minute`);
+  });
+
+  it('tells the almanac reader when charms are dealt', () => {
+    const [, ...later] = DRAFT_AFTER;
+    const charms = BOOK.find((e) => e.id === 'cross-charms');
+    expect(strings(charms).join(' ')).toContain(`after lines ${later.join(' and ')}`);
   });
 });
 
@@ -162,12 +188,18 @@ function context(more: Partial<TipContext> = {}): TipContext {
 
 describe('pickTip', () => {
   it('names both keys and fingers of a confused pair', () => {
-    const tip = pickTip(
-      context({ record: record({ level: 5, mixups: { 's/d': [false, false, false] } }) }),
-    );
+    const mixups = { 's/d': [false, false, false] };
+    const keys = { s: key(), d: key() };
+    const tip = pickTip(context({ record: record({ level: 5, mixups, keys }) }));
     expect(tip?.id).toBe('bob-before-mixup');
     expect(tip?.text).toContain('S is your left ring finger');
     expect(tip?.text).toContain('D your left middle finger');
+  });
+
+  it('says nothing about a mix-up with a key the learner has not met', () => {
+    const mixups = { 'f/a': [false, false, false] };
+    const tip = pickTip(context({ record: record({ mixups }) }));
+    expect(tip?.text ?? '').not.toContain('swapping');
   });
 
   it('says the practice changes after two failed runs', () => {

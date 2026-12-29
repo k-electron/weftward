@@ -164,12 +164,24 @@ export function startSession(practiceLevel?: number): Session {
     set({ bark: tip?.text ?? null });
   }
 
+  /** The card for something this level does for the first time, read off its settings. */
+  function levelCard(): TutorialTrigger | null {
+    const level = phase.levels[run.level - 1];
+    if (!level) return null;
+    if (level.opens === 'new session') return 'check';
+    if (level.pass.pace !== undefined) return 'pace';
+    return level.settings.sound ? null : 'quiet-misses';
+  }
+
   /** Before the first line: the one card this moment calls for, or else a word from Bobbin. */
   function greet(): void {
     const { learner } = opening;
+    const own = levelCard();
+    // The first cold start comes first: that is the moment its card explains.
     const taught =
+      (plan?.cold && teach('second-sitting')) ||
       (gate && teach('first-gate')) ||
-      (run.level >= 8 && teach(`level${run.level}` as TutorialTrigger)) ||
+      (own !== null && teach(own)) ||
       (learner.sitting >= 2 && teach('second-sitting'));
     if (taught || firstEver) return;
     const away = learner.lastPressAt > 0 && clock.now() - learner.lastPressAt > 86_400_000;
@@ -197,6 +209,12 @@ export function startSession(practiceLevel?: number): Session {
 
   // ---------------------------------------------------------------- the flow of lines
 
+  /** The level's soft beat, if it has one and the player wants it. */
+  function soundBeat(): void {
+    const wanted = profile.value?.settings.softBeat !== false;
+    audio.value?.beat(wanted ? (plan?.display.beat ?? null) : null);
+  }
+
   /** Starts the line that is on screen. */
   function activate(): void {
     if (!plan) return;
@@ -204,7 +222,7 @@ export function startSession(practiceLevel?: number): Session {
     waiting = false;
     requirementsBefore = run.requirements();
     emit(crossing.lineStart(plan.parts, plan.text));
-    audio.value?.beat(plan.display.beat);
+    soundBeat();
     const { say } = plan.display;
     const fresh = say !== said;
     said = say;
@@ -290,7 +308,7 @@ export function startSession(practiceLevel?: number): Session {
         },
         announce: [
           `Line done. ${thread} thread times ${tension} tension is ${weave} weave.`,
-          ...knots.map((k) => `Knot undone: ${k.label}.`),
+          ...knots.map((k) => `Knot untied: ${k.label}.`),
           leaving ? 'The guardian moth leaves.' : '',
         ].join(' '),
       });
@@ -311,6 +329,9 @@ export function startSession(practiceLevel?: number): Session {
     plan = run.nextLine();
     if (!plan) {
       set({ phase: 'ending' });
+      // Banked now, so a reload while the sky closes loses nothing. Only the move on waits.
+      bank();
+      askToPersist();
       beat = setTimeout(finish, END_MS);
       return;
     }
@@ -436,8 +457,6 @@ export function startSession(practiceLevel?: number): Session {
 
   function finish(): void {
     if (ended) return;
-    bank();
-    askToPersist();
     destroy();
     guardNav(800);
     go({ name: 'results' });
@@ -475,7 +494,7 @@ export function startSession(practiceLevel?: number): Session {
       lay();
       afterBeat();
     } else {
-      audio.value?.beat(plan?.display.beat ?? null);
+      soundBeat();
       armHelp();
     }
   }
@@ -499,6 +518,7 @@ export function startSession(practiceLevel?: number): Session {
     if (cold) {
       plan = cold;
       lay();
+      teach('second-sitting');
       // The key that brought them back hasn't seen this line, so it isn't judged.
       if (now === 'typing') {
         activate();
@@ -552,7 +572,7 @@ export function startSession(practiceLevel?: number): Session {
   const self: Session = {
     view,
     seed,
-    mended: first.learner.passed.length / 10,
+    mended: first.learner.passed.length / phase.levels.length,
     take(id) {
       crossing.take(id);
       const card = view.value.cards?.find((c) => c.id === id);

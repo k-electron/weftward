@@ -72,7 +72,7 @@ export const PAGES: readonly Page[] = [
   {
     id: 'page-pell-returns',
     title: "A later page from Pell's book",
-    text: 'I am fifty-one and I have started again from the edge. Two strands, F and J, over and over, like a child. My hands remember all the quick wrong ways and offer them to me. A little each day works better than a great heap on Sundays. I keep my eyes on the cloth. Yesterday I wove a whole row and meant every word of it. A moth came, looked it over, and left it alone. I nearly cried.',
+    text: 'I am fifty-one and I have started again from the edge. Two strands, F and J, over and over, like a child. My hands remember all the old wrong ways and offer them to me. A little each day works better than a great heap on Sundays. I keep my eyes on the cloth. Yesterday I wove a whole row and meant every word of it. A moth came, looked it over, and left it alone. I nearly cried.',
   },
   {
     id: 'page-wait-for-a-hand',
@@ -82,7 +82,7 @@ export const PAGES: readonly Page[] = [
   {
     id: 'page-bobbin-tally',
     title: "Bobbin's tally, scratched inside the hatch",
-    text: 'Visitors to the ship since she left. One man after the cheese. One woman who wanted the sail for curtains. Several brisk people who laid a great deal of thread very quickly and watched none of it. I have told all of them I am waiting for a hand. That is not quite honest. I have been waiting for Maudry. I leave her cushion by the tiller. I do not think she is coming back to sit on it.',
+    text: 'Visitors to the ship since she left. One man after the cheese. One woman who wanted the sail for curtains. Several brisk people who laid a great deal of thread and watched none of it. I have told all of them I am waiting for a hand. That is not quite honest. I have been waiting for Maudry. I leave her cushion by the tiller. I do not think she is coming back to sit on it.',
   },
   {
     id: 'page-look-up',

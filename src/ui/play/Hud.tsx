@@ -1,36 +1,12 @@
 /** Thread x Tension, the charms held, line stitches, dust and the guardian's knots. */
-import { useEffect, useState } from 'preact/hooks';
 import type { CrossingView, Pull } from '../../app/view.ts';
 import type { Requirement, StarGate } from '../../core/types.ts';
 import { RarityMark } from './Rarity.tsx';
 
-/** Counts from 0 to `to` in well under a second, so the pull feels like it adds up. */
-function useCountUp(to: number, run: number, still: boolean): number {
-  const [value, setValue] = useState(to);
-  useEffect(() => {
-    if (still || !run) {
-      setValue(to);
-      return;
-    }
-    let frame = 0;
-    const from = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - from) / 600);
-      setValue(Math.round(to * (1 - (1 - t) ** 3)));
-      if (t < 1) frame = requestAnimationFrame(tick);
-    };
-    setValue(0);
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [to, run, still]);
-  return value;
-}
-
-export function Score({ view, still }: { view: CrossingView; still: boolean }) {
+export function Score({ view }: { view: CrossingView }) {
   const pull: Pull | null = view.pull;
   const thread = pull?.thread ?? view.thread;
   const tension = pull?.tension ?? view.tension;
-  const weave = useCountUp(pull?.weave ?? 0, pull?.id ?? 0, still);
   return (
     <div class={`score ${pull ? `pulled tier-${pull.tier}` : ''}`}>
       <div class="score-part thread">
@@ -51,7 +27,10 @@ export function Score({ view, still }: { view: CrossingView; still: boolean }) {
           {pull.times > 1 && <span class="score-times">×{Math.round(pull.times * 100) / 100}</span>}
           <span class="score-op">=</span>
           <div class="score-part weave">
-            <b>{weave}</b>
+            {/* The sum is only ever shown finished: a number counting up would read as wrong. */}
+            <b key={pull.id} class="pop">
+              {pull.weave}
+            </b>
             <span>Weave</span>
           </div>
         </>
@@ -100,7 +79,7 @@ function Knot({ r, fresh }: { r: Requirement; fresh: boolean }) {
       </svg>
       <span class="knot-label">
         {r.label}
-        <span class="sr-only">{r.met ? ', done' : ', still tied'}</span>
+        <span class="sr-only">{r.met ? ', untied' : ', still tied'}</span>
       </span>
       {!r.met && r.need > 1 && (
         <span class="knot-meter" aria-hidden="true">
@@ -127,7 +106,7 @@ export function Knots({ title, knots, loosened, practice, gate }: KnotsProps) {
         <p>
           {gate
             ? `Isle ${gate.level} opens at ${gate.need} stars. You have ${gate.have}. Clean typing earns more.`
-            : 'No knots to undo. Every clean letter still counts.'}
+            : 'No knots to untie. Every clean letter still counts.'}
         </p>
       </section>
     );
@@ -142,7 +121,7 @@ export function Knots({ title, knots, loosened, practice, gate }: KnotsProps) {
           <Knot key={r.id} r={r} fresh={loosened.has(r.id)} />
         ))}
       </ul>
-      <p>{left ? 'Keep going. There is no rush.' : 'Every knot is undone.'}</p>
+      <p>{left ? 'Keep going. The moths will wait.' : 'Every knot is untied.'}</p>
     </section>
   );
 }

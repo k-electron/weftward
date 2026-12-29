@@ -1,7 +1,8 @@
 import { useRef, useState } from 'preact/hooks';
 import type { Settings } from '../../app/profile.ts';
-import { exportSave, importSave, resetSave } from '../../app/storage.ts';
+import { canUndoImport, exportSave, importSave, resetSave, undoImport } from '../../app/storage.ts';
 import { audio, go, profile, updateProfile } from '../../app/store.ts';
+import { SKILL_LEVEL } from '../book/phase.ts';
 import { Dialog } from '../components/Dialog.tsx';
 import { ReadingPage } from '../components/ReadingPage.tsx';
 import { useQuietScene } from '../components/useScene.ts';
@@ -170,6 +171,7 @@ function NameRow({ name }: { name: string }) {
 
 export function SettingsScreen() {
   const [erasing, setErasing] = useState(false);
+  const [undoing, setUndoing] = useState(false);
   const [said, setSaid] = useState('');
   const file = useRef<HTMLInputElement>(null);
   useQuietScene();
@@ -192,13 +194,28 @@ export function SettingsScreen() {
   );
 
   return (
-    <ReadingPage title="Settings">
+    <ReadingPage
+      title="Settings"
+      tools={
+        p.onboarded && (
+          <button type="button" class="btn" data-nav onClick={() => go({ name: 'title' })}>
+            Title screen
+          </button>
+        )
+      }
+    >
       <div class="settings">
         <section class="panel">
           <h2 class="heading">Sound</h2>
           {volume('All sound', 'master')}
           {volume('Music', 'music')}
           {volume('Effects', 'sfx')}
+          <Toggle
+            name={`Soft beat at isle ${SKILL_LEVEL.beat}`}
+            note="A quiet tick on that isle"
+            on={s.softBeat !== false}
+            onChange={(v) => set('softBeat', v)}
+          />
           <h2 class="heading">Movement</h2>
           <Stepper
             name="Screen shake"
@@ -278,13 +295,13 @@ export function SettingsScreen() {
               data-nav
               onClick={() => {
                 exportSave();
-                setSaid('Saved a copy to your downloads.');
+                setSaid('Your save is in your downloads.');
               }}
             >
-              Save a copy
+              Export my save
             </button>
             <button type="button" class="btn" data-nav onClick={() => file.current?.click()}>
-              Load a copy
+              Import a save
             </button>
             <input
               ref={file}
@@ -295,9 +312,14 @@ export function SettingsScreen() {
                 const picked = e.currentTarget.files?.[0];
                 e.currentTarget.value = '';
                 if (!picked) return;
-                setSaid((await importSave(picked)) ?? 'Loaded your copy.');
+                setSaid((await importSave(picked)) ?? 'Imported your save.');
               }}
             />
+            {canUndoImport.value && (
+              <button type="button" class="btn" data-nav onClick={() => setUndoing(true)}>
+                Undo import
+              </button>
+            )}
             <button type="button" class="btn btn-danger" data-nav onClick={() => setErasing(true)}>
               Erase everything
             </button>
@@ -322,11 +344,42 @@ export function SettingsScreen() {
           </ul>
         </section>
       </div>
+      {undoing && (
+        <Dialog title="Undo the import?">
+          <p>
+            You go back to the save you had before. Anything you have done since the import will be
+            gone.
+          </p>
+          <div class="row">
+            <button
+              type="button"
+              class="btn btn-primary"
+              data-nav
+              data-nav-first
+              data-nav-back
+              onClick={() => setUndoing(false)}
+            >
+              Stay as I am
+            </button>
+            <button
+              type="button"
+              class="btn"
+              data-nav
+              onClick={async () => {
+                setSaid((await undoImport()) ?? 'Your old save is back.');
+                setUndoing(false);
+              }}
+            >
+              Undo import
+            </button>
+          </div>
+        </Dialog>
+      )}
       {erasing && (
         <Dialog title="Erase all your progress?">
           <p>
-            Your isles, stars, dust and Pattern Book will be gone. This can't be undone. Save a copy
-            first if you might want them back.
+            Your isles, stars, dust and Pattern Book will be gone. This can't be undone. Export your
+            save first if you might want them back.
           </p>
           <div class="row">
             <button

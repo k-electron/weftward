@@ -1,8 +1,9 @@
 /** The handbook, and the pages of the story found so far. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { audio, profile, updateProfile } from '../../app/store.ts';
-import { ALMANAC, almanacEntry, type Block, type Entry, SECTIONS } from '../../content/almanac.ts';
+import { almanac, type Block, type Entry, SECTIONS } from '../../content/almanac.ts';
 import { PAGES } from '../../content/pages.ts';
+import { PHASE } from '../book/phase.ts';
 import { HomeKeys } from '../components/HomeKeys.tsx';
 import { MoreBelow } from '../components/MoreBelow.tsx';
 import { ReadingPage } from '../components/ReadingPage.tsx';
@@ -81,15 +82,17 @@ function Body({ block }: { block: Block }) {
 
 const head = (block: Extract<Block, { type: 'table' }>, i: number) => block.head[i] ?? i;
 
-export function Almanac({ entry: asked }: { entry?: string }) {
+export function Almanac({ entry: asked, onClose }: { entry?: string; onClose?: () => void }) {
   const found = profile.value?.game.pages ?? [];
   const level = profile.value?.learner.level ?? 1;
   const story = storyEntries(found);
   // Guardians stay out of the book until their isle is reached.
-  const book = ALMANAC.filter((e) => (e.fromLevel ?? 1) <= level);
+  const book = almanac(PHASE, level).filter((e) => (e.fromLevel ?? 1) <= level);
   const all = [...book, ...story];
   const first =
-    all.find((e) => e.id === asked) ?? almanacEntry('start-minute') ?? (all[0] as Entry);
+    all.find((e) => e.id === asked) ??
+    all.find((e) => e.id === 'start-minute') ??
+    (all[0] as Entry);
 
   const sectionOf = (e: Entry): string => (story.some((s) => s.id === e.id) ? STORY : e.section);
 
@@ -100,7 +103,8 @@ export function Almanac({ entry: asked }: { entry?: string }) {
   const search = useRef<HTMLInputElement>(null);
   const article = useRef<HTMLElement>(null);
   const list = useRef<HTMLElement>(null);
-  useQuietScene();
+  // Opened over a crossing, its sky and music carry on behind.
+  useQuietScene(!onClose);
   useScreenFocus();
 
   const open = all.find((e) => e.id === openId) ?? first;
@@ -152,7 +156,7 @@ export function Almanac({ entry: asked }: { entry?: string }) {
   };
 
   return (
-    <ReadingPage title="Almanac" class="almanac">
+    <ReadingPage title="Almanac" class="almanac" {...(onClose ? { onBack: onClose } : {})}>
       <div class="almanac-grid">
         <nav class="panel toc" aria-label="Contents" ref={list}>
           {searching ? (

@@ -22,9 +22,10 @@ export function useHomeScene(): void {
 }
 
 /** Still cloth behind the screens that are mostly reading. */
-export function useQuietScene(): void {
+export function useQuietScene(wanted = true): void {
   const s = stage.value;
   useEffect(() => {
+    if (!wanted) return;
     s?.setScene({ name: 'quiet' });
     audio.value?.music('quiet');
   }, [s]);

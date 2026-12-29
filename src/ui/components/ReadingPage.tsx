@@ -9,10 +9,12 @@ interface Props {
   tools?: ComponentChildren;
   children: ComponentChildren;
   class?: string;
+  /** For a page laid over another screen: close it, where Back would otherwise change screen. */
+  onBack?: () => void;
 }
 
 /** A reading screen: a title bar, one scrolling body and the key hint. */
-export function ReadingPage({ title, tools, children, class: extra }: Props) {
+export function ReadingPage({ title, tools, children, class: extra, onBack = back }: Props) {
   return (
     <main class={`reading ${extra ?? ''}`}>
       <header class="reading-head">
@@ -23,7 +25,7 @@ export function ReadingPage({ title, tools, children, class: extra }: Props) {
           data-nav-back
           onClick={() => {
             audio.value?.ui('back');
-            back();
+            onBack();
           }}
         >
           <span aria-hidden="true">‹</span> Back

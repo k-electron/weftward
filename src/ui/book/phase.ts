@@ -24,6 +24,7 @@ export const SKILL_LEVEL = {
   noticed: levelWhere((l) => l.pass.noticed === true),
   fade: levelWhere((l) => l.pass.fade !== undefined),
   pace: levelWhere((l) => l.pass.pace !== undefined),
+  beat: levelWhere((l) => l.settings.beat !== null),
 };
 
 export const BARS = {

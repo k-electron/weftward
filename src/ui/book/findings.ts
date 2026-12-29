@@ -49,6 +49,10 @@ const skillLevel = (record: LearnerRecord, skill: number, keys: readonly Key[]):
     ? skill
     : Math.min(record.level, Math.max(...keys.map(introLevel)));
 
+/** "left ring finger", or just "thumb". */
+const fingerWords = (key: Key): string =>
+  key === ' ' ? 'thumb' : `${fingerLabel(key).toLowerCase()} finger`;
+
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
 function hitName(hit: string): string {
@@ -59,7 +63,6 @@ function keyFindings(stats: readonly KeyStat[]): Ranked[] {
   return stats.flatMap((s): Ranked[] => {
     const missed = s.of - s.right;
     const name = keyName(s.key);
-    const finger = fingerLabel(s.key).toLowerCase();
     const slipped = s.mark === 'slipped';
     // Four misses in the window means 17 of 20 is out of reach until they roll off.
     const weak = (s.mark === 'new' || s.mark === 'settling') && missed > BARS.of - BARS.solid;
@@ -76,8 +79,8 @@ function keyFindings(stats: readonly KeyStat[]): Ranked[] {
           : `${name === 'space' ? 'Space' : name} needs more work`,
         evidence: `Right first time on ${s.right} of its last ${s.of}.${instead}`,
         why: slipped
-          ? `It was solid and has come loose. Rest your hands home and let your ${finger} finger find it again.`
-          : `A key is solid at ${BARS.solid} of 20. Go gently and use your ${finger} finger each time.`,
+          ? `It was solid and has come loose. Rest your hands home and let your ${fingerWords(s.key)} find it again.`
+          : `A key is solid at ${BARS.solid} of 20. Go gently and use your ${fingerWords(s.key)} each time.`,
         keys: [s.key],
         level: introLevel(s.key),
         score: (slipped ? 900 : 700) + missed * 5,
@@ -89,6 +92,8 @@ function keyFindings(stats: readonly KeyStat[]): Ranked[] {
 function mixupFindings(record: LearnerRecord, taken: ReadonlySet<Key>): Ranked[] {
   return confusions(record).flatMap((c): Ranked[] => {
     if (c.count < 3 || taken.has(c.asked)) return [];
+    // A key of this phase that no line has asked for yet is not one to tell apart.
+    if (ALL.includes(c.hit) && !record.keys[c.hit]?.judged) return [];
     const tries = record.mixups[`${c.asked}/${c.hit}`];
     // Passed since: the old misses are only still in the window.
     if (tries && tries.length >= BARS.skillOf && tries.filter(Boolean).length >= BARS.skillPass)
@@ -104,7 +109,7 @@ function mixupFindings(record: LearnerRecord, taken: ReadonlySet<Key>): Ranked[]
         evidence: `When the line asked for ${asked}, you pressed ${hit} ${times(c.count)} in its last ${c.of}.`,
         why: drifted
           ? 'That key is off the home row, so a hand has probably crept. Feel for the bumps on F and J.'
-          : `Say each letter to yourself as you go. ${asked} is your ${fingerLabel(c.asked).toLowerCase()} finger.`,
+          : `Say each letter to yourself as you go. ${asked.charAt(0).toUpperCase()}${asked.slice(1)} is your ${fingerWords(c.asked)}.`,
         keys: ALL.includes(c.hit) ? [c.asked, c.hit] : [c.asked],
         level: skillLevel(
           record,
@@ -196,7 +201,7 @@ function slowFinding(record: LearnerRecord, taken: ReadonlySet<Key>): Ranked[] {
       kind: 'slow',
       title: `Get to know ${name}`,
       evidence: `${name} takes you longer to find than your other keys do.`,
-      why: `Before you press it, picture where it sits under your ${fingerLabel(worst.key).toLowerCase()} finger.`,
+      why: `Before you press it, picture where it sits under your ${fingerWords(worst.key)}.`,
       keys: [worst.key],
       level: skillLevel(record, SKILL_LEVEL.even, [worst.key]),
       score: 200 + worst.ratio,
