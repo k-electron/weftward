@@ -115,6 +115,8 @@ export interface LineOrder {
   longest: number;
   goal: LineGoal;
   seed: number;
+  /** No group of one key on its own, such as ";;". Its presses go into other groups. */
+  mixed?: boolean;
 }
 
 export interface LinePart {

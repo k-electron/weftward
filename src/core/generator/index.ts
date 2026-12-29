@@ -81,7 +81,8 @@ function addMoves(source: MoveSource, order: LineOrder, parts: LinePart[]): bool
         const text = buildMove(kind, source);
         if (!text || text.length > room) continue;
         // One key doubled tells nothing apart; its presses are tucked into other groups instead.
-        if (order.goal === 'mix-ups' && text.length > 1 && new Set(text).size === 1) continue;
+        const lone = text.length > 1 && new Set(text).size === 1;
+        if (lone && (order.mixed || order.goal === 'mix-ups')) continue;
         if (room - text.length === 1 && !kinds.includes('single')) continue;
         if (seen(text) < copies || tries === 2) return { text, kind };
       }
@@ -95,12 +96,17 @@ function addMoves(source: MoveSource, order: LineOrder, parts: LinePart[]): bool
     parts.push(part);
     spend(part.text);
   }
-  while (room > 0 && stretch(source, parts)) room--;
+  while (room > 0 && ((order.mixed && stretch(source, parts, true)) || stretch(source, parts))) {
+    room--;
+  }
   return room === 0;
 }
 
-/** Tucks one more press into a finger move that has space for it. */
-function stretch(source: MoveSource, parts: LinePart[]): boolean {
+/**
+ * Tucks one more press into a finger move that has space for it. With `apart`, only where it makes
+ * no double, so a key that is owed a lot doesn't pile up beside itself.
+ */
+function stretch(source: MoveSource, parts: LinePart[], apart = false): boolean {
   const byNeed = source.rng
     .shuffle(source.keys)
     .sort((a, b) => (source.left[b] ?? 0) - (source.left[a] ?? 0));
@@ -111,6 +117,7 @@ function stretch(source: MoveSource, parts: LinePart[]): boolean {
     for (const part of moves) {
       if (part.text.length >= MAX_GROUP) continue;
       for (let at = part.text.length; at >= 0; at--) {
+        if (apart && (part.text[at - 1] === key || part.text[at] === key)) continue;
         const text = part.text.slice(0, at) + key + part.text.slice(at);
         if (!tripleFree(text) || !groupAllowed(text)) continue;
         part.text = text;

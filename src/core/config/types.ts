@@ -71,6 +71,11 @@ export interface Settings {
   pairs: 'none' | 'own' | string[];
   extra: Record<Key, number>;
   feed: boolean;
+  /**
+   * Null, or: weigh each key by the practice it still owes. A key that owes nothing keeps this much
+   * of the neediest key's weight, so there are still words and moves to type.
+   */
+  owed: number | null;
   size: number;
   show: 'line' | 'phrase';
   sound: boolean;
@@ -152,4 +157,6 @@ export interface PhaseSettings {
 export interface Phase extends PhaseSettings {
   /** In order. `levels[0]` is level 1. */
   levels: Level[];
+  /** Laid over the level before the last for practice still owed once the last test is passed. */
+  filling: Step;
 }

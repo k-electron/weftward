@@ -49,6 +49,7 @@ defaults:
   pairs: none
   extra: {}
   feed: yes
+  owed: off
   # the screen
   show: line
   sound: yes
@@ -82,6 +83,18 @@ defaults:
   # moving on
   pass: { unslipped: old, runs: 1 }
   carry_after: 3
+
+# Practice still owed once the last level is passed. Laid over the level before it, whose screen and
+# pace it keeps; the cold start is unchanged. Keys are weighed by the clean presses they still owe.
+filling:
+  goal: none
+  # A key that owes nothing keeps this share of the neediest key's weight, for words and moves.
+  owed: 0.35
+  moves: { rock: 1, roll: 2, mirror: 2, cross: 2 }
+  read: 0.4
+  kinds: { nonsense: 2, word: 3, phrase: 2 }
+  longest: 5
+  extra: {}
 
 levels:
   1:
@@ -200,7 +213,8 @@ levels:
     goal: readable
     read: 0.85
     kinds: { nonsense: 2, word: 2, phrase: 6 }
-    extra: { a: 2 }
+    # ; is usually the key furthest behind on the practice total.
+    extra: { a: 2, ";": 1.3 }
     lines: [6, 6]
     sound: no
     step_in: 8

@@ -121,17 +121,25 @@ export function orderLine(
   if (settings.goal === 'mix-ups' && pairs.length === 0) pairs = neighbours(keys);
 
   const behind = settings.feed ? behindKeys(phase, keys, record) : new Set<Key>();
+  const owes = (key: Key) => Math.max(0, phase.total.presses - (record.keys[key]?.clean ?? 0));
+  // Nothing owed by any key leaves them all even.
+  const most = settings.owed === null ? 0 : Math.max(0, ...keys.map(owes));
   // The confused keys of a mix-up line get their share below, so `extra` is for the others.
   const confused = new Set(settings.goal === 'mix-ups' ? pairs.join('') : '');
   const weights: Record<Key, number> = {};
   const fed: string[] = [];
+  const due: string[] = [];
   for (const key of keys) {
     let weight = 1;
     if (settings.feed) {
       const state = stateOf(record, key);
       if (state !== 'solid') weight = phase.weights[state];
-      if (behind.has(key)) weight = Math.max(weight, phase.weights.behind);
+      if (behind.has(key) && most === 0) weight = Math.max(weight, phase.weights.behind);
       if (weight > 1) fed.push(spell(key));
+    }
+    if (most > 0) {
+      weight *= Math.max(settings.owed as number, owes(key) / most);
+      if (owes(key) > 0) due.push(spell(key));
     }
     if (!confused.has(key)) weight *= settings.extra[key] ?? 1;
     if (pairs.some((pair) => pair.includes(key))) weight *= phase.weights.pairs;
@@ -139,6 +147,7 @@ export function orderLine(
   }
   if (confused.size > 0) leanOnMixups(weights, confused, phase.mixupShare);
   if (fed.length > 0) why.push(`Extra presses for ${fed.join(', ')}`);
+  if (due.length > 0) why.push(`Practice still owed on ${due.join(', ')}`);
 
   return {
     order: {
@@ -153,6 +162,8 @@ export function orderLine(
       longest: settings.longest,
       goal: settings.goal,
       seed,
+      // A key that is owed a lot would otherwise end up in walls of its own.
+      mixed: most > 0,
     },
     why,
   };

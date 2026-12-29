@@ -169,12 +169,21 @@ describe('after the check, with practice still owed', () => {
     return record;
   }
 
-  it("is about the last isle, typed with the one before's settings", () => {
+  it('is about the last isle, played on the one before', () => {
     const run = start(owing());
     expect(run).toMatchObject({ isle: last, level: last - 1, mode: 'practice' });
     expect(run.requirements().find((r) => r.kind === 'total')?.missing).toEqual(['s']);
     const { summary } = typeAll(run);
     expect(summary).toMatchObject({ isle: last, level: last - 1, outcome: 'phase done' });
+  });
+
+  it('gives its presses to the key that still owes them, not to keys already there', () => {
+    const record = owing();
+    for (const [key, k] of Object.entries(record.keys))
+      k.clean = phase.total.presses + (key === ';' ? -200 : 20);
+    const after = typeAll(start(record)).record;
+    const gained = (key: string) => (after.keys[key]?.clean ?? 0) - (record.keys[key]?.clean ?? 0);
+    for (const paid of 'asdfjkl') expect(gained(';'), paid).toBeGreaterThan(2 * gained(paid));
   });
 
   it('leaves a replay picked by hand on the isle picked', () => {
