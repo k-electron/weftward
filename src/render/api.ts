@@ -5,7 +5,14 @@ import type { GameEvent, GameSave } from '../game/types.ts';
 export type StageScene =
   | { name: 'title' }
   /** The home isle in 3D, with what has been built, and the mended sky so far. */
-  | { name: 'homerow'; town: string[]; passed: number[]; level: number; worn: GameSave['worn'] }
+  | {
+      name: 'homerow';
+      town: string[];
+      passed: number[];
+      stars: Record<number, number>;
+      level: number;
+      worn: GameSave['worn'];
+    }
   /** A crossing to one isle. `mended` 0..1 is how much sky was already woven when it started. */
   | { name: 'crossing'; level: number; mended: number; worn: GameSave['worn']; seed: number }
   /** Dim, almost still cloth behind reading screens. */

@@ -70,6 +70,8 @@ export interface LearnerRecord {
   /** Runs done at the current level (for `runs: 2`). */
   runsAtLevel: number;
   passed: number[];
+  /** Best stars earned on each isle, 1 to 3. Missing = none yet. From typing only, never bought. */
+  stars: Record<number, number>;
   /** What travelled on unfinished. */
   loose: LooseEnd[];
   /** Level 10 passed, though practice may still be owed. */
@@ -287,6 +289,20 @@ export interface RunSummary {
   changes: { key: Key; from: KeyState; to: KeyState }[];
   newlyKept: Key[];
   nextLevel: number;
+  /** Stars on this level before and after the run. Practice runs can raise them too. */
+  stars: { before: number; after: number };
+  /** Set when the next level is still waiting for more stars. */
+  gate: StarGate | null;
+}
+
+/**
+ * Some levels open at a star total from the levels below. How it's made up is the learner's choice:
+ * a strong isle makes up for one that was only just enough. It never replaces the key checks.
+ */
+export interface StarGate {
+  level: number;
+  have: number;
+  need: number;
 }
 
 export interface Run {

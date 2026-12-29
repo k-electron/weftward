@@ -21,6 +21,16 @@ You are a new **hand** aboard the **_Weftward_**, a loom-shuttle the size of a b
 - **The Ten**: one named guardian moth per isle, a rogues' gallery in the shipyard. A guardian is tied to its isle by **knots**, and _the knots are the level's real test_. It leaves when the learner has shown the skill. No charm loosens a knot.
 - **Loose ends**: what travelled on unfinished. Tied off by isle 5 or isle 10.
 
+### Stars and gates
+
+Each isle can win back up to three stars, from typing alone. Your best counts, and replaying an isle can raise it.
+
+- **One:** you moved on, even with loose ends.
+- **Two:** every knot undone.
+- **Three:** every knot undone, and one crossing there was very clean (`fine` in the level file).
+
+Isle 5 and isle 10 open at a star **total** from the isles below. You choose where the stars come from, so a strong isle makes up for one that was only just enough. Stars can't stand in for the key checks at 5 and 10: every key still has to be solid there. Without that, a weak key hides behind strong ones.
+
 Later phases go up to the Top Row, down to the Undertow, and out to capitals, numbers and code. Keep keys, rows and isles as data.
 
 ## The loop
