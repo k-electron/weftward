@@ -1,7 +1,6 @@
-/** First launch: a name, hands on home, the promise about fingers, then straight to typing. */
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { importSave } from '../../app/storage.ts';
-import { audio, go, profile, stage, updateProfile } from '../../app/store.ts';
+/** First launch: hands on home, the promise about fingers, then straight to typing. */
+import { useEffect, useState } from 'preact/hooks';
+import { audio, go, stage, updateProfile } from '../../app/store.ts';
 import { TUTORIAL } from '../../content/tutorial.ts';
 import type { HelpCue, Key } from '../../core/types.ts';
 import { KeyHint } from '../components/KeyHint.tsx';
@@ -22,72 +21,17 @@ function Step({ id, small = false }: { id: string; small?: boolean }) {
   );
 }
 
-function Welcome({ next }: { next: (name: string) => void }) {
-  const name = useRef<HTMLInputElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  const file = useRef<HTMLInputElement>(null);
-  const [problem, setProblem] = useState('');
-  const carryOn = () => next(name.current?.value.trim() ?? '');
-
-  // Next first, so F, J and Space get past this page without ever landing in the name box.
+function Welcome({ next }: { next: () => void }) {
   useEffect(() => focusFirst(), []);
 
   return (
     <>
       <Step id="tut-welcome" />
-      <label class="name-field">
-        <span>
-          What should we call you? <span class="muted">(you can leave this empty)</span>
-        </span>
-        <input
-          ref={name}
-          class="field"
-          data-nav
-          placeholder="Press Enter when done"
-          maxLength={40}
-          autocomplete="off"
-          spellcheck={false}
-          defaultValue={profile.value?.name ?? ''}
-          onKeyDown={(e) => {
-            if (e.key !== 'Enter' && e.key !== 'Escape') return;
-            e.preventDefault();
-            e.stopPropagation();
-            button.current?.focus();
-          }}
-        />
-      </label>
       <div class="row">
-        <button
-          ref={button}
-          type="button"
-          class="btn btn-primary"
-          data-nav
-          data-nav-first
-          onClick={carryOn}
-        >
+        <button type="button" class="btn btn-primary" data-nav data-nav-first onClick={next}>
           Next
         </button>
-        <button type="button" class="btn" data-nav onClick={() => file.current?.click()}>
-          I have a saved game
-        </button>
-        <input
-          ref={file}
-          type="file"
-          accept="application/json,.json"
-          hidden
-          onChange={async (e) => {
-            const picked = e.currentTarget.files?.[0];
-            e.currentTarget.value = '';
-            if (!picked) return;
-            const failed = await importSave(picked);
-            setProblem(failed ?? '');
-            if (!failed && profile.value?.onboarded) go({ name: 'homerow' });
-          }}
-        />
       </div>
-      <p class="problem" role="alert">
-        {problem}
-      </p>
       <KeyHint back={false} />
     </>
   );
@@ -159,7 +103,7 @@ function Fingers({ next, previous }: { next: () => void; previous: () => void })
       <Step id="tut-waits" small />
       <div class="row">
         <button type="button" class="btn btn-primary" data-nav data-nav-first onClick={next}>
-          Cast off
+          Start typing
         </button>
         <button type="button" class="btn" data-nav data-nav-back onClick={previous}>
           Back
@@ -188,14 +132,7 @@ export function Onboarding() {
   return (
     <main class="screen onboard">
       <div class="panel onboard-card stack">
-        {page === 0 && (
-          <Welcome
-            next={(name) => {
-              updateProfile((p) => ({ ...p, name }));
-              setPage(1);
-            }}
-          />
-        )}
+        {page === 0 && <Welcome next={() => setPage(1)} />}
         {page === 1 && <HomeKeys next={() => setPage(2)} previous={() => setPage(0)} />}
         {page === 2 && <Fingers next={begin} previous={() => setPage(1)} />}
         <p class="onboard-dots" role="img" aria-label={`Step ${page + 1} of 3`}>

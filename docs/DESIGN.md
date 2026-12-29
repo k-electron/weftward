@@ -18,7 +18,7 @@ You are a new **hand** aboard the **_Weftward_**, a loom-shuttle the size of a b
 - **The Nine Strands**, one per key. F and J are the **Pins**, the two with a bump you can feel in the dark. D and K the Tall Pair, S and L the Ring-bound, A and ; the Small Hands, space the Common Thread. A strand is New, Settling, Solid or **Kept** (it held up on a later day).
 - **Bobbin**, a brass spool-bird who has crewed every shuttle since the first. Dry, kind, brief. The advisor.
 - **Moths**: nibblers, dusters, cocoons, lantern moths. They leave dust when a pull catches them. They don't hurt you. Missed ones fly off.
-- **The Ten**: one named guardian moth per isle, a rogues' gallery in the shipyard. A guardian is tied to its isle by **knots**, and _the knots are the level's real test_. It leaves when the learner has shown the skill. No charm loosens a knot.
+- **The Ten**: one named guardian moth per isle, a rogues' gallery in the shipyard. A guardian is tied to its isle by **knots**, and _the knots are the level's real test_. A knot comes loose the moment it is met and stays loose for that crossing. The guardian leaves only at the finish of a crossing that passes the isle (isle 10: when the phase is done), taking the moths still out, and their dust, with it. No charm loosens a knot.
 - **Loose ends**: what travelled on unfinished. Tied off by isle 5 or isle 10.
 
 ### Stars and gates
@@ -41,16 +41,18 @@ Later phases go up to the Top Row, down to the Undertow, and out to capitals, nu
 
 ### Scoring a line: Thread x Tension
 
-- Each clean letter: **+1 Thread**, and a needle flies at a moth.
+- Each letter or space with no miss: **+1 Thread**. A **clean** one (no help showing either) also sends a needle at a moth.
 - Each group typed with no miss: **+1 Tension** (it starts at 1).
 - A miss adds nothing. It takes nothing away.
 - End of the line, the **pull**: Thread x Tension = **Weave**. A band of the bare sky is woven in, and the weave sweeps up moths. Moths leave **dust**.
+- Each isle's cloth is worth a tenth more than the one before (x1 on isle 1, x1.9 on isle 10). That raises the Weave only: the moths don't feel it.
+- The best Weave from one crossing is kept for each isle.
 
 Both reset each line, so every line is a fresh hand.
 
 ### Charms
 
-Before a crossing and after lines 3 and 6, pick one of three charms. They last for the crossing and bend the scoring. Charms reward things worth practising (little fingers, the weakest key, clean groups, getting back fast), never speed. Dust unlocks more for the draft.
+Before a crossing and after lines 2 and 4, pick one of three charms (none in the first crossing). They last for the crossing and bend the scoring. Charms reward things worth practising (little fingers, the weakest key, clean groups, noticing a slip), never speed. **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Rarer and dearer charms are worth more. Dust unlocks more for the draft, and a draft skips what was just offered when it can.
 
 ### Spending dust, at Homerow
 

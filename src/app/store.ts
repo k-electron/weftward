@@ -47,7 +47,7 @@ export function go(next: Screen): void {
 }
 
 /** Screens that are only ever gone forward into. */
-const ONE_WAY: ReadonlySet<Screen['name']> = new Set(['onboarding', 'crossing', 'results']);
+const ONE_WAY: ReadonlySet<Screen['name']> = new Set(['onboarding', 'crossing']);
 
 /**
  * Back to where the player came from. Title and Homerow are as far back as it goes: false there,

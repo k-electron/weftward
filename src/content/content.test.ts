@@ -88,6 +88,31 @@ describe('content', () => {
     expect(card('check')).toContain(`${check?.pass.pace} words a minute`);
   });
 
+  it('keeps what every card says where it can be looked up again', () => {
+    const entryFor: Record<string, string> = {
+      'tut-welcome': 'glossary',
+      'tut-sit': 'start-sit',
+      'tut-hands': 'start-home',
+      'tut-fingers': 'q-fingers',
+      'tut-eyes': 'start-eyes',
+      'tut-waits': 'start-slips',
+      'tut-thread': 'cross-thread',
+      'tut-pull': 'cross-pull',
+      'tut-knots': 'cross-knots',
+      'tut-stars': 'cross-stars',
+      'tut-gate': 'cross-stars',
+      'tut-charms': 'cross-charms',
+      'tut-dust': 'market-never-easier',
+      'tut-loose': 'learn-loose',
+      'tut-kept': 'learn-sittings',
+      'tut-silent': 'start-slips',
+      'tut-pace': 'learn-no-timer',
+      'tut-check': 'learn-sittings',
+    };
+    const ids = new Set(BOOK.map((e) => e.id));
+    for (const step of TUTORIAL) expect(ids, step.id).toContain(entryFor[step.id]);
+  });
+
   it('tells the almanac reader when charms are dealt', () => {
     const [, ...later] = DRAFT_AFTER;
     const charms = BOOK.find((e) => e.id === 'cross-charms');

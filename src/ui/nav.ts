@@ -5,13 +5,20 @@
  * page wins, so what's under it can't be reached. `data-nav-first` gets focus when a scope appears.
  */
 import { audio, back } from '../app/store.ts';
+import { createQuietGate } from './quiet.ts';
 
 let quietUntil = 0;
 let off = false;
+const typed = createQuietGate();
 
 /** Ignore menu keys briefly, so the end of a typed line can't choose something by accident. */
 export function guardNav(ms = 450): void {
   quietUntil = performance.now() + ms;
+}
+
+/** Ignore letters and Space until the typing has stopped for a moment. */
+export function holdNav(): void {
+  typed.close(performance.now());
 }
 
 /** Turn menu keys off while the player is typing a line. */
@@ -47,6 +54,11 @@ function step(by: number): void {
 
 function onKey(e: KeyboardEvent): void {
   if (off || e.ctrlKey || e.metaKey || e.altKey) return;
+  // A printed character, Space included. Arrows, Enter and Esc are never part of a line.
+  if (e.key.length === 1 && typed.holds(performance.now())) {
+    e.preventDefault();
+    return;
+  }
   const el = document.activeElement as HTMLElement | null;
   const typing = el?.matches('input:not([type=range]):not([type=checkbox]), textarea') ?? false;
   if (typing && e.code !== 'Escape' && e.code !== 'Enter') return;

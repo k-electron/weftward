@@ -4,7 +4,6 @@ export type TutorialTrigger =
   | 'onboarding'
   | 'crossing1-line2'
   | 'crossing1-line3'
-  | 'crossing1-line4'
   | 'first-results'
   | 'first-stars'
   | 'first-gate'
@@ -28,7 +27,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-welcome',
     trigger: 'onboarding',
     title: 'Welcome aboard',
-    text: 'The sky is coming apart. Type a line to lay a thread. Lay enough and an isle comes home.',
+    text: 'The sky is coming apart. Each line you type stitches some back. A few lines make a crossing. Cross enough times and a lost isle, a floating island, comes home.',
   },
   {
     id: 'tut-sit',
@@ -64,25 +63,19 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-thread',
     trigger: 'crossing1-line2',
     title: 'Thread and tension',
-    text: 'Each letter or space you get right adds 1 Thread. Each group with no miss adds 1 Tension. A miss adds nothing and takes nothing away.',
-  },
-  {
-    id: 'tut-moths',
-    trigger: 'crossing1-line3',
-    title: 'Moths',
-    text: 'Moths only move when you type, so you have all the time you like. They cannot hurt you. Clean letters send needles their way.',
+    text: 'Thread counts each letter or space you get right. Tension goes up by 1 for every group of letters with no miss. A miss takes nothing away.',
   },
   {
     id: 'tut-pull',
-    trigger: 'crossing1-line4',
+    trigger: 'crossing1-line3',
     title: 'The pull',
-    text: 'At the end of a line, Thread times Tension makes Weave. That weaves a band of sky and sweeps up moths. Caught moths leave dust.',
+    text: 'At the end of a line, Thread times Tension makes Weave, your score. It mends a strip of sky and sweeps up moths. Caught moths leave Dust, which you can spend later. Moths cannot hurt you.',
   },
   {
     id: 'tut-knots',
     trigger: 'first-results',
     title: 'Knots and guardians',
-    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show. Untie them all and it leaves. "Keep going" just means not yet.',
+    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show, such as a key gone solid: right nearly every time. Untie them all and it leaves. "Keep going" means not yet.',
   },
   {
     id: 'tut-stars',
@@ -100,7 +93,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-charms',
     trigger: 'before-crossing2',
     title: 'Charms',
-    text: 'Pick one of three charms. It changes how you score for this crossing only. It never changes what you type. Press F or J to move, space to choose.',
+    text: 'A charm is a little rule that changes your score for this crossing only. Pick one of three. It never changes what you type. Press F or J to move, space to choose.',
   },
   {
     id: 'tut-dust',
@@ -144,3 +137,14 @@ export const TUTORIAL: readonly TutorialStep[] = [
 export function tutorialSteps(trigger: TutorialTrigger, seen: readonly string[]): TutorialStep[] {
   return TUTORIAL.filter((step) => step.trigger === trigger && !seen.includes(step.id));
 }
+
+/** What the play screen keeps to itself until the card that explains it has been shown. */
+export const explained = (seen: readonly string[]) => ({
+  /** Thread and Tension. */
+  loom: seen.includes('tut-thread'),
+  /** Weave and Dust. */
+  pull: seen.includes('tut-pull'),
+  knots: seen.includes('tut-knots'),
+});
+
+export type Explained = ReturnType<typeof explained>;

@@ -1,6 +1,8 @@
 /**
  * Thread x Tension. One line at a time: what each press earns, which charms fire, and the pull.
  * It only listens to the core's verdicts and never judges a press itself.
+ * The line's cloth is worth a little more on farther isles: that is in the Weave, not in what the
+ * pull does to the moths.
  */
 import type { Key, LinePart, LineScore, PressReply } from '../core/types.ts';
 import { charmById } from './charms.ts';
@@ -23,6 +25,8 @@ export interface LoomPress {
 export interface LoomPull {
   events: GameEvent[];
   weave: number;
+  /** The same before the isle's cloth is counted: what the pull throws at the moths. */
+  damage: number;
   /** What this line's dust is multiplied by. */
   dustTimes: number;
 }
@@ -47,7 +51,7 @@ function layOut(parts: LinePart[]): Group[] {
   });
 }
 
-export function createLoom(weakestKey: Key | null): Loom {
+export function createLoom(weakestKey: Key | null, cloth = 1): Loom {
   const state: LoomState = {
     thread: 0,
     tension: 1,
@@ -63,23 +67,25 @@ export function createLoom(weakestKey: Key | null): Loom {
   const clean = new Set<number>();
   /** Letters a moved hand was pressing for. They earn nothing and break nothing. */
   const moved = new Set<number>();
+  /** Missed letters got back to within two presses. */
+  const fixed = new Set<number>();
   const done = new Set<number>();
-  let helped = 0;
   let cleanGroups = 0;
+  /** Clean groups in a row just now, and the most in a row this line. */
+  let row = 0;
+  let longestRun = 0;
+  let firstGroupClean = false;
   let times = 1;
-  let firstLineClean = false;
   /** The letter being fought for, and presses made since it was missed. */
-  let slip: { index: number; presses: number; first: boolean } | null = null;
-  let slippedInGroup = false;
+  let slip: { index: number; presses: number } | null = null;
 
   const context = (more: Partial<HookContext> = {}): HookContext => ({
     state,
     weakestKey,
-    missesInLine: missed.size,
-    helpedInLine: helped,
     cleanGroups,
     groupsInLine: groups.length,
-    firstLineClean,
+    longestRun,
+    firstGroupClean,
     ...more,
   });
 
@@ -105,9 +111,7 @@ export function createLoom(weakestKey: Key | null): Loom {
   function miss(index: number) {
     if (missed.has(index)) return;
     missed.add(index);
-    const inGroup = groupAt(index) >= 0;
-    slip = { index, presses: 0, first: inGroup && !slippedInGroup };
-    if (inGroup) slippedInGroup = true;
+    slip = { index, presses: 0 };
   }
 
   function accept(index: number, key: Key, cleanLetter: boolean, out: LoomPress) {
@@ -115,8 +119,8 @@ export function createLoom(weakestKey: Key | null): Loom {
     const group = groups[g];
     if (slip?.index === index) {
       if (slip.presses <= 2) {
+        fixed.add(index);
         out.events.push({ type: 'recovered', index });
-        if (slip.first) fire('recover', context({ key, group: group?.part }), out.events);
       }
       slip = null;
     }
@@ -139,25 +143,29 @@ export function createLoom(weakestKey: Key | null): Loom {
           }),
           out.events,
         );
-      } else {
-        helped += 1;
       }
     }
     if (group && index === group.end && !done.has(g)) {
       done.add(g);
       const letters = Array.from({ length: group.part.text.length }, (_, i) => group.start + i);
-      const isClean = !letters.some((i) => missed.has(i));
+      const slips = letters.filter((i) => missed.has(i));
+      const isClean = slips.length === 0;
       if (isClean) {
-        cleanGroups += 1;
         state.tension += 1;
         out.volley = true;
       }
-      out.events.push({ type: 'group', index: g, clean: isClean, tension: state.tension });
       const cleanKeys = letters.filter((i) => clean.has(i)).map((i) => text[i] as Key);
-      // A group typed wholly with help showing still counts, but charms stay quiet.
-      if (isClean && cleanKeys.length > 0) {
-        fire('group', context({ group: group.part, groupIndex: g, cleanKeys }), out.events);
-      }
+      // Charms want every letter right first time with no help. A moved hand breaks nothing.
+      const own =
+        isClean && cleanKeys.length > 0 && letters.every((i) => clean.has(i) || moved.has(i));
+      if (own) cleanGroups += 1;
+      row = own ? row + 1 : 0;
+      longestRun = Math.max(longestRun, row);
+      if (g === 0) firstGroupClean = own;
+      out.events.push({ type: 'group', index: g, clean: isClean, tension: state.tension });
+      const ctx = context({ group: group.part, groupIndex: g, cleanKeys });
+      if (own) fire('group', ctx, out.events);
+      if (slips.length === 1 && fixed.has(slips[0] as number)) fire('mend', ctx, out.events);
     }
   }
 
@@ -173,12 +181,14 @@ export function createLoom(weakestKey: Key | null): Loom {
       missed.clear();
       clean.clear();
       moved.clear();
+      fixed.clear();
       done.clear();
-      helped = 0;
       cleanGroups = 0;
+      row = 0;
+      longestRun = 0;
+      firstGroupClean = false;
       times = 1;
       slip = null;
-      slippedInGroup = false;
     },
 
     handMoved(index) {
@@ -212,21 +222,21 @@ export function createLoom(weakestKey: Key | null): Loom {
       const ctx = context({ score });
       fire('line', ctx, events);
       const dustTimes = fire('dust', ctx, events).reduce((n, e) => n * (e.dustTimes ?? 1), 1);
-      const weave = Math.round(state.thread * state.tension * times);
-      const fullyClean = missed.size === 0;
+      const damage = Math.round(state.thread * state.tension * times);
+      const weave = Math.round(state.thread * state.tension * times * cloth);
       events.push({
         type: 'pull',
         thread: state.thread,
         tension: state.tension,
-        times,
+        times: times * cloth,
+        cloth,
         weave,
-        fullyClean,
+        fullyClean: missed.size === 0,
       });
-      if (state.line === 0) firstLineClean = fullyClean && helped === 0;
       state.weave += weave;
       state.bestLine = Math.max(state.bestLine, weave);
       state.line += 1;
-      return { events, weave, dustTimes };
+      return { events, weave, damage, dustTimes };
     },
 
     swarm() {

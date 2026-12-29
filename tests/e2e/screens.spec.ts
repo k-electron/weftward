@@ -1,6 +1,6 @@
 /** Every screen at a small and a large desktop size. Pictures are kept for a person to look over. */
 import type { Page } from '@playwright/test';
-import { choose, onboard, open, playCrossing, setOut } from './driver.ts';
+import { choose, onboard, open, pause, playCrossing, setOut } from './driver.ts';
 import { expect, test } from './fixtures.ts';
 import { plant, playedSave } from './seed.ts';
 
@@ -8,6 +8,25 @@ const SIZES = [
   { width: 1024, height: 640 },
   { width: 1440, height: 900 },
 ];
+
+/** Buttons the F, J and Space legend lies over, counting only the part its scroll box shows. */
+const underKeyHint = (page: Page): Promise<string[]> =>
+  page.evaluate(() => {
+    const hint = document.querySelector('.key-hint')?.getBoundingClientRect();
+    if (!hint) return [];
+    return [...document.querySelectorAll<HTMLElement>('button, input')].flatMap((el) => {
+      let { left, top, right, bottom } = el.getBoundingClientRect();
+      for (let box = el.parentElement; box; box = box.parentElement) {
+        if (getComputedStyle(box).overflowY === 'visible') continue;
+        const view = box.getBoundingClientRect();
+        top = Math.max(top, view.top);
+        bottom = Math.min(bottom, view.bottom);
+      }
+      const over =
+        left < hint.right && right > hint.left && top < Math.min(bottom, hint.bottom) - 1;
+      return over && bottom > hint.top + 1 ? [el.textContent ?? ''] : [];
+    });
+  });
 
 async function look(page: Page, name: string): Promise<void> {
   const layout = await page.evaluate(() => {
@@ -21,6 +40,7 @@ async function look(page: Page, name: string): Promise<void> {
     };
   });
   expect(layout, name).toEqual({ sideways: false, covered: false, offPage: false });
+  expect(await underKeyHint(page), name).toEqual([]);
   await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
 }
 
@@ -47,6 +67,9 @@ for (const viewport of SIZES) {
       );
       await open(page, url);
       await visit(page, /^Settings$/, 'settings');
+      await visit(page, /^Erase everything$/, 'erase');
+      expect(await page.locator('.veil').boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+      await choose(page, /^Keep my progress$/);
       await page.keyboard.press('Escape');
       await visit(page, /^Almanac$/, 'almanac');
       await page.keyboard.press('Escape');
@@ -64,8 +87,7 @@ for (const viewport of SIZES) {
       await look(page, 'draft');
       await playCrossing(page, { stopAfter: 1, accuracy: 0.9 });
       await look(page, 'crossing');
-      await page.keyboard.press('Escape');
-      await page.getByRole('heading', { name: 'Paused' }).waitFor();
+      await pause(page);
       await look(page, 'paused');
       await visit(page, /^Open the almanac$/, 'almanac-from-pause');
       await page.keyboard.press('Escape');

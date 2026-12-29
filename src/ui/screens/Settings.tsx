@@ -133,7 +133,7 @@ function NameRow({ name }: { name: string }) {
       <span class="setting-name">
         Your name
         <span class="setting-note">
-          {editing ? 'Enter to keep it, Esc to leave it' : name || 'Not set'}
+          {editing ? 'Enter to keep it, Esc to leave it' : name || 'You can leave this empty'}
         </span>
       </span>
       {editing ? (

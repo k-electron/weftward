@@ -1,5 +1,6 @@
 /** The keys as the crossing screen hands them to the core. */
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { TUTORIAL } from '../content/tutorial.ts';
 import { KEYS } from '../core/layout.ts';
 import { newRecord } from '../core/learner/record.ts';
 import type { LearnerRecord } from '../core/types.ts';
@@ -40,7 +41,7 @@ function press(code: string): void {
 const codeOf = (char: string) => KEYS[char]?.code as string;
 
 /** A first crossing, so no charms are offered, by someone who knows every key. */
-function open(change: Partial<LearnerRecord> = {}): Session {
+function open(change: Partial<LearnerRecord> = {}, tips = TUTORIAL.map((s) => s.id)): Session {
   const learner = { ...newRecord(), level: 5, sitting: 1, lastPressAt: clock.now() - 1000 };
   learner.stars = { 1: 2, 2: 2, 3: 2, 4: 2 };
   for (const key of Object.values(learner.keys)) {
@@ -48,7 +49,11 @@ function open(change: Partial<LearnerRecord> = {}): Session {
     Object.assign(key, { last: known, sittingFirst: known, solid: true, judged: 40, clean: 40 });
   }
   const fresh = newProfile(0, { reduceMotion: false, highContrast: false });
-  profile.value = { ...fresh, learner: { ...learner, ...change } };
+  profile.value = {
+    ...fresh,
+    learner: { ...learner, ...change },
+    game: { ...fresh.game, tips },
+  };
   session = startSession();
   return session;
 }
@@ -114,5 +119,59 @@ describe('the crossing screen', () => {
     const { learner } = profile.value as NonNullable<typeof profile.value>;
     expect(learner.sitting).toBe(2);
     expect(Math.abs(learner.lastPressAt - clock.now())).toBeLessThan(1000);
+  });
+
+  it('counts a card as read only once it is put away, and keys typed on do not do that', () => {
+    const { view } = open({}, []);
+    const tips = () => profile.value?.game.tips ?? [];
+    home();
+    const first = view.value.text;
+    expect(view.value.explained).toMatchObject({ loom: false, pull: false, knots: false });
+    for (const char of first) press(codeOf(char));
+    vi.advanceTimersByTime(1000);
+    // Between lines: the finished line stays up under the card.
+    expect(view.value).toMatchObject({ phase: 'card', text: first, cursor: first.length });
+    expect(view.value.explained.loom).toBe(true);
+
+    // Still typing, 300 ms apart.
+    for (const code of ['KeyF', 'KeyJ', 'Space']) press(code);
+    expect(view.value.phase).toBe('card');
+    expect(tips()).not.toContain('tut-thread');
+
+    vi.advanceTimersByTime(700);
+    press('Space');
+    expect(view.value).toMatchObject({ phase: 'typing', cursor: 0, tip: null });
+    expect(view.value.text).not.toBe(first);
+    expect(tips()).toContain('tut-thread');
+  });
+
+  it('puts a card up before the F and J prompt, which F and J do not clear', () => {
+    const { view } = open({ level: 8 }, []);
+    const tips = () => profile.value?.game.tips ?? [];
+    vi.advanceTimersByTime(700);
+    home();
+    expect(view.value.phase).toBe('card');
+    expect(tips()).not.toContain('tut-silent');
+
+    vi.advanceTimersByTime(700);
+    press('Space');
+    expect(view.value).toMatchObject({ phase: 'ready', tip: null });
+    expect(tips()).toContain('tut-silent');
+  });
+
+  it('shows at most two cards in a crossing', () => {
+    const session = open({}, []);
+    const { view } = session;
+    home();
+    let shown = 0;
+    for (let line = 0; line < 6 && view.value.phase !== 'ending'; line++) {
+      for (const char of view.value.text) press(codeOf(char));
+      vi.advanceTimersByTime(1000);
+      if (view.value.phase !== 'card') continue;
+      shown++;
+      session.carryOn();
+    }
+    expect(shown).toBe(2);
+    expect(view.value.explained).toMatchObject({ loom: true, pull: true });
   });
 });

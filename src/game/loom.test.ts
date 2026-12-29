@@ -110,6 +110,19 @@ describe('the loom', () => {
     expect(recovered('slow')).toHaveLength(0);
   });
 
+  it('is worth more on a farther isle, without hitting the moths any harder', () => {
+    const pull = (cloth: number) => {
+      const loom = createLoom(null, cloth);
+      loom.lineStart([{ text: 'fj', kind: 'any' }], 'fj');
+      loom.press(reply({ cursor: 1 }), 'f', 'f');
+      loom.press(reply({ cursor: 2 }), 'j', 'j');
+      const { weave, damage } = loom.lineEnd(score);
+      return [weave, damage];
+    };
+    expect(pull(1)).toEqual([4, 4]);
+    expect(pull(1.5)).toEqual([6, 4]);
+  });
+
   it('starts every line fresh', () => {
     const { lines } = weave([], (i, line) => (line === 0 && i === 0 ? 'miss' : 'clean'));
     expect(lines[1]).toEqual(weave([]).lines[1]);
@@ -148,8 +161,26 @@ describe('charms', () => {
     }
   });
 
-  it('never make a miss or a wait for help worth it', () => {
-    const sets = [all, ...all.map((id) => [id])];
+  it('pay for a line with a rough group in it, when enough of the rest is clean', () => {
+    // One miss in "ads": 'fj' clean, then 'lk;j', 'f', 'asdfa', 'jkl' in a row.
+    const rough = (i: number): How => (i === 3 ? 'miss' : 'clean');
+    const bare = weave([], rough).lines[0]?.weave as number;
+    const times = (id: CharmId) => (weave([id], rough).lines[0]?.weave as number) / bare;
+    expect(times('whole-cloth')).toBeCloseTo(1.5);
+    expect(times('unbroken-bolt')).toBeCloseTo(3);
+    expect(times('fresh-morning')).toBeCloseTo(2);
+  });
+
+  it('keep the Tension of a group whose one slip was fixed at once, and only then', () => {
+    const tension = (how: (i: number) => How) => weave(['menders-knot'], how).lines[0]?.tension;
+    expect(tension((i) => (i === 3 ? 'miss' : 'clean'))).toBe(7);
+    expect(tension((i) => (i === 3 ? 'slow' : 'clean'))).toBe(6);
+    expect(tension((i) => (i === 3 || i === 4 ? 'miss' : 'clean'))).toBe(6);
+  });
+
+  it('never make a miss or a wait for help worth it, alone or in pairs', () => {
+    const pairs = all.flatMap((a, i) => all.slice(i + 1).map((b) => [a, b]));
+    const sets = [all, ...all.map((id) => [id]), ...pairs];
     for (const charms of sets) {
       for (const realMiss of [-1, 0, 7]) {
         const base = (i: number, line: number): How =>

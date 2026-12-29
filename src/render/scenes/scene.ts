@@ -23,5 +23,6 @@ export interface Scene {
   update(dt: number, time: number, shake: { x: number; y: number }): void;
   handle?(events: readonly GameEvent[]): void;
   focus?(level: number | null): void;
+  shipyard?(look: { preview: string | null } | null): void;
   destroy(): void;
 }

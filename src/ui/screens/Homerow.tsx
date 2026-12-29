@@ -233,7 +233,8 @@ export function Homerow() {
           </p>
           <p class="route-progress">
             <span>
-              {progress.solid} of 9 keys solid, {progress.kept} kept
+              {progress.solid} of 9 keys solid
+              {progress.kept > 0 && `, ${progress.kept} kept`}
             </span>
             <span class="route-practice">
               Practice {progress.part}%

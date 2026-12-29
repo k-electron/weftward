@@ -426,7 +426,12 @@ export function CleanChart({ runs }: { runs: readonly RunLog[] }) {
       width={LINE.w}
       height={LINE.h}
       marks={pointMarks(points, x, (p) => `${percent(p.clean)} clean`)}
-      empty={points.length === 0 && 'Your first crossing puts the first dot here.'}
+      empty={
+        points.length === 0 &&
+        (runs.length === 0
+          ? 'Your first crossing puts the first dot here.'
+          : 'No dot yet. A crossing gets one when most of it is typed without help.')
+      }
       table={{
         head: ['Crossing', 'Isle', 'Sitting', 'Clean', 'Kind'],
         rows: points.map((p, i) => [

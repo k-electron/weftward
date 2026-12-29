@@ -8,6 +8,8 @@ import {
   buyTown,
   FINISHES,
   newGameSave,
+  nextToBuy,
+  readIsleBest,
   TOWN,
   wear,
 } from './shop.ts';
@@ -50,8 +52,29 @@ describe('the shop', () => {
     expect(wear(buyFinish(save, 'sail-weld', []), 'sail-weld').worn.sail).toBe('sail-weld');
   });
 
-  it('banks a crossing', () => {
-    const save = bankCrossing(newGameSave(), { dust: 9, weave: 50, bestLine: 20, felled: 4 });
+  it('banks a crossing, keeping the best weave to each isle', () => {
+    const haul = { dust: 9, weave: 50, bestLine: 20, felled: 4, level: 2 };
+    let save = bankCrossing(newGameSave(), haul);
     expect(save).toMatchObject({ dust: 9, dustEver: 9, bestWeave: 50, felled: 4, crossings: 1 });
+    save = bankCrossing(save, { ...haul, weave: 30 });
+    save = bankCrossing(save, { ...haul, weave: 40, level: 3 });
+    expect(save.isleBest).toEqual({ 2: 50, 3: 40 });
+    expect(readIsleBest(JSON.parse(JSON.stringify(save.isleBest)))).toEqual(save.isleBest);
+    expect(readIsleBest({ 2: 'lots', x: 4 })).toEqual({});
+  });
+
+  it('names the cheapest thing still to buy, and how far off it is', () => {
+    const save = { ...newGameSave(), dust: 20 };
+    expect(nextToBuy(save, [])).toMatchObject({ id: 'neat-ends', cost: 50, short: 30 });
+    expect(nextToBuy({ ...save, dust: 99 }, [])).toMatchObject({ short: 0 });
+    const owned = {
+      ...save,
+      charmsKnown: CHARMS.map((c) => c.id),
+      town: TOWN.map((t) => t.id).filter((id) => id !== 'bell'),
+      finishes: FINISHES.map((f) => f.id),
+    };
+    // The bell waits for isle 3.
+    expect(nextToBuy(owned, [])).toBeNull();
+    expect(nextToBuy(owned, [3])).toMatchObject({ id: 'bell', shelf: 'town' });
   });
 });

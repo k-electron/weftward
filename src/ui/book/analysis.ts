@@ -122,6 +122,19 @@ export interface Confusion {
   of: number;
 }
 
+/** A key still counted as solid that has missed a lot lately: the roughest one, or null. */
+export function roughKey(record: LearnerRecord): { key: Key; right: number; of: number } | null {
+  const of = BARS.settling;
+  const rough = ALL.flatMap((key) => {
+    const rec = record.keys[key];
+    const recent = rec?.solid ? rec.last.slice(-of) : [];
+    const right = recent.filter(Boolean).length;
+    // As many misses as would put the solid bar out of reach.
+    return recent.length === of && of - right > BARS.of - BARS.solid ? [{ key, right, of }] : [];
+  });
+  return rough.sort((a, b) => a.right - b.right)[0] ?? null;
+}
+
 /** Wrong key for asked key over each key's last 20, the same window the core judges by. */
 export function confusions(record: LearnerRecord): Confusion[] {
   return keyStats(record)

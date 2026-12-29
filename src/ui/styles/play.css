@@ -55,13 +55,24 @@
 .title-screen .key-hint {
   margin-top: auto;
 }
+.quiet-link {
+  margin-top: var(--s4);
+  padding: var(--s1) var(--s2);
+  border: 0;
+  background: none;
+  color: var(--linen-dim);
+  font: inherit;
+  font-size: 0.85em;
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 /* ------------------------------------------------------------ onboarding */
 
 .onboard {
   display: grid;
   place-items: center;
-  padding-block: var(--s5);
+  padding-block: var(--s5) var(--s7);
 }
 .onboard-card {
   width: min(42rem, 100%);
@@ -75,26 +86,6 @@
 .onboard-step .heading {
   font-size: 1.05em;
   margin-bottom: var(--s1);
-}
-.name-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-}
-.name-field input {
-  max-width: 20rem;
-  padding: var(--s2) var(--s3);
-  border: 1.5px solid #efe6d266;
-  border-radius: var(--radius);
-  background: var(--indigo);
-  color: var(--linen);
-  font: 400 1.1em var(--font-ui);
-}
-.problem:empty {
-  display: none;
-}
-.problem {
-  color: var(--madder-soft);
 }
 .onboard-hands {
   width: min(100%, 30rem);
@@ -504,6 +495,29 @@
 .ready h2 {
   font: 600 2.2em / 1.2 var(--font-title);
 }
+.intro-line {
+  font-weight: 700;
+}
+
+/* A tutorial card: where the eyes are, under the line, never over it. */
+.lesson {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--line-y) + 44px * var(--text-scale));
+  left: 50%;
+  translate: -50% 0;
+  width: min(34rem, calc(100vw - 2 * var(--s5)));
+  padding: var(--s3) var(--s5) var(--s4);
+  text-align: center;
+  text-shadow: none;
+}
+.lesson h3 {
+  color: var(--weld);
+  font-size: 1em;
+}
+.lesson .btn {
+  margin-top: var(--s2);
+}
 
 .hands .keycap {
   fill: var(--walnut);
@@ -548,6 +562,16 @@
 .hands .lit .bump {
   stroke: var(--indigo);
 }
+.hands .not .keycap {
+  fill: none;
+  stroke: var(--linen-dim);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.hands .not text {
+  fill: var(--linen-dim);
+  font: 400 14px var(--font-ui);
+}
 .hands .done .keycap {
   fill: #2f4f45;
   stroke: var(--verdigris-soft);
@@ -568,6 +592,22 @@
   fill: var(--weld);
   stroke: var(--linen);
   stroke-width: 3;
+}
+.finger-not {
+  fill: none;
+  stroke: var(--linen-dim);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+/* Higher than the keys' own letters, whose colour and size these override. */
+.hands .finger-lit text,
+.hands .finger-not text {
+  stroke: none;
+  fill: var(--indigo);
+  font-size: 18px;
+}
+.hands .finger-not text {
+  fill: var(--linen-dim);
 }
 
 /* ------------------------------------------------------------ corner, hints, overlays */

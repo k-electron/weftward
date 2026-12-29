@@ -71,6 +71,9 @@ interface Hook extends State {
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+/** A little more than the quiet the game waits for before a menu or card takes keys. */
+const settle = () => sleep(700);
+
 export const read = (page: Page): Promise<State> =>
   page.evaluate(() => {
     const h = (window as unknown as { __weftward: State }).__weftward;
@@ -91,15 +94,22 @@ export async function inCrossing(page: Page): Promise<void> {
   );
 }
 
-/** Pauses and leaves for Homerow, from a line or from a draft. */
-export async function leaveCrossing(page: Page): Promise<void> {
-  const leave = page.getByRole('button', { name: 'Leave for Homerow' });
+/** Pauses, and waits until the menu listens. */
+export async function pause(page: Page): Promise<void> {
+  const paused = page.getByRole('heading', { name: 'Paused' });
   // A draft ignores menu keys briefly, so the first Esc may not be taken.
-  for (let i = 0; i < 20 && !(await leave.isVisible()); i++) {
+  for (let i = 0; i < 20 && !(await paused.isVisible()); i++) {
     await page.keyboard.press('Escape');
     await sleep(150);
   }
+  await settle();
+}
+
+/** Pauses and leaves for Homerow, from a line or from a draft. */
+export async function leaveCrossing(page: Page): Promise<void> {
+  await pause(page);
   await choose(page, /^Leave for Homerow$/);
+  await page.keyboard.press('Space');
   await onScreen(page, 'homerow');
 }
 
@@ -188,18 +198,11 @@ async function spaceTo(page: Page, screen: string): Promise<void> {
   await onScreen(page, screen);
 }
 
-/** Title to the first crossing: Begin, an optional name, F J Space, Cast off. */
-export async function onboard(page: Page, name = ''): Promise<void> {
+/** Title to the first crossing: Begin, Next, F J Space, Next, Start typing. */
+export async function onboard(page: Page): Promise<void> {
   await choose(page, /^Begin$/);
   await onScreen(page, 'onboarding');
   await page.locator('button.btn-primary:focus').waitFor();
-  if (name) {
-    // F moves back to the name box; Enter in the box hands the focus back to Next.
-    await page.keyboard.press('KeyF');
-    await page.locator('.name-field input:focus').waitFor();
-    await page.keyboard.type(name);
-    await page.keyboard.press('Enter');
-  }
   await choose(page, /^Next$/);
   await page.locator('.onboard-hands').waitFor();
   // The screen starts listening a moment after it is drawn. Until then F only moves the focus,
@@ -212,7 +215,7 @@ export async function onboard(page: Page, name = ''): Promise<void> {
   for (const code of ['KeyJ', 'Space']) await page.keyboard.press(code);
   await page.getByText('That is home').waitFor();
   await choose(page, /^Next$/);
-  await choose(page, /^Cast off$/);
+  await choose(page, /^Start typing$/);
   await inCrossing(page);
 }
 
@@ -251,7 +254,7 @@ export const savedProfile = <T = Record<string, unknown>>(page: Page): Promise<T
   ) as Promise<T>;
 
 async function note(page: Page, said: string[]): Promise<void> {
-  const texts = await page.locator('.play .corner, .play .message').allInnerTexts();
+  const texts = await page.locator('.play .corner, .play .lesson, .play .message').allInnerTexts();
   for (const text of texts) {
     const flat = text.replace(/\s+/g, ' ').trim();
     if (flat && !said.includes(flat)) said.push(flat);
@@ -335,9 +338,14 @@ export async function playCrossing(page: Page, options: PlayOptions = {}): Promi
       await press('j');
     } else if (state.phase === 'draft') {
       log.drafts.push(await takeCharm(page, charm));
-    } else if (state.phase === 'paused') {
+    } else if (state.phase === 'card') {
+      await note(page, log.said);
+      await settle();
       await page.keyboard.press('Space');
-      await sleep(100);
+      await sleep(50);
+    } else if (state.phase === 'paused') {
+      await settle();
+      await page.keyboard.press('Space');
     } else if (state.phase === 'typing') {
       counted = false;
       const want = line.charAt(state.cursor);

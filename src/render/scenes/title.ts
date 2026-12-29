@@ -1,9 +1,10 @@
 /** The Weftward weaving slowly across a torn sky, leaving the left and middle for the title. */
+import { Container3D } from '@pixi/3d';
 import { Container } from 'pixi.js';
 import { yarn } from '../fx/rope.ts';
 import { type Frame, worldPerPx } from '../layout.ts';
 import { rng } from '../math.ts';
-import { buildIsle } from '../models/isle.ts';
+import { buildLandmarkIsle } from '../models/landmarks.ts';
 import { createMoths } from '../models/moths.ts';
 import { buildShuttle } from '../models/shuttle.ts';
 import { DYE } from '../palette.ts';
@@ -28,10 +29,15 @@ export function createTitleScene(env: Env): Scene {
     thread: [DYE.weld, DYE.linen],
   });
   const isles = [
-    { x: 0.83, y: 0.2, r: 62, mesh: world.mesh(buildIsle(8, 'far'), 'wood') },
-    { x: 0.945, y: 0.42, r: 30, mesh: world.mesh(buildIsle(5, 'far'), 'wood') },
-    { x: 0.085, y: 0.14, r: 24, mesh: world.mesh(buildIsle(9, 'far'), 'wood') },
-  ];
+    { level: 8, x: 0.83, y: 0.23, r: 62 },
+    { level: 3, x: 0.935, y: 0.45, r: 32 },
+    { level: 4, x: 0.085, y: 0.14, r: 24 },
+  ].map(({ level, ...spot }) => {
+    const model = buildLandmarkIsle(level, 'far');
+    const body = new Container3D();
+    body.addChild(world.mesh(model.solid, 'wood'), world.mesh(model.glow, 'glow'));
+    return { ...spot, body };
+  });
   const moths = createMoths(world, () => {});
   moths.spawn(
     Array.from({ length: 7 }, (_, i) => ({
@@ -45,7 +51,7 @@ export function createTitleScene(env: Env): Scene {
       z: 0.45 + rand() * 0.55,
     })),
   );
-  world.view.root.addChild(shuttle.node, moths.node, ...isles.map((i) => i.mesh));
+  world.view.root.addChild(shuttle.node, moths.node, ...isles.map((i) => i.body));
 
   const threads = WEFT.map((color, i) => {
     const thread = yarn(textures.thread, i % 2 ? 3.4 : 5, color, 40);
@@ -96,9 +102,13 @@ export function createTitleScene(env: Env): Scene {
       }
       for (const [i, isle] of isles.entries()) {
         const bob = Math.sin(t * 0.4 + i * 2) * 6 * u;
-        isle.mesh.position.copyFrom(world.at(isle.x * w, isle.y * h + bob, 17, frame));
-        isle.mesh.scale.set(isle.r * u * worldPerPx(17, h));
-        isle.mesh.rotation.set(0.28, i * 2 + t * 0.03, Math.sin(t * 0.3 + i) * 0.1);
+        isle.body.position.copyFrom(world.at(isle.x * w, isle.y * h + bob, 17, frame));
+        isle.body.scale.set(isle.r * u * worldPerPx(17, h));
+        isle.body.rotation.set(
+          0.26,
+          Math.sin(t * 0.06 + i * 2) * 0.4,
+          Math.sin(t * 0.3 + i) * 0.08,
+        );
       }
       moths.update(dt, t * 0.16, frame);
     },

@@ -10,12 +10,19 @@ export interface Town {
   solid: MeshBuilder;
   /** Lit windows and lamps: drawn unlit so they glow. */
   glow: MeshBuilder;
+  /** Where the windows and lamps are. */
+  lamps: V3[];
 }
 
 const WARM = 0xffcf73;
 
 function ground(x: number, z: number): number {
   return 0.075 * Math.max(0, 1 - x * x - (z / 0.62) ** 2);
+}
+
+function pane(t: Town, size: V3, color: number, place: { at: V3 }): void {
+  t.glow.box(size, color, place);
+  t.lamps.push(place.at);
 }
 
 function gable(t: Town, at: V3, w: number, h: number, d: number, wall: number, roof: number): void {
@@ -56,7 +63,7 @@ function gable(t: Town, at: V3, w: number, h: number, d: number, wall: number, r
 
 function door(t: Town, x: number, y: number, z: number, lit: boolean): void {
   t.solid.box([0.028, 0.048, 0.008], DYE.walnut, { at: [x, y + 0.024, z] });
-  if (lit) t.glow.box([0.02, 0.022, 0.008], WARM, { at: [x, y + 0.072, z] });
+  if (lit) pane(t, [0.02, 0.022, 0.008], WARM, { at: [x, y + 0.072, z] });
 }
 
 /** The eight houses. F and J carry the bump you can feel in the dark. */
@@ -82,7 +89,7 @@ function houses(t: Town): void {
     const h = tall[i] as number;
     gable(t, [x, y, z], w, h, 0.12, walls[i] as number, roofs[i] as number);
     door(t, x - 0.014, y, z + 0.062, true);
-    t.glow.box([0.022, 0.022, 0.008], WARM, { at: [x + 0.026, y + h * 0.66, z + 0.062] });
+    pane(t, [0.022, 0.022, 0.008], WARM, { at: [x + 0.026, y + h * 0.66, z + 0.062] });
     if (i === 3 || i === 4) {
       t.solid.box([0.02, 0.07, 0.02], DYE.walnut, { at: [x + 0.03, y + h + 0.05, z] });
       t.solid.ball([0.022, 0.016, 0.022], DYE.weld, { at: [x + 0.03, y + h + 0.092, z] }, 6);
@@ -143,7 +150,7 @@ function common(t: Town): void {
   );
   for (let k = -5; k <= 5; k++) {
     if (k % 2 === 0) door(t, k * 0.06, y, z + 0.057, false);
-    else t.glow.box([0.024, 0.02, 0.008], WARM, { at: [k * 0.06, y + 0.03, z + 0.057] });
+    else pane(t, [0.024, 0.02, 0.008], WARM, { at: [k * 0.06, y + 0.03, z + 0.057] });
   }
 }
 
@@ -195,6 +202,7 @@ const PIECES: Record<string, (t: Town) => void> = {
       { at: [x, y + 0.2, z] },
     );
     t.glow.ball([0.022, 0.026, 0.022], 0xffdc8a, { at: [x, y + 0.182, z] }, 7);
+    t.lamps.push([x, y + 0.182, z]);
   },
   well(t) {
     const [x, z] = [-0.77, 0.07];
@@ -382,7 +390,7 @@ const PIECES: Record<string, (t: Town) => void> = {
       DYE.oak,
       { at: [x, y + 0.03, z + 0.055] },
     );
-    t.glow.box([0.062, 0.056, 0.01], WARM, { at: [x, y + 0.085, z + 0.112] });
+    pane(t, [0.062, 0.056, 0.01], WARM, { at: [x, y + 0.085, z + 0.112] });
     t.solid.box([0.006, 0.06, 0.006], DYE.walnut, { at: [x, y + 0.085, z + 0.119] });
     t.solid.box([0.066, 0.006, 0.006], DYE.walnut, { at: [x, y + 0.085, z + 0.119] });
   },
@@ -391,7 +399,7 @@ const PIECES: Record<string, (t: Town) => void> = {
     const y = ground(x, z);
     gable(t, [x, y, z], 0.2, 0.11, 0.12, 0xd9c9a6, 0x8f4a3a);
     for (let k = -1; k <= 1; k++)
-      t.glow.box([0.032, 0.038, 0.008], WARM, { at: [x + k * 0.058, y + 0.065, z + 0.064] });
+      pane(t, [0.032, 0.038, 0.008], WARM, { at: [x + k * 0.058, y + 0.065, z + 0.064] });
     t.solid.box([0.02, 0.07, 0.02], DYE.oakDark, { at: [x, y + 0.27, z] });
     t.solid.ball([0.022, 0.022, 0.022], DYE.brass, { at: [x, y + 0.315, z] }, 6);
   },
@@ -421,6 +429,7 @@ const PIECES: Record<string, (t: Town) => void> = {
       0xffe39a,
       { at: [x, y + 0.325, z] },
     );
+    t.lamps.push([x, y + 0.355, z]);
     t.solid.lathe(
       [
         [0.056, 0],
@@ -471,7 +480,7 @@ function cairn(t: Town, i: number): void {
 }
 
 export function buildTown(built: readonly string[]): Town {
-  const t: Town = { solid: meshBuilder(), glow: meshBuilder() };
+  const t: Town = { solid: meshBuilder(), glow: meshBuilder(), lamps: [] };
   const rand = rng(21);
   houses(t);
   common(t);

@@ -28,6 +28,8 @@ export interface Swarm {
   needle(): MothFell[];
   volley(): MothFell[];
   pull(weave: number): MothFell[];
+  /** Every moth still out, all at once. */
+  sweep(): MothFell[];
   /** One beat closer. Returns the ids of those that flew off. */
   beat(): number[];
 }
@@ -50,7 +52,7 @@ export function createSwarm(seed: number): Swarm {
     moths,
 
     spawn(presses, line, extra) {
-      const count = Math.round(presses * (0.45 + 0.08 * line) * (1 + extra));
+      const count = Math.round(presses * (0.4 + 0.07 * line) * (1 + extra));
       const wave = Array.from({ length: count }, (): Moth => {
         const kind = rng.weighted(KINDS, (k) => MOTHS[k].weight);
         const hp = Math.round(MOTHS[kind].hp + MOTHS[kind].perLine * line);
@@ -93,6 +95,10 @@ export function createSwarm(seed: number): Swarm {
         hurt(moth, hit, felled);
       }
       return felled;
+    },
+
+    sweep() {
+      return moths.splice(0).map((m) => ({ id: m.id, dust: m.dust }));
     },
 
     beat() {

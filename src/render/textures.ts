@@ -8,6 +8,8 @@ export interface Textures {
   /** A soft fleck of dust. */
   mote: Texture;
   knot: Texture;
+  /** A soft round pool of light. */
+  glow: Texture;
   destroy(): void;
 }
 
@@ -63,11 +65,15 @@ export function createTextures(renderer: Renderer): Textures {
   }
   knot.circle(16, 16, 4.5).fill(0xf6e2a4).circle(16, 16, 4.5).stroke({ color: 0x3a2a18, width: 1 });
 
+  const glow = new Graphics();
+  for (let i = 16; i >= 1; i--) glow.circle(32, 32, i * 2).fill({ color: 0xffffff, alpha: 0.075 });
+
   const textures = {
     thread: bake(renderer, thread, 48, 8),
     needle: bake(renderer, needle, 44, 6),
     mote: bake(renderer, mote, 16, 16),
     knot: bake(renderer, knot, 32, 32),
+    glow: bake(renderer, glow, 64, 64),
   };
   return {
     ...textures,

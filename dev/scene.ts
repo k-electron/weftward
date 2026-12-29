@@ -1,6 +1,7 @@
 /**
  * Dev only: drives the stage with made-up events. Not part of the build.
  * URL: ?scene=crossing|homerow|title|quiet&level=1&mended=0.2&shot=1
+ * Also: &passed=1,2 (homerow), &finale, &still (reduced motion), &dye=<finish id>.
  */
 import type { Settings } from '../src/app/profile.ts';
 import type { Requirement } from '../src/core/types.ts';
@@ -44,6 +45,7 @@ const scenes: Record<string, StageScene> = {
     level: passed.length + 1,
     worn,
     stars: Object.fromEntries(passed.map((p, i) => [p, ((i + 2) % 3) + 1])),
+    finale: params.has('finale'),
   },
   crossing: {
     name: 'crossing',
@@ -180,6 +182,19 @@ const actions: Record<string, () => void> = {
   },
 };
 let focus = 0;
+let shipyard = false;
+actions.shipyard = () => {
+  shipyard = !shipyard;
+  stage.shipyard?.(shipyard ? { preview: params.get('dye') } : null);
+};
+actions.portraits = async () => {
+  for (let i = 1; i <= 10; i++) {
+    const img = new Image(120);
+    img.src = (await stage.portrait?.(i)) ?? '';
+    img.style.cssText = `position:fixed;top:40px;left:${(i - 1) * 124}px`;
+    document.body.appendChild(img);
+  }
+};
 actions['focus isle'] = () => {
   focus = (focus % 10) + 1;
   stage.focusIsle(focus);

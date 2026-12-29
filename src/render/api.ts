@@ -3,6 +3,11 @@ import type { Settings } from '../app/profile.ts';
 import type { Requirement } from '../core/types.ts';
 import type { GameEvent, GameSave } from '../game/types.ts';
 
+/** How long the guardian's farewell takes, from `guardianLeaves` to the finished cloth. */
+export const LEAVE_MS = 3200;
+/** How long the finale takes before it settles and holds. */
+export const FINALE_MS = 8000;
+
 export type StageScene =
   | { name: 'title' }
   /** The home isle in 3D, with what has been built, and the mended sky so far. */
@@ -13,6 +18,8 @@ export type StageScene =
       stars: Record<number, number>;
       level: number;
       worn: GameSave['worn'];
+      /** Phase 1 is done: the ten patches light one after another (FINALE_MS), then hold. */
+      finale?: boolean;
     }
   /** A crossing to one isle. `mended` 0..1 is how much sky was already woven when it started. */
   | {
@@ -36,5 +43,12 @@ export interface StageApi {
   configure(settings: Settings): void;
   /** Isle highlighted on the map, 1..10, or null. */
   focusIsle(level: number | null): void;
+  /**
+   * On the 'homerow' scene: bring the Weftward large into the space right of the shipyard panel,
+   * wearing the finish `preview` (a finish id) if given. Null puts her back at her mooring.
+   */
+  shipyard?(look: { preview: string | null } | null): void;
+  /** A guardian's picture as a PNG data URL (transparent ground), or null without a canvas. */
+  portrait?(level: number): Promise<string | null>;
   destroy(): void;
 }

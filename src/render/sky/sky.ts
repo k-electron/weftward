@@ -13,6 +13,7 @@ import {
   Sprite,
   UniformGroup,
 } from 'pixi.js';
+import { type Dyes, PLAIN_DYES } from '../dyes.ts';
 import { GLSL_FRAGMENT, GLSL_VERTEX, MARGIN, PATCHES, WGSL } from './shader.ts';
 
 export const SkyMode = { crossing: 0, torn: 1, isles: 2, cloth: 3 } as const;
@@ -20,26 +21,39 @@ export const SkyMode = { crossing: 0, torn: 1, isles: 2, cloth: 3 } as const;
 /** The stars and dye wash drift so slowly that ten steps a second look the same as sixty. */
 const TIME_STEP = 0.1;
 
+function writeDye(into: Float32Array, at: number, hex: number, w: number): void {
+  into[at] = ((hex >> 16) & 255) / 255;
+  into[at + 1] = ((hex >> 8) & 255) / 255;
+  into[at + 2] = (hex & 255) / 255;
+  into[at + 3] = w;
+}
+
 export interface Sky {
   readonly node: Sprite;
   /** Write these freely; `flush` redraws what they changed. */
   readonly u: {
     /** top px, height px, progress 0..1, opacity */
     uBand: Float32Array;
-    /** centre y px, half height px, strength */
+    /** centre y px, half height px, strength, how far bright dyes are capped under words */
     uCalm: Float32Array;
     /** centre x, y, radius x, radius y */
     uTear: Float32Array;
     /** x, y, radius, strength */
     uGlow: Float32Array;
-    /** per patch: x, y, radius, how woven 0..1 */
+    /** per patch: centre x, y, extra light, how woven 0..1 */
     uPatch: Float32Array;
+    /** how far the whole sky has faded in at once, 0..1 */
+    uWhole: number;
     uFell: number;
     uMode: number;
     uTime: number;
     uDim: number;
     uLight: number;
   };
+  /** The dyes of the cloth, and how strongly they tint the bare sky (0 leaves it plain). */
+  dye(dyes: Dyes, tint: number): void;
+  /** The dyes of one patch; `gilt` 0..1 turns its joins gold. */
+  patchDye(index: number, dyes: Dyes, gilt?: number): void;
   /** Call after the renderer's size or resolution changes. */
   resize(w: number, h: number): void;
   /** Back to a plain sky before a scene sets it up. */
@@ -61,12 +75,17 @@ export function createSky(renderer: Renderer): Sky {
     uCalm: { value: vec(4), type: 'vec4<f32>' },
     uTear: { value: vec(4), type: 'vec4<f32>' },
     uGlow: { value: vec(4), type: 'vec4<f32>' },
+    uDyeA: { value: vec(4), type: 'vec4<f32>' },
+    uDyeB: { value: vec(4), type: 'vec4<f32>' },
     uPatch: { value: vec(4 * PATCHES), type: 'vec4<f32>', size: PATCHES },
+    uPatchA: { value: vec(4 * PATCHES), type: 'vec4<f32>', size: PATCHES },
+    uPatchB: { value: vec(4 * PATCHES), type: 'vec4<f32>', size: PATCHES },
     uFell: { value: 0, type: 'f32' },
     uMode: { value: 0, type: 'f32' },
     uTime: { value: 0, type: 'f32' },
     uDim: { value: 1, type: 'f32' },
     uLight: { value: 1, type: 'f32' },
+    uWhole: { value: 0, type: 'f32' },
   });
   const geometry = new Geometry({
     attributes: {
@@ -92,7 +111,14 @@ export function createSky(renderer: Renderer): Sky {
   // The quad is positioned in the shader, so Pixi must not cull it by its 1x1 bounds.
   mesh.cullable = false;
 
-  const u = uniforms.uniforms as unknown as Sky['u'] & { uRes: Float32Array; uRect: Float32Array };
+  const u = uniforms.uniforms as unknown as Sky['u'] & {
+    uRes: Float32Array;
+    uRect: Float32Array;
+    uDyeA: Float32Array;
+    uDyeB: Float32Array;
+    uPatchA: Float32Array;
+    uPatchB: Float32Array;
+  };
   const node = new Sprite();
   node.blendMode = 'none';
   let texture: RenderTexture | null = null;
@@ -106,6 +132,11 @@ export function createSky(renderer: Renderer): Sky {
     tear: vec(4),
     glow: vec(4),
     patch: vec(4 * PATCHES),
+    dyeA: vec(4),
+    dyeB: vec(4),
+    patchA: vec(4 * PATCHES),
+    patchB: vec(4 * PATCHES),
+    whole: 0,
     fell: 0,
     mode: 0,
     time: 0,
@@ -113,13 +144,19 @@ export function createSky(renderer: Renderer): Sky {
     light: 1,
   };
 
-  /** Whether any value is further than `px` from what was drawn; every `share`th is 0..1. */
+  /** Whether any value is further than `px` from what was drawn; those from `share` on are 0..1. */
   function moved(now: Float32Array, was: Float32Array, px: number, share = 3): boolean {
     for (let i = 0; i < now.length; i++) {
-      const limit = i % 4 === share && px > 0 ? 0.004 : px;
+      const limit = i % 4 >= share && px > 0 ? 0.004 : px;
       if (Math.abs((now[i] as number) - (was[i] as number)) > limit) return true;
     }
     return false;
+  }
+
+  /** Whether every patch is woven, so no bare sky is left to drift. */
+  function mended(): boolean {
+    for (let i = 3; i < u.uPatch.length; i += 4) if ((u.uPatch[i] as number) < 1) return false;
+    return true;
   }
 
   let left = 0;
@@ -146,8 +183,14 @@ export function createSky(renderer: Renderer): Sky {
       u.uMode !== drawn.mode ||
       u.uLight !== drawn.light ||
       Math.abs(u.uDim - drawn.dim) > 0.002 ||
+      Math.abs(u.uWhole - drawn.whole) > 0.004 ||
       moved(u.uTear, drawn.tear, 0.5) ||
-      moved(u.uPatch, drawn.patch, 0.5);
+      moved(u.uDyeA, drawn.dyeA, 0) ||
+      moved(u.uDyeB, drawn.dyeB, 0) ||
+      moved(u.uPatchA, drawn.patchA, 0) ||
+      moved(u.uPatchB, drawn.patchB, 0) ||
+      // The light and the weaving of a patch are 0..1, its place is px.
+      moved(u.uPatch, drawn.patch, 0.5, 2);
 
     if (moved(u.uBand, drawn.band, 0)) {
       for (const b of [drawn.band, u.uBand]) {
@@ -159,7 +202,13 @@ export function createSky(renderer: Renderer): Sky {
     if (moved(u.uCalm, drawn.calm, 0.5, 2)) {
       for (const c of [drawn.calm, u.uCalm]) {
         const reach = (c[1] as number) * 2.4;
-        if ((c[2] as number) > 0) rows((c[0] as number) - reach, (c[0] as number) + reach);
+        if ((c[2] as number) > 0) {
+          // The help and "Esc pause" are capped all the way down.
+          rows(
+            (c[0] as number) - reach,
+            (c[3] as number) > 0 ? h + MARGIN : (c[0] as number) + reach,
+          );
+        }
       }
       drawn.calm.set(u.uCalm);
     }
@@ -175,7 +224,8 @@ export function createSky(renderer: Renderer): Sky {
       drawn.fell = u.uFell;
     }
     // Only bare sky moves with time: all of it where torn, else what is above the fell.
-    if (u.uMode !== SkyMode.cloth && Math.abs(u.uTime - drawn.time) >= TIME_STEP) {
+    const bare = u.uMode !== SkyMode.cloth && !(u.uMode === SkyMode.isles && mended());
+    if (bare && Math.abs(u.uTime - drawn.time) >= TIME_STEP) {
       rows(-MARGIN, u.uMode === SkyMode.torn ? h + MARGIN : u.uFell + 40 * s);
       drawn.time = u.uTime;
     }
@@ -183,6 +233,11 @@ export function createSky(renderer: Renderer): Sky {
       rows(-MARGIN, h + MARGIN);
       drawn.tear.set(u.uTear);
       drawn.patch.set(u.uPatch);
+      drawn.dyeA.set(u.uDyeA);
+      drawn.dyeB.set(u.uDyeB);
+      drawn.patchA.set(u.uPatchA);
+      drawn.patchB.set(u.uPatchB);
+      drawn.whole = u.uWhole;
       drawn.mode = u.uMode;
       drawn.light = u.uLight;
       drawn.dim = u.uDim;
@@ -194,6 +249,14 @@ export function createSky(renderer: Renderer): Sky {
   return {
     node,
     u,
+    dye({ main, second }, tint) {
+      writeDye(u.uDyeA, 0, main, tint);
+      writeDye(u.uDyeB, 0, second, 0);
+    },
+    patchDye(index, { main, second }, gilt = 0) {
+      writeDye(u.uPatchA, index * 4, main, gilt);
+      writeDye(u.uPatchB, index * 4, second, 0);
+    },
     resize(w, h) {
       const { resolution } = renderer;
       const same = texture?.source.resolution === resolution && u.uRes[0] === w && u.uRes[1] === h;
@@ -219,6 +282,9 @@ export function createSky(renderer: Renderer): Sky {
       u.uCalm.fill(0);
       u.uGlow.fill(0);
       u.uPatch.fill(0);
+      u.uWhole = 0;
+      writeDye(u.uDyeA, 0, PLAIN_DYES.main, 0);
+      writeDye(u.uDyeB, 0, PLAIN_DYES.second, 0);
       u.uFell = u.uRes[1] as number;
       u.uDim = 1;
     },

@@ -30,6 +30,7 @@ export const SKILL_LEVEL = {
 export const BARS = {
   solid: PHASE.bars.solid,
   settling: PHASE.bars.settling,
+  slipped: PHASE.bars.slipped,
   of: PHASE.bars.of,
   total: PHASE.total.presses,
   /** Moves, mix-ups and noticing are judged on their last ten and pass at eight. */

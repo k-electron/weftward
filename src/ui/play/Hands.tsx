@@ -1,6 +1,7 @@
 /** A home row and two simple hands. Used for help, for finding home, and in onboarding. */
-import { fingerLabel, HOME, KEYS } from '../../core/layout.ts';
+import { HOME, KEYS } from '../../core/layout.ts';
 import type { HelpCue, Key } from '../../core/types.ts';
+import { notLabel } from './helpView.ts';
 
 const WIDTH = 640;
 const PITCH = 58;
@@ -18,12 +19,21 @@ const HAND =
 const THUMB = 'M253 150q2 14 19 22l14 10a12 12 0 0 1-14 20l-34-18q0-20 15-34z';
 const MIRRORED = `translate(${WIDTH} 0) scale(-1 1)`;
 
-/** The part of a finger above the knuckle, for lighting up. */
-function Finger({ k }: { k: Key }) {
-  const { col, finger } = info(k);
+/** The part of a finger above the knuckle: lit, or outlined for the key not wanted. */
+function Finger({ k, lit, lettered }: { k: Key; lit: boolean; lettered: boolean }) {
+  const { col, finger, label } = info(k);
   const x = centre(col);
   const y = (TIP_Y[finger] ?? 70) + 20;
-  return <path class="finger-lit" d={`M${x - 18} 138V${y}a18 18 0 0 1 36 0V138q-18 12-36 0z`} />;
+  return (
+    <g class={lit ? 'finger-lit' : 'finger-not'}>
+      <path d={`M${x - 18} 138V${y}a18 18 0 0 1 36 0V138q-18 12-36 0z`} />
+      {lettered && (
+        <text x={x} y={y + 22}>
+          {label}
+        </text>
+      )}
+    </g>
+  );
 }
 
 export interface HandsProps {
@@ -32,9 +42,11 @@ export interface HandsProps {
   keys?: boolean;
   /** Keys already tried, marked with a tick. */
   done?: readonly Key[];
+  /** A key that is mixed up with the lit one: outlined, never lit. */
+  not?: Key | null;
 }
 
-export function Hands({ cues, keys = false, done = [] }: HandsProps) {
+export function Hands({ cues, keys = false, done = [], not = null }: HandsProps) {
   const showKeys = keys || cues.some((c) => c.show === 'finger and key');
   const litKeys = new Set(
     cues.filter((c) => keys || c.show === 'finger and key').map((c) => c.key),
@@ -58,12 +70,12 @@ export function Hands({ cues, keys = false, done = [] }: HandsProps) {
         {HOME.map((k) => {
           const { col, label, bump } = info(k);
           const x = centre(col);
-          const state = done.includes(k) ? 'done' : litKeys.has(k) ? 'lit' : '';
+          const state = done.includes(k) ? 'done' : litKeys.has(k) ? 'lit' : k === not ? 'not' : '';
           return (
             <g key={k} class={`key ${state}`}>
               <rect class="keycap" x={x - KEY_W / 2} y={4} width={KEY_W} height={48} rx={8} />
               <text x={x} y={33}>
-                {label}
+                {k === not ? notLabel(k) : label}
               </text>
               {bump && <path class="bump" d={`M${x - 9} 43 h18`} />}
               {done.includes(k) && <path class="tick" d={`M${x + 10} 12 l4 4 l8 -9`} />}
@@ -82,8 +94,9 @@ export function Hands({ cues, keys = false, done = [] }: HandsProps) {
       </g>
       <path class="hand" d={HAND} />
       <path class="hand" d={HAND} transform={MIRRORED} />
-      {HOME.filter((k) => litFingers.has(k)).map((k) => (
-        <Finger key={k} k={k} />
+      {HOME.filter((k) => litFingers.has(k) || k === not).map((k) => (
+        // With two keys in play each finger carries its letter.
+        <Finger key={k} k={k} lit={litFingers.has(k)} lettered={not !== null} />
       ))}
       {space && (
         <>
@@ -93,15 +106,4 @@ export function Hands({ cues, keys = false, done = [] }: HandsProps) {
       )}
     </svg>
   );
-}
-
-/** "Left ring finger", with the key only when the cue may show it. */
-export function cueCaption(cues: readonly HelpCue[]): string {
-  return cues
-    .map((c) => {
-      const finger = c.key === ' ' ? 'Either thumb' : `${fingerLabel(c.key)} finger`;
-      if (c.show !== 'finger and key') return finger;
-      return `${info(c.key).label}: ${finger.toLowerCase()}`;
-    })
-    .join('   ·   ');
 }

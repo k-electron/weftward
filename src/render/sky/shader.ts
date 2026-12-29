@@ -4,10 +4,10 @@
  * The same maths twice (WGSL for WebGPU, GLSL for WebGL): change both together.
  *
  * Modes: 0 crossing (cloth below the fell line), 1 torn (cloth with a hole in it),
- * 2 isles (fell line plus woven patches), 3 cloth everywhere.
+ * 2 isles (fell line plus a patchwork, one patch for each isle that is home), 3 cloth everywhere.
  */
 
-export const PATCHES = 12;
+export const PATCHES = 10;
 /** Extra px drawn past each edge, so the picture can shake without showing a gap. */
 export const MARGIN = 12;
 /** Size of one warp/weft crossing, px at a 900 px tall window. */
@@ -23,12 +23,17 @@ struct Sky {
   uCalm: vec4<f32>,
   uTear: vec4<f32>,
   uGlow: vec4<f32>,
+  uDyeA: vec4<f32>,
+  uDyeB: vec4<f32>,
   uPatch: array<vec4<f32>, ${PATCHES}>,
+  uPatchA: array<vec4<f32>, ${PATCHES}>,
+  uPatchB: array<vec4<f32>, ${PATCHES}>,
   uFell: f32,
   uMode: f32,
   uTime: f32,
   uDim: f32,
   uLight: f32,
+  uWhole: f32,
 }
 
 @group(0) @binding(0) var<uniform> sky: Sky;
@@ -67,14 +72,15 @@ fn fbm(p: vec2<f32>) -> f32 {
   return noise(p) * 0.55 + noise(p * 2.03 + 17.0) * 0.3 + noise(p * 4.1 + 5.0) * 0.15;
 }
 
-// Bare sky: gradient, dye wash, cross-stitch stars and the loose warp.
+// Bare sky: gradient, dye wash, cross-stitch stars and the loose warp, tinted by dyeA.a.
 fn bare(p: vec2<f32>, s: f32) -> vec3<f32> {
   let v = p.y / sky.uRes.y;
+  let tint = sky.uDyeA.a;
   var col = mix(vec3<f32>(0.043, 0.063, 0.125), vec3<f32>(0.094, 0.133, 0.251), smoothstep(0.0, 0.9, v));
+  col = mix(col, sky.uDyeA.rgb * 0.27, tint * (0.5 - 0.22 * v));
   let wash = fbm(p * vec2<f32>(0.0022, 0.0046) / s + vec2<f32>(sky.uTime * 0.004, 0.0));
-  col = col + vec3<f32>(0.05, 0.105, 0.14) * smoothstep(0.45, 0.85, wash);
-  col = col + vec3<f32>(0.055, 0.02, 0.05) * smoothstep(0.55, 0.9, fbm(p * 0.003 / s + 40.0));
-
+  col = col + mix(vec3<f32>(0.05, 0.105, 0.14), sky.uDyeA.rgb * 0.26, tint) * smoothstep(0.45, 0.85, wash);
+  col = col + mix(vec3<f32>(0.055, 0.02, 0.05), sky.uDyeB.rgb * 0.13, tint) * smoothstep(0.55, 0.9, fbm(p * 0.003 / s + 40.0));
   let cell = floor(p / (46.0 * s));
   let h = hash(cell + 3.1);
   if (h > 0.83) {
@@ -109,15 +115,17 @@ fn bare(p: vec2<f32>, s: f32) -> vec3<f32> {
   return mix(col, thread, cov * (0.15 + 0.07 * hi));
 }
 
-// The mended sky is a picture in thread: night blue above, paler towards the horizon, with woven
-// clouds and stars, and one border along the bottom like any good tapestry.
-fn dyeAt(i: f32, j: f32, x: f32, y: f32, s: f32) -> vec3<f32> {
+// The mended sky is a picture in thread in a pair of dyes: deeper above, fuller towards the
+// horizon, with woven clouds and stars, and one border along the bottom like any good tapestry.
+fn dyeAt(i: f32, j: f32, x: f32, y: f32, s: f32, a: vec3<f32>, b: vec3<f32>, tint: f32) -> vec3<f32> {
   let h = y / sky.uRes.y;
-  var col = mix(vec3<f32>(0.13, 0.17, 0.33), vec3<f32>(0.25, 0.43, 0.59), smoothstep(0.05, 0.85, h + (noise(vec2<f32>(j * 0.17, 2.0)) - 0.5) * 0.35));
+  let night = vec3<f32>(0.09, 0.11, 0.23);
+  let low = mix(a, night, 0.2);
+  var col = mix(mix(night, a, 0.36), low, smoothstep(0.05, 0.85, h + (noise(vec2<f32>(j * 0.17, 2.0)) - 0.5) * 0.35));
   let swirl = fbm(vec2<f32>(i * 0.055 + sin(j * 0.11) * 0.9, j * 0.15));
-  if (swirl > 0.6) { col = mix(col, vec3<f32>(0.43, 0.6, 0.71), 0.45); }
-  if (swirl > 0.7) { col = mix(col, vec3<f32>(0.78, 0.76, 0.69), 0.4); }
-  if (swirl < 0.3) { col = mix(col, vec3<f32>(0.28, 0.19, 0.36), 0.45); }
+  if (swirl > 0.6) { col = mix(col, mix(a, b, 0.4), 0.45); }
+  if (swirl > 0.7) { col = mix(col, b, 0.4); }
+  if (swirl < 0.3) { col = mix(col, mix(a, vec3<f32>(0.28, 0.12, 0.34), 0.62), 0.45); }
   let cell = floor(vec2<f32>(i, j) / 15.0);
   let pick = hash(cell + 7.7);
   if (pick > 0.6 && h < 0.82) {
@@ -133,9 +141,9 @@ fn dyeAt(i: f32, j: f32, x: f32, y: f32, s: f32) -> vec3<f32> {
   if (row == 0.0 || row == 6.0) { col = vec3<f32>(0.6, 0.28, 0.22); }
   if (row >= 1.0 && row <= 5.0) {
     let d = abs((i % 10.0) - 5.0) + abs(row - 3.0);
-    col = vec3<f32>(0.15, 0.2, 0.36);
-    if (d <= 1.0) { col = vec3<f32>(0.76, 0.6, 0.3); }
-    else if (d == 2.0) { col = vec3<f32>(0.32, 0.55, 0.46); }
+    col = mix(vec3<f32>(0.15, 0.2, 0.36), a * 0.36, tint);
+    if (d <= 1.0) { col = mix(vec3<f32>(0.76, 0.6, 0.3), b, tint); }
+    else if (d == 2.0) { col = mix(vec3<f32>(0.32, 0.55, 0.46), a, tint); }
   }
   // Hand dyed: every pass of the shuttle took the colour a little differently.
   let lot = noise(vec2<f32>(x * 0.004 / s + j * 5.3, j * 0.37));
@@ -178,6 +186,29 @@ fn weave(p: vec2<f32>, s: f32, dye: vec3<f32>) -> vec3<f32> {
   return col;
 }
 
+// The two nearest patches of the patchwork: (nearest, next, distance to each). Warped by noise,
+// so the joins wander like hand-cut cloth.
+fn nearestPatches(p: vec2<f32>, s: f32) -> vec4<f32> {
+  let q = p + (vec2<f32>(noise(p * 0.011 / s + 3.0), noise(p * 0.011 / s + 31.0)) - 0.5) * 58.0 * s
+    + (vec2<f32>(noise(p * 0.047 / s), noise(p * 0.047 / s + 9.0)) - 0.5) * 16.0 * s;
+  var n = vec4<f32>(0.0, 0.0, 1e9, 1e9);
+  for (var k = 0; k < ${PATCHES}; k = k + 1) {
+    let d = length((q - sky.uPatch[k].xy) * vec2<f32>(1.2, 1.0));
+    if (d < n.z) { n = vec4<f32>(f32(k), n.x, d, n.z); }
+    else if (d < n.w) { n.y = f32(k); n.w = d; }
+  }
+  return n;
+}
+
+// Whether a patch has been woven this far out from its isle yet.
+fn patchDone(p: vec2<f32>, s: f32, k: i32, d: f32) -> bool {
+  let w = sky.uPatch[k].w;
+  if (w >= 1.0) { return true; }
+  if (w <= 0.0) { return false; }
+  let row = floor(p.y / (${PITCH_Y}.0 * s));
+  return d / (sky.uRes.y * 0.85) + (hash(vec2<f32>(row, f32(k))) - 0.5) * 0.1 < w * w * 1.05;
+}
+
 // 1 cloth, 0.5 a single loose weft thread past the edge, 0 bare. Edges follow the threads: the
 // shape is sampled once per weft row, shifted a little per row, so threads stick out as they would.
 fn woven(p: vec2<f32>, s: f32) -> f32 {
@@ -200,19 +231,54 @@ fn woven(p: vec2<f32>, s: f32) -> f32 {
   var w = 0.0;
   if (p.y >= sky.uFell + ragged - 16.0 * s && noise(vec2<f32>(p.x * 0.012 / s + j * 7.0, j)) > 0.6) { w = 0.5; }
   if (mode == 2) {
-    for (var k = 0; k < ${PATCHES}; k = k + 1) {
-      let patchAt = sky.uPatch[k];
-      let near = length((q - patchAt.xy) * vec2<f32>(1.0, 1.3)) / patchAt.z;
-      // The ragged edge reaches no further than this, so most of the sky skips the noise.
-      if (patchAt.w > 0.0 && near < patchAt.w + 0.75) {
-        let d = near + (fbm(q * 0.022 / s + f32(k) * 9.0) - 0.5) * 0.8;
-        let reach = patchAt.w - d;
-        if (reach >= 0.0) { return 1.0; }
-        if (reach > -0.34 * hash(vec2<f32>(j, f32(k)))) { w = 0.5; }
-      }
-    }
+    let n = nearestPatches(vec2<f32>(q.x, p.y), s);
+    if (patchDone(p, s, i32(n.x), n.z)) { return 1.0; }
+    // A few loose ends reach over from a mended neighbour.
+    if (n.w - n.z < 30.0 * s * hash(vec2<f32>(j, n.x)) && patchDone(p, s, i32(n.y), n.w)) { w = 0.5; }
   }
   return w;
+}
+
+// The mended sky at p, in whichever dyes belong there.
+fn clothAt(p: vec2<f32>, s: f32, loose: bool) -> vec3<f32> {
+  let pitch = vec2<f32>(${PITCH_X}.0, ${PITCH_Y}.0) * s;
+  let mode = i32(sky.uMode);
+  var a = sky.uDyeA.rgb;
+  var b = sky.uDyeB.rgb;
+  var tint = sky.uDyeA.a;
+  var light = 0.0;
+  var seam = 0.0;
+  var gilt = 0.0;
+  if (mode == 2 && p.y < sky.uFell - 14.0 * s) {
+    let n = nearestPatches(p, s);
+    var k = i32(n.x);
+    if (loose) { k = i32(n.y); }
+    a = sky.uPatchA[k].rgb;
+    b = sky.uPatchB[k].rgb;
+    tint = 1.0;
+    light = sky.uPatch[k].z;
+    gilt = sky.uPatchA[k].a;
+    // Where two mended patches meet, they are joined with a running stitch.
+    let both = (sky.uPatch[i32(n.x)].w >= 1.0 && sky.uPatch[i32(n.y)].w >= 1.0) || sky.uWhole > 0.0;
+    if (both && n.w - n.z < 7.0 * s) { seam = 1.0; }
+  }
+  var cloth = weave(p, s, dyeAt(floor(p.x / pitch.x), floor(p.y / pitch.y), p.x, p.y, s, a, b, tint));
+  // Folds in the hanging cloth, lit from the upper left.
+  let fold = fbm(p * vec2<f32>(0.0035, 0.0016) / s + 3.0);
+  cloth = cloth * (0.62 + 0.62 * fold) * (1.0 + light);
+  if (mode == 0 || mode == 2) {
+    let depth = clamp((p.y - sky.uFell) / (sky.uRes.y - sky.uFell + 1.0), 0.0, 1.0);
+    cloth = cloth * (1.12 - 0.34 * depth);
+    // The fell: the newest rows catch the light.
+    cloth = cloth * (1.0 + 0.2 * (1.0 - smoothstep(0.0, 34.0 * s, abs(p.y - sky.uFell))));
+  }
+  if (mode == 2 && p.y < sky.uFell - 30.0 * s) { cloth = cloth * 0.74; }
+  if (seam > 0.0) {
+    let dash = step(0.42, fract((p.x * 0.7 + p.y) / (15.0 * s)));
+    let thread = mix(vec3<f32>(0.82, 0.77, 0.66), vec3<f32>(0.95, 0.76, 0.34), gilt);
+    cloth = mix(cloth * 0.45, thread, dash * (0.62 + 0.3 * gilt));
+  }
+  return cloth;
 }
 
 @fragment
@@ -227,49 +293,46 @@ fn mainFrag(@location(0) px: vec2<f32>) -> @location(0) vec4<f32> {
   let loose = w > 0.25 && w < 0.75 && abs(fract(p.y / pitch.y) - 0.5) < 0.26;
   if (w > 0.75 || loose) {
     clothy = 1.0;
-    var cloth = weave(p, s, dyeAt(floor(p.x / pitch.x), floor(p.y / pitch.y), p.x, p.y, s));
-    // Folds in the hanging cloth, lit from the upper left.
-    let fold = fbm(p * vec2<f32>(0.0035, 0.0016) / s + 3.0);
-    cloth = cloth * (0.62 + 0.62 * fold);
-    if (i32(sky.uMode) == 0 || i32(sky.uMode) == 2) {
-      let depth = clamp((p.y - sky.uFell) / (sky.uRes.y - sky.uFell + 1.0), 0.0, 1.0);
-      cloth = cloth * (1.12 - 0.34 * depth);
-    }
-    if (i32(sky.uMode) == 0 || i32(sky.uMode) == 2) {
-      // The fell: the newest rows catch the light.
-      cloth = cloth * (1.0 + 0.4 * (1.0 - smoothstep(0.0, 34.0 * s, abs(p.y - sky.uFell))));
-    }
-    if (i32(sky.uMode) == 2 && p.y < sky.uFell - 30.0 * s) { cloth = cloth * 0.64; }
-    col = cloth;
+    col = clothAt(p, s, loose);
   } else {
     // The cloth throws a little shadow onto the threads above its edge.
     col = bare(p, s) * (1.0 - 0.14 * step(0.75, woven(p + vec2<f32>(0.0, 6.0 * s), s)));
+    // The whole sky fading in at once, for players who would rather nothing moved.
+    if (sky.uWhole > 0.0) {
+      col = mix(col, clothAt(p, s, false), sky.uWhole);
+      clothy = sky.uWhole;
+    }
   }
 
   var justWoven = 0.0;
-  // The pull: a band of new weft, laid thread by thread and alternating like a shuttle.
+  // The pull: one band of new weft, filled from the left, row on row.
   let by = p.y - sky.uBand.x;
-  if (sky.uBand.w > 0.0 && by >= 0.0 && by < sky.uBand.y) {
-    let row = floor(by / pitch.y);
-    let rows = max(1.0, floor(sky.uBand.y / pitch.y));
-    let order = (rows - 1.0 - row) / rows;
-    let t = clamp(sky.uBand.z * 1.75 - order * 0.75, 0.0, 1.0);
-    let head = (1.0 - (1.0 - t) * (1.0 - t)) * (sky.uRes.x + 80.0) - 40.0;
-    var x = p.x;
-    if (i32(row) % 2 == 1) { x = sky.uRes.x - p.x; }
-    x = x + (noise(vec2<f32>(row * 4.0, p.x * 0.01)) - 0.5) * 26.0;
-    if (x < head) {
-      var dye = mix(vec3<f32>(0.2, 0.36, 0.52), vec3<f32>(0.34, 0.52, 0.66), hash(vec2<f32>(row, 3.0)));
-      let h = hash(vec2<f32>(row, 41.0));
-      if (h > 0.8) { dye = vec3<f32>(0.66, 0.53, 0.29); }
-      else if (h > 0.68) { dye = vec3<f32>(0.31, 0.54, 0.45); }
-      let fresh = 1.0 - smoothstep(0.0, 260.0 * s, head - x);
-      // A shade darker in the row the letters sit on, so the next line can be read at once.
-      let ink = 1.0 - 0.34 * (1.0 - smoothstep(20.0 * s, 44.0 * s, abs(p.y - sky.uCalm.x)));
-      let band = weave(p, s, dye * (1.0 + 0.25 * fresh)) * ink;
-      let tip = sky.uLight * fresh * fresh * fresh * step(t, 0.999);
-      col = mix(col, band + vec3<f32>(0.5, 0.4, 0.18) * tip, sky.uBand.w);
-      justWoven = sky.uBand.w;
+  if (sky.uBand.w > 0.0 && by > -6.0 * s && by < sky.uBand.y + 6.0 * s) {
+    let rows = max(1.0, floor(sky.uBand.y / pitch.y + 0.5));
+    let row = clamp(floor(by / sky.uBand.y * rows), 0.0, rows - 1.0);
+    let done = clamp(sky.uBand.z, 0.0, 1.0);
+    // The lower rows lead a little, so the front leans like a beaten weft.
+    let head = done * (sky.uRes.x + 320.0) - (rows - 1.0 - row) * 7.0 * s - hash(vec2<f32>(row, 11.0)) * 34.0 * s - 20.0;
+    if (p.x < head) {
+      if (by >= 0.0 && by < sky.uBand.y) {
+        let h = hash(vec2<f32>(row, 41.0));
+        var dye = sky.uDyeA.rgb * (0.88 + 0.3 * hash(vec2<f32>(row, 3.0)));
+        if (h > 0.72) { dye = mix(sky.uDyeA.rgb, sky.uDyeB.rgb, 0.75); }
+        // A selvage top and bottom, so it reads as one woven strip.
+        if (row == 0.0 || row == rows - 1.0) { dye = vec3<f32>(0.9, 0.84, 0.68); }
+        else if (row == 1.0 || row == rows - 2.0) { dye = sky.uDyeB.rgb; }
+        let fresh = 1.0 - smoothstep(0.0, 200.0 * s, head - p.x);
+        // A shade darker in the row the letters sit on, so the next line can be read at once.
+        let ink = 1.0 - 0.34 * (1.0 - smoothstep(20.0 * s, 44.0 * s, abs(p.y - sky.uCalm.x)));
+        let flash = max(0.0, sky.uBand.z - 1.0);
+        let band = weave(p, s, dye * (1.06 + 0.25 * fresh + 0.5 * flash)) * ink;
+        let tip = sky.uLight * fresh * fresh * fresh * step(done, 0.999);
+        col = mix(col, band + vec3<f32>(0.6, 0.47, 0.2) * tip, sky.uBand.w);
+        justWoven = sky.uBand.w;
+      } else {
+        // The band stands proud of the sky.
+        col = col * (1.0 - 0.45 * sky.uBand.w);
+      }
     }
   }
 
@@ -284,6 +347,20 @@ fn mainFrag(@location(0) px: vec2<f32>) -> @location(0) vec4<f32> {
     let across = 1.0 - smoothstep(0.34, 0.48, abs(p.x / sky.uRes.x - 0.5));
     let k = (1.0 - smoothstep(sky.uCalm.y * 0.8, sky.uCalm.y * 2.4, abs(p.y - sky.uCalm.x))) * sky.uCalm.z * across * (1.0 - 0.65 * justWoven);
     col = mix(col, mix(vec3<f32>(0.072, 0.102, 0.19), col * 0.46, max(clothy, justWoven)), k);
+    // Bright dyes are capped where words sit: the line, the help under it and "Esc pause".
+    let luma = max(0.001, dot(col, vec3<f32>(0.2126, 0.7152, 0.0722)));
+    let line = (1.0 - smoothstep(30.0 * s, 58.0 * s, abs(p.y - sky.uCalm.x))) * across;
+    col = col * mix(1.0, min(1.0, 0.3 / luma), line * sky.uCalm.w);
+    let help = (1.0 - smoothstep(236.0, 340.0, abs(p.x - sky.uRes.x * 0.5))) * smoothstep(sky.uCalm.x + 30.0, sky.uCalm.x + 70.0, p.y);
+    col = col * mix(1.0, min(1.0, 0.3 / luma), help * sky.uCalm.w);
+  }
+  // The corners of a crossing hold small words too: knots, score and "Esc pause".
+  if (i32(sky.uMode) == 0) {
+    let esc = (1.0 - smoothstep(112.0, 190.0, p.x)) * smoothstep(sky.uRes.y - 80.0, sky.uRes.y - 46.0, p.y);
+    let knots = (1.0 - smoothstep(280.0, 380.0, p.x)) * (1.0 - smoothstep(200.0, 300.0, p.y));
+    let score = smoothstep(sky.uRes.x - 230.0, sky.uRes.x - 150.0, p.x) * (1.0 - smoothstep(80.0, 140.0, p.y));
+    let luma = max(0.001, dot(col, vec3<f32>(0.2126, 0.7152, 0.0722)));
+    col = col * mix(1.0, min(1.0, 0.19 / luma), max(esc, max(knots, score)));
   }
 
   let q = px / sky.uRes - 0.5;
@@ -318,12 +395,17 @@ uniform vec4 uBand;
 uniform vec4 uCalm;
 uniform vec4 uTear;
 uniform vec4 uGlow;
+uniform vec4 uDyeA;
+uniform vec4 uDyeB;
 uniform vec4 uPatch[${PATCHES}];
+uniform vec4 uPatchA[${PATCHES}];
+uniform vec4 uPatchB[${PATCHES}];
 uniform float uFell;
 uniform float uMode;
 uniform float uTime;
 uniform float uDim;
 uniform float uLight;
+uniform float uWhole;
 
 float hash(vec2 p) {
   vec2 q = fract(p * vec2(0.1031, 0.1137));
@@ -347,10 +429,12 @@ float fbm(vec2 p) {
 
 vec3 bare(vec2 p, float s) {
   float v = p.y / uRes.y;
+  float tint = uDyeA.a;
   vec3 col = mix(vec3(0.043, 0.063, 0.125), vec3(0.094, 0.133, 0.251), smoothstep(0.0, 0.9, v));
+  col = mix(col, uDyeA.rgb * 0.27, tint * (0.5 - 0.22 * v));
   float wash = fbm(p * vec2(0.0022, 0.0046) / s + vec2(uTime * 0.004, 0.0));
-  col += vec3(0.05, 0.105, 0.14) * smoothstep(0.45, 0.85, wash);
-  col += vec3(0.055, 0.02, 0.05) * smoothstep(0.55, 0.9, fbm(p * 0.003 / s + 40.0));
+  col += mix(vec3(0.05, 0.105, 0.14), uDyeA.rgb * 0.26, tint) * smoothstep(0.45, 0.85, wash);
+  col += mix(vec3(0.055, 0.02, 0.05), uDyeB.rgb * 0.13, tint) * smoothstep(0.55, 0.9, fbm(p * 0.003 / s + 40.0));
 
   vec2 cell = floor(p / (46.0 * s));
   float h = hash(cell + 3.1);
@@ -385,13 +469,15 @@ vec3 bare(vec2 p, float s) {
   return mix(col, thread, cov * (0.15 + 0.07 * hi));
 }
 
-vec3 dyeAt(float i, float j, float x, float y, float s) {
+vec3 dyeAt(float i, float j, float x, float y, float s, vec3 a, vec3 b, float tint) {
   float h = y / uRes.y;
-  vec3 col = mix(vec3(0.13, 0.17, 0.33), vec3(0.25, 0.43, 0.59), smoothstep(0.05, 0.85, h + (noise(vec2(j * 0.17, 2.0)) - 0.5) * 0.35));
+  vec3 night = vec3(0.09, 0.11, 0.23);
+  vec3 low = mix(a, night, 0.2);
+  vec3 col = mix(mix(night, a, 0.36), low, smoothstep(0.05, 0.85, h + (noise(vec2(j * 0.17, 2.0)) - 0.5) * 0.35));
   float swirl = fbm(vec2(i * 0.055 + sin(j * 0.11) * 0.9, j * 0.15));
-  if (swirl > 0.6) col = mix(col, vec3(0.43, 0.6, 0.71), 0.45);
-  if (swirl > 0.7) col = mix(col, vec3(0.78, 0.76, 0.69), 0.4);
-  if (swirl < 0.3) col = mix(col, vec3(0.28, 0.19, 0.36), 0.45);
+  if (swirl > 0.6) col = mix(col, mix(a, b, 0.4), 0.45);
+  if (swirl > 0.7) col = mix(col, b, 0.4);
+  if (swirl < 0.3) col = mix(col, mix(a, vec3(0.28, 0.12, 0.34), 0.62), 0.45);
   vec2 cell = floor(vec2(i, j) / 15.0);
   float pick = hash(cell + 7.7);
   if (pick > 0.6 && h < 0.82) {
@@ -407,9 +493,9 @@ vec3 dyeAt(float i, float j, float x, float y, float s) {
   if (row == 0.0 || row == 6.0) col = vec3(0.6, 0.28, 0.22);
   if (row >= 1.0 && row <= 5.0) {
     float d = abs(mod(i, 10.0) - 5.0) + abs(row - 3.0);
-    col = vec3(0.15, 0.2, 0.36);
-    if (d <= 1.0) col = vec3(0.76, 0.6, 0.3);
-    else if (d == 2.0) col = vec3(0.32, 0.55, 0.46);
+    col = mix(vec3(0.15, 0.2, 0.36), a * 0.36, tint);
+    if (d <= 1.0) col = mix(vec3(0.76, 0.6, 0.3), b, tint);
+    else if (d == 2.0) col = mix(vec3(0.32, 0.55, 0.46), a, tint);
   }
   float lot = noise(vec2(x * 0.004 / s + j * 5.3, j * 0.37));
   return col * (0.84 + 0.32 * lot) * (0.94 + 0.12 * hash(vec2(j, 7.0)));
@@ -446,6 +532,26 @@ vec3 weave(vec2 p, float s, vec3 dye) {
   return col;
 }
 
+vec4 nearestPatches(vec2 p, float s) {
+  vec2 q = p + (vec2(noise(p * 0.011 / s + 3.0), noise(p * 0.011 / s + 31.0)) - 0.5) * 58.0 * s
+    + (vec2(noise(p * 0.047 / s), noise(p * 0.047 / s + 9.0)) - 0.5) * 16.0 * s;
+  vec4 n = vec4(0.0, 0.0, 1e9, 1e9);
+  for (int k = 0; k < ${PATCHES}; k++) {
+    float d = length((q - uPatch[k].xy) * vec2(1.2, 1.0));
+    if (d < n.z) n = vec4(float(k), n.x, d, n.z);
+    else if (d < n.w) { n.y = float(k); n.w = d; }
+  }
+  return n;
+}
+
+bool patchDone(vec2 p, float s, int k, float d) {
+  float w = uPatch[k].w;
+  if (w >= 1.0) return true;
+  if (w <= 0.0) return false;
+  float row = floor(p.y / (${PITCH_Y}.0 * s));
+  return d / (uRes.y * 0.85) + (hash(vec2(row, float(k))) - 0.5) * 0.1 < w * w * 1.05;
+}
+
 float woven(vec2 p, float s) {
   int mode = int(uMode);
   if (mode == 3) return 1.0;
@@ -466,18 +572,48 @@ float woven(vec2 p, float s) {
   float w = 0.0;
   if (p.y >= uFell + ragged - 16.0 * s && noise(vec2(p.x * 0.012 / s + j * 7.0, j)) > 0.6) w = 0.5;
   if (mode == 2) {
-    for (int k = 0; k < ${PATCHES}; k++) {
-      vec4 patchAt = uPatch[k];
-      float near = length((q - patchAt.xy) * vec2(1.0, 1.3)) / patchAt.z;
-      if (patchAt.w > 0.0 && near < patchAt.w + 0.75) {
-        float d = near + (fbm(q * 0.022 / s + float(k) * 9.0) - 0.5) * 0.8;
-        float reach = patchAt.w - d;
-        if (reach >= 0.0) return 1.0;
-        if (reach > -0.34 * hash(vec2(j, float(k)))) w = 0.5;
-      }
-    }
+    vec4 n = nearestPatches(vec2(q.x, p.y), s);
+    if (patchDone(p, s, int(n.x), n.z)) return 1.0;
+    if (n.w - n.z < 30.0 * s * hash(vec2(j, n.x)) && patchDone(p, s, int(n.y), n.w)) w = 0.5;
   }
   return w;
+}
+
+vec3 clothAt(vec2 p, float s, bool loose) {
+  vec2 pitch = vec2(${PITCH_X}.0, ${PITCH_Y}.0) * s;
+  int mode = int(uMode);
+  vec3 a = uDyeA.rgb;
+  vec3 b = uDyeB.rgb;
+  float tint = uDyeA.a;
+  float light = 0.0;
+  float seam = 0.0;
+  float gilt = 0.0;
+  if (mode == 2 && p.y < uFell - 14.0 * s) {
+    vec4 n = nearestPatches(p, s);
+    int k = int(loose ? n.y : n.x);
+    a = uPatchA[k].rgb;
+    b = uPatchB[k].rgb;
+    tint = 1.0;
+    light = uPatch[k].z;
+    gilt = uPatchA[k].a;
+    bool both = (uPatch[int(n.x)].w >= 1.0 && uPatch[int(n.y)].w >= 1.0) || uWhole > 0.0;
+    if (both && n.w - n.z < 7.0 * s) seam = 1.0;
+  }
+  vec3 cloth = weave(p, s, dyeAt(floor(p.x / pitch.x), floor(p.y / pitch.y), p.x, p.y, s, a, b, tint));
+  float fold = fbm(p * vec2(0.0035, 0.0016) / s + 3.0);
+  cloth *= (0.62 + 0.62 * fold) * (1.0 + light);
+  if (mode == 0 || mode == 2) {
+    float depth = clamp((p.y - uFell) / (uRes.y - uFell + 1.0), 0.0, 1.0);
+    cloth *= 1.12 - 0.34 * depth;
+    cloth *= 1.0 + 0.2 * (1.0 - smoothstep(0.0, 34.0 * s, abs(p.y - uFell)));
+  }
+  if (mode == 2 && p.y < uFell - 30.0 * s) cloth *= 0.74;
+  if (seam > 0.0) {
+    float dash = step(0.42, fract((p.x * 0.7 + p.y) / (15.0 * s)));
+    vec3 thread = mix(vec3(0.82, 0.77, 0.66), vec3(0.95, 0.76, 0.34), gilt);
+    cloth = mix(cloth * 0.45, thread, dash * (0.62 + 0.3 * gilt));
+  }
+  return cloth;
 }
 
 void main() {
@@ -492,43 +628,39 @@ void main() {
   bool loose = w > 0.25 && w < 0.75 && abs(fract(p.y / pitch.y) - 0.5) < 0.26;
   if (w > 0.75 || loose) {
     clothy = 1.0;
-    vec3 cloth = weave(p, s, dyeAt(floor(p.x / pitch.x), floor(p.y / pitch.y), p.x, p.y, s));
-    float fold = fbm(p * vec2(0.0035, 0.0016) / s + 3.0);
-    cloth *= 0.62 + 0.62 * fold;
-    if (int(uMode) == 0 || int(uMode) == 2) {
-      float depth = clamp((p.y - uFell) / (uRes.y - uFell + 1.0), 0.0, 1.0);
-      cloth *= 1.12 - 0.34 * depth;
-    }
-    if (int(uMode) == 0 || int(uMode) == 2) {
-      cloth *= 1.0 + 0.4 * (1.0 - smoothstep(0.0, 34.0 * s, abs(p.y - uFell)));
-    }
-    if (int(uMode) == 2 && p.y < uFell - 30.0 * s) cloth *= 0.64;
-    col = cloth;
+    col = clothAt(p, s, loose);
   } else {
     col = bare(p, s) * (1.0 - 0.14 * step(0.75, woven(p + vec2(0.0, 6.0 * s), s)));
+    if (uWhole > 0.0) {
+      col = mix(col, clothAt(p, s, false), uWhole);
+      clothy = uWhole;
+    }
   }
 
   float justWoven = 0.0;
   float by = p.y - uBand.x;
-  if (uBand.w > 0.0 && by >= 0.0 && by < uBand.y) {
-    float row = floor(by / pitch.y);
-    float rows = max(1.0, floor(uBand.y / pitch.y));
-    float order = (rows - 1.0 - row) / rows;
-    float t = clamp(uBand.z * 1.75 - order * 0.75, 0.0, 1.0);
-    float head = (1.0 - (1.0 - t) * (1.0 - t)) * (uRes.x + 80.0) - 40.0;
-    float x = int(row) % 2 == 1 ? uRes.x - p.x : p.x;
-    x += (noise(vec2(row * 4.0, p.x * 0.01)) - 0.5) * 26.0;
-    if (x < head) {
-      vec3 dye = mix(vec3(0.2, 0.36, 0.52), vec3(0.34, 0.52, 0.66), hash(vec2(row, 3.0)));
-      float h = hash(vec2(row, 41.0));
-      if (h > 0.8) dye = vec3(0.66, 0.53, 0.29);
-      else if (h > 0.68) dye = vec3(0.31, 0.54, 0.45);
-      float fresh = 1.0 - smoothstep(0.0, 260.0 * s, head - x);
-      float ink = 1.0 - 0.34 * (1.0 - smoothstep(20.0 * s, 44.0 * s, abs(p.y - uCalm.x)));
-      vec3 band = weave(p, s, dye * (1.0 + 0.25 * fresh)) * ink;
-      float tip = uLight * fresh * fresh * fresh * step(t, 0.999);
-      col = mix(col, band + vec3(0.5, 0.4, 0.18) * tip, uBand.w);
-      justWoven = uBand.w;
+  if (uBand.w > 0.0 && by > -6.0 * s && by < uBand.y + 6.0 * s) {
+    float rows = max(1.0, floor(uBand.y / pitch.y + 0.5));
+    float row = clamp(floor(by / uBand.y * rows), 0.0, rows - 1.0);
+    float done = clamp(uBand.z, 0.0, 1.0);
+    float head = done * (uRes.x + 320.0) - (rows - 1.0 - row) * 7.0 * s - hash(vec2(row, 11.0)) * 34.0 * s - 20.0;
+    if (p.x < head) {
+      if (by >= 0.0 && by < uBand.y) {
+        float h = hash(vec2(row, 41.0));
+        vec3 dye = uDyeA.rgb * (0.88 + 0.3 * hash(vec2(row, 3.0)));
+        if (h > 0.72) dye = mix(uDyeA.rgb, uDyeB.rgb, 0.75);
+        if (row == 0.0 || row == rows - 1.0) dye = vec3(0.9, 0.84, 0.68);
+        else if (row == 1.0 || row == rows - 2.0) dye = uDyeB.rgb;
+        float fresh = 1.0 - smoothstep(0.0, 200.0 * s, head - p.x);
+        float ink = 1.0 - 0.34 * (1.0 - smoothstep(20.0 * s, 44.0 * s, abs(p.y - uCalm.x)));
+        float flash = max(0.0, uBand.z - 1.0);
+        vec3 band = weave(p, s, dye * (1.06 + 0.25 * fresh + 0.5 * flash)) * ink;
+        float tip = uLight * fresh * fresh * fresh * step(done, 0.999);
+        col = mix(col, band + vec3(0.6, 0.47, 0.2) * tip, uBand.w);
+        justWoven = uBand.w;
+      } else {
+        col *= 1.0 - 0.45 * uBand.w;
+      }
     }
   }
 
@@ -541,6 +673,18 @@ void main() {
     float across = 1.0 - smoothstep(0.34, 0.48, abs(p.x / uRes.x - 0.5));
     float k = (1.0 - smoothstep(uCalm.y * 0.8, uCalm.y * 2.4, abs(p.y - uCalm.x))) * uCalm.z * across * (1.0 - 0.65 * justWoven);
     col = mix(col, mix(vec3(0.072, 0.102, 0.19), col * 0.46, max(clothy, justWoven)), k);
+    float luma = max(0.001, dot(col, vec3(0.2126, 0.7152, 0.0722)));
+    float line = (1.0 - smoothstep(30.0 * s, 58.0 * s, abs(p.y - uCalm.x))) * across;
+    col *= mix(1.0, min(1.0, 0.3 / luma), line * uCalm.w);
+    float help = (1.0 - smoothstep(236.0, 340.0, abs(p.x - uRes.x * 0.5))) * smoothstep(uCalm.x + 30.0, uCalm.x + 70.0, p.y);
+    col *= mix(1.0, min(1.0, 0.3 / luma), help * uCalm.w);
+  }
+  if (int(uMode) == 0) {
+    float esc = (1.0 - smoothstep(112.0, 190.0, p.x)) * smoothstep(uRes.y - 80.0, uRes.y - 46.0, p.y);
+    float knots = (1.0 - smoothstep(280.0, 380.0, p.x)) * (1.0 - smoothstep(200.0, 300.0, p.y));
+    float score = smoothstep(uRes.x - 230.0, uRes.x - 150.0, p.x) * (1.0 - smoothstep(80.0, 140.0, p.y));
+    float luma = max(0.001, dot(col, vec3(0.2126, 0.7152, 0.0722)));
+    col *= mix(1.0, min(1.0, 0.19 / luma), max(esc, max(knots, score)));
   }
 
   vec2 q = px / uRes - 0.5;

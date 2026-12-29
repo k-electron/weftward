@@ -191,7 +191,10 @@ export function runCrossing(opts: {
     for (const e of events) if (e.type === 'spawn') spawned += e.moths.length;
     lines.push(crossing.loom.weave - before);
   }
-  const result = crossing.finish(passed);
+  const result = crossing.finish({
+    outcome: passed ? 'passed' : 'keep going',
+    requirements: [],
+  });
   return { dust: result.dust, weave: result.weave, lines, spawned, felled: result.felled };
 }
 

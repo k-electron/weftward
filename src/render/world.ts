@@ -16,9 +16,10 @@ import type { MeshBuilder } from './mesh-builder.ts';
 
 type Look = 'wood' | 'cloth' | 'brass' | 'glow';
 
-export function createWorld() {
+/** `size` in px fixes the view for drawing into a picture; without it the view fills the canvas. */
+export function createWorld(size?: { width: number; height: number }) {
   const view = new View3D({
-    autoResize: true,
+    ...(size ?? { autoResize: true }),
     environment: { skyColor: 0x86a6d0, groundColor: 0x4a3428, intensity: 0.95 },
   });
   view.eventMode = 'none';

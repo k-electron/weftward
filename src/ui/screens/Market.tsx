@@ -25,7 +25,8 @@ const TABS = [
 ] as const;
 
 const INTRO: Record<Tab, string> = {
-  charms: 'New charms join the three you choose from on a crossing.',
+  charms:
+    'A charm is a small rule that changes your score. New ones join the three you pick from on a crossing. Common, fine, rare and storied say how seldom one turns up.',
   town: 'Buildings go up on your isle. A few help with dust or charms.',
   shipyard: 'Dye for your sail, hull and thread.',
 };
@@ -143,7 +144,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
 
   const charmStock = (c: Charm): Stock =>
     game.charmsKnown.includes(c.id)
-      ? { state: 'owned', word: 'In your draft' }
+      ? { state: 'owned', word: 'In the mix' }
       : { state: 'sale', cost: c.cost };
 
   const townStock = (t: TownPiece): Stock => {
@@ -216,7 +217,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
             <>
               <h2 class="shelf">To unlock</h2>
               {charmList(shelves[0])}
-              <h2 class="shelf">In your draft already</h2>
+              <h2 class="shelf">You can be offered these</h2>
               {charmList(shelves[1])}
             </>
           )}

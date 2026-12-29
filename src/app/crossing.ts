@@ -4,15 +4,24 @@
  */
 import { type Signal, signal } from '@preact/signals';
 import { pickTip } from '../content/advisor.ts';
+import { isleIntro } from '../content/intro.ts';
 import { nextPage } from '../content/pages.ts';
-import { type TutorialTrigger, tutorialSteps } from '../content/tutorial.ts';
+import { explained, type TutorialTrigger, tutorialSteps } from '../content/tutorial.ts';
 import { loadPhase, metKeys, starGate, startRun, weakKeys } from '../core/index.ts';
 import { keyFromCode } from '../core/layout.ts';
-import type { HelpCue, HelpDirective, Key, LinePlan, LineScore } from '../core/types.ts';
+import type {
+  HelpCue,
+  HelpDirective,
+  Key,
+  LinePlan,
+  LineScore,
+  Requirement,
+} from '../core/types.ts';
 import { createCrossing } from '../game/crossing.ts';
 import { bankCrossing } from '../game/shop.ts';
 import type { CharmId, GameEvent } from '../game/types.ts';
-import { guardNav, setNavEnabled } from '../ui/nav.ts';
+import { guardNav, holdNav, setNavEnabled } from '../ui/nav.ts';
+import { createQuietGate } from '../ui/quiet.ts';
 import { clock } from './clock.ts';
 import type { Profile } from './profile.ts';
 import { toRunLog } from './runlog.ts';
@@ -24,8 +33,12 @@ import type { CrossingView, Phase } from './view.ts';
 const BEAT_MS = 900;
 /** After the last line: time to watch the sky close. */
 const END_MS = 2200;
+/** Longer when the guardian goes, so it is seen to fly. */
+const LEAVE_MS = 5500;
 /** The longest pause that counts as time. Anything longer is the learner being away. */
 const LONGEST_GAP_MS = 10_000;
+/** A card stops the flow, so only so many in one crossing. */
+const CARDS_A_CROSSING = 2;
 const TYPABLE =
   /^(Key[A-Z]|Digit\d|Space|Semicolon|Quote|Slash|Comma|Period|Bracket(Left|Right)|Backslash|IntlBackslash|Minus|Equal|Backquote|CapsLock|Backspace)$/;
 
@@ -36,6 +49,8 @@ export interface Session {
   readonly mended: number;
   take(id: CharmId): void;
   reroll(): void;
+  /** Puts the card away and goes on. */
+  carryOn(): void;
   pause(): void;
   resume(): void;
   /** Ends early. The practice is kept and nothing moves on. */
@@ -71,6 +86,10 @@ export function startSession(practiceLevel?: number): Session {
     town: first.game.town,
     keysInPlay: metKeys(phase, run.level),
     weakestKey: weakKeys(first.learner)[0] ?? null,
+    finalIsle: run.level === phase.levels.length,
+    practice: run.mode === 'practice',
+    best: first.game.isleBest?.[run.level] ?? 0,
+    lastOpening: first.game.lastOpening ?? [],
   });
 
   // The engine sends the learner back to an older isle while a star gate is shut.
@@ -92,8 +111,16 @@ export function startSession(practiceLevel?: number): Session {
   let said = '';
   const fired = new Map<CharmId, number>();
   let ended = false;
+  let departing = false;
   /** Dust already in the save. It goes in line by line, so closing the tab loses none of it. */
   let banked = 0;
+  let cards = 0;
+  /** The card on screen. It counts as seen only once the player has put it away. */
+  let card: string | null = null;
+  /** Where a card goes when it is put away. */
+  let afterCard: 'ready' | 'typing' = 'ready';
+  const cardGate = createQuietGate();
+  const intro = first.runs.some((r) => r.level === run.level) ? null : isleIntro(phase, run.level);
 
   const view = signal<CrossingView>({
     phase: 'ready',
@@ -121,6 +148,8 @@ export function startSession(practiceLevel?: number): Session {
     rerolls: crossing.rerolls,
     homed: { f: false, j: false },
     tip: null,
+    explained: explained(first.game.tips),
+    intro,
     bark: null,
     announce: '',
   });
@@ -138,11 +167,38 @@ export function startSession(practiceLevel?: number): Session {
 
   /** Shows a tutorial card for this moment, once ever. */
   function teach(trigger: TutorialTrigger): boolean {
+    if (cards >= CARDS_A_CROSSING) return false;
     const step = tutorialSteps(trigger, profile.value?.game.tips ?? [])[0];
     if (!step) return false;
-    seen(step.id);
-    set({ tip: { title: step.title, text: step.text } });
+    cards++;
+    card = step.id;
+    set({
+      tip: { title: step.title, text: step.text },
+      explained: explained([...(profile.value?.game.tips ?? []), step.id]),
+    });
     return true;
+  }
+
+  function putAway(): void {
+    if (card) seen(card);
+    card = null;
+  }
+
+  /** Stops for the card just shown, until it is put away. */
+  function holdFor(next: 'ready' | 'typing'): void {
+    afterCard = next;
+    clearTimeout(idle);
+    cardGate.close(performance.now());
+    set({ phase: 'card' });
+  }
+
+  function carryOn(): void {
+    if (view.value.phase !== 'card') return;
+    putAway();
+    set({ phase: afterCard, tip: null });
+    if (afterCard !== 'typing') return;
+    lay();
+    activate();
   }
 
   function seen(id: string): void {
@@ -183,7 +239,12 @@ export function startSession(practiceLevel?: number): Session {
       (gate && teach('first-gate')) ||
       (own !== null && teach(own)) ||
       (learner.sitting >= 2 && teach('second-sitting'));
-    if (taught || firstEver) return;
+    if (taught) {
+      holdFor('ready');
+      return;
+    }
+    // New keys have the ready screen to themselves.
+    if (firstEver || intro?.keys.length) return;
     const away = learner.lastPressAt > 0 && clock.now() - learner.lastPressAt > 86_400_000;
     bark(away ? 'return' : 'before');
   }
@@ -233,9 +294,6 @@ export function startSession(practiceLevel?: number): Session {
       loosened: new Set(),
     });
     showHelp(plan.help);
-    if (firstEver && plan.index >= 1 && plan.index <= 3) {
-      teach(`crossing1-line${plan.index + 1}` as TutorialTrigger);
-    }
   }
 
   /** Puts the next line on screen, still waiting. */
@@ -257,28 +315,62 @@ export function startSession(practiceLevel?: number): Session {
   function offerDraft(): boolean {
     // The first crossing is for the typing and the pull. Charms arrive with the second.
     if (firstEver) return false;
-    const cards = crossing.draft();
-    if (!cards) return false;
+    const dealt = crossing.draft();
+    if (!dealt) return false;
     setNavEnabled(true);
     guardNav(600);
     clearTimeout(idle);
-    set({ phase: 'draft', cards, rerolls: crossing.rerolls });
+    set({ phase: 'draft', cards: dealt, rerolls: crossing.rerolls });
     teach('before-crossing2');
     return true;
   }
 
-  function afterBeat(): void {
+  /** The card due before this line, if one is: what a line scores, then what the pull does. */
+  function lesson(): boolean {
+    if (!plan) return false;
+    return (
+      (plan.index >= 1 && teach('crossing1-line2')) || (plan.index >= 2 && teach('crossing1-line3'))
+    );
+  }
+
+  /** The pull has landed. A card, with the finished line still up; or a draft; or the next line. */
+  function moveOn(): void {
     if (view.value.phase !== 'typing' || !waiting) return;
+    clearTimeout(beat);
+    if (lesson()) {
+      holdFor('typing');
+      return;
+    }
+    lay();
     if (!offerDraft()) activate();
+  }
+
+  /** What a screen reader hears after a line, in words that have been explained. */
+  function announceLine(
+    { thread, tension, weave }: Extract<GameEvent, { type: 'pull' }>,
+    knots: readonly Requirement[],
+    allLoose: boolean,
+  ): string {
+    const known = view.value.explained;
+    return [
+      'Line done.',
+      known.pull ? `${thread} thread times ${tension} tension is ${weave} weave.` : '',
+      ...(known.knots ? knots.map((k) => `Knot untied: ${k.label}.`) : []),
+      known.knots && allLoose ? 'Every knot is loose. Finish the crossing.' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   }
 
   function finishLine(score: LineScore): void {
     const after = run.requirements();
-    const events = crossing.lineEnd(score, requirementsBefore, after);
-    emit(events, plan?.display.sound ?? true);
+    const sound = plan?.display.sound ?? true;
+    plan = run.nextLine();
+    const events = crossing.lineEnd(score, requirementsBefore, after, !plan);
+    emit(events, sound);
     const pulled = events.find((e) => e.type === 'pull');
     const knots = events.flatMap((e) => (e.type === 'knot' ? [e.requirement] : []));
-    const leaving = events.some((e) => e.type === 'guardianLeaves');
+    const allLoose = events.some((e) => e.type === 'allLoose');
     const woven = view.value.woven + 1;
     clearTimeout(idle);
     audio.value?.beat(null);
@@ -306,18 +398,14 @@ export function startSession(practiceLevel?: number): Session {
           id: pulls,
           tier: weave >= 150 ? 3 : weave >= 60 ? 2 : 1,
         },
-        announce: [
-          `Line done. ${thread} thread times ${tension} tension is ${weave} weave.`,
-          ...knots.map((k) => `Knot untied: ${k.label}.`),
-          leaving ? 'The guardian moth leaves.' : '',
-        ].join(' '),
+        announce: announceLine(pulled, knots, allLoose),
       });
     }
     set({
       woven,
       weave: crossing.loom.weave,
       dust: crossing.dust,
-      knots: after,
+      knots: crossing.knots,
       loosened: new Set(knots.map((k) => k.id)),
       help: [],
       message: null,
@@ -326,21 +414,17 @@ export function startSession(practiceLevel?: number): Session {
     help = { now: [], ifIdle: null };
     bark('line', score);
 
-    plan = run.nextLine();
     if (!plan) {
       set({ phase: 'ending' });
       // Banked now, so a reload while the sky closes loses nothing. Only the move on waits.
       bank();
       askToPersist();
-      beat = setTimeout(finish, END_MS);
+      beat = setTimeout(finish, departing ? LEAVE_MS : END_MS);
       return;
     }
     // Leave the finished line up for a moment so the last letter is seen to land.
     waiting = true;
-    beat = setTimeout(() => {
-      lay();
-      afterBeat();
-    }, BEAT_MS);
+    beat = setTimeout(moveOn, BEAT_MS);
   }
 
   function press(code: string, timeStamp: number): void {
@@ -416,8 +500,12 @@ export function startSession(practiceLevel?: number): Session {
 
   function bank(): ReturnType<typeof run.finish>['summary'] {
     const { record, summary } = run.finish();
-    const passed = summary.outcome === 'passed' || summary.outcome === 'phase done';
-    const result = crossing.finish(passed);
+    const result = crossing.finish(summary);
+    departing = result.events.some((e) => e.type === 'guardianLeaves');
+    if (departing) {
+      emit(result.events);
+      set({ dust: crossing.dust, announce: `${view.value.announce} The guardian moth leaves.` });
+    }
     const p = profile.value;
     if (!p) return summary;
     const complete = plan === null;
@@ -483,6 +571,8 @@ export function startSession(practiceLevel?: number): Session {
     audio.value?.beat(null);
     setNavEnabled(true);
     guardNav(250);
+    // Someone still typing the line must not work the menu.
+    holdNav();
     set({ phase: 'paused' });
   }
 
@@ -491,10 +581,10 @@ export function startSession(practiceLevel?: number): Session {
     shift += performance.now() - pausedAt;
     set({ phase: resumeTo });
     setNavEnabled(resumeTo === 'draft');
+    if (resumeTo === 'card') cardGate.close(performance.now());
     if (resumeTo !== 'typing') return;
     if (waiting) {
-      lay();
-      afterBeat();
+      moveOn();
     } else {
       soundBeat();
       armHelp();
@@ -511,8 +601,14 @@ export function startSession(practiceLevel?: number): Session {
       if (!e.repeat) pause();
       return;
     }
-    if (!TYPABLE.test(e.code)) return;
+    if (!TYPABLE.test(e.code) && !(now === 'card' && e.code === 'Enter')) return;
     e.preventDefault();
+    if (now === 'card') {
+      // Typed straight on from the line, a key doesn't put the card away unread.
+      const held = cardGate.holds(performance.now());
+      if (!held && !e.repeat && (e.code === 'Space' || e.code === 'Enter')) carryOn();
+      return;
+    }
     if (e.repeat || now === 'draft' || now === 'ending') return;
 
     // The core dates sittings by the wall clock. After a long break it deals a cold line instead.
@@ -520,12 +616,11 @@ export function startSession(practiceLevel?: number): Session {
     if (cold) {
       plan = cold;
       lay();
-      teach('second-sitting');
+      const stop = teach('second-sitting');
       // The key that brought them back hasn't seen this line, so it isn't judged.
-      if (now === 'typing') {
-        activate();
-        return;
-      }
+      if (stop) holdFor(now === 'typing' ? 'typing' : 'ready');
+      else if (now === 'typing') activate();
+      if (stop || now === 'typing') return;
     }
 
     if (now === 'ready') {
@@ -547,9 +642,7 @@ export function startSession(practiceLevel?: number): Session {
       // A space typed out of habit after the last word is not a mistake.
       if (e.code === 'Space') return;
       // Pressing on skips the rest of the pull. That key hasn't seen the next line yet.
-      clearTimeout(beat);
-      lay();
-      afterBeat();
+      moveOn();
       return;
     }
     press(e.code, e.timeStamp);
@@ -577,10 +670,12 @@ export function startSession(practiceLevel?: number): Session {
     mended: first.learner.passed.length / phase.levels.length,
     take(id) {
       crossing.take(id);
-      const card = view.value.cards?.find((c) => c.id === id);
-      if (!card || !crossing.loom.charms.includes(id)) return;
+      const chosen = view.value.cards?.find((c) => c.id === id);
+      if (!chosen || !crossing.loom.charms.includes(id)) return;
       audio.value?.ui('choose');
-      set({ charms: [...view.value.charms, { ...card, fired: 0 }], cards: null, tip: null });
+      // Choosing from under the charm card is reading it.
+      putAway();
+      set({ charms: [...view.value.charms, { ...chosen, fired: 0 }], cards: null, tip: null });
       setNavEnabled(false);
       if (view.value.woven === 0) {
         set({ phase: 'ready' });
@@ -591,9 +686,10 @@ export function startSession(practiceLevel?: number): Session {
       }
     },
     reroll() {
-      const cards = crossing.reroll();
-      if (cards) set({ cards, rerolls: crossing.rerolls });
+      const dealt = crossing.reroll();
+      if (dealt) set({ cards: dealt, rerolls: crossing.rerolls });
     },
+    carryOn,
     pause,
     resume,
     leave,

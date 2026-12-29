@@ -29,7 +29,7 @@ test('a charm can be bought, and is then owned', async ({ page, baseURL }) => {
   await expect(page.getByText('Press again to buy')).toBeVisible();
   await page.keyboard.press('Space');
   await expect(page.locator('.market-said')).toHaveText(`${name} is yours.`);
-  await expect(page.locator('.ware', { hasText: name })).toContainText('In your draft');
+  await expect(page.locator('.ware', { hasText: name })).toContainText('In the mix');
 
   const { game } = await saved(page);
   expect(game.charmsKnown).toHaveLength(save.game.charmsKnown.length + 1);

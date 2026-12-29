@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '../core/rng.ts';
+import type { Requirement, RunSummary } from '../core/types.ts';
 import { charmById } from './charms.ts';
-import { type CrossingOptions, createCrossing, PASS_DUST } from './crossing.ts';
+import { type CrossingOptions, createCrossing } from './crossing.ts';
 import { newGameSave } from './shop.ts';
 import { keysFor, makeLine, type SimPress, type Typist, typeLine, typeText } from './sim.ts';
 import type { Crossing, GameEvent } from './types.ts';
@@ -17,6 +18,11 @@ const options = (more: Partial<CrossingOptions> = {}): CrossingOptions => ({
 });
 
 const typist: Typist = { accuracy: 0.9, helped: 0.05, noticed: 0.7 };
+
+const ended = (outcome: RunSummary['outcome'], requirements: Requirement[] = []) => ({
+  outcome,
+  requirements,
+});
 
 /** Plays lines, taking the first charm offered. */
 function play(crossing: Crossing, lines: number, level = 1) {
@@ -52,7 +58,7 @@ describe('drafts', () => {
     }
   });
 
-  it('comes before lines 1, 4 and 7, and holds still until one is taken', () => {
+  it('comes before lines 1, 3 and 5, and holds still until one is taken', () => {
     const crossing = createCrossing(options());
     const first = crossing.draft();
     expect(first).toHaveLength(3);
@@ -64,7 +70,21 @@ describe('drafts', () => {
       if (crossing.draft()) due.push(line);
       play(crossing, 1);
     }
-    expect(due).toEqual([0, 3, 6]);
+    expect(due).toEqual([0, 2, 4]);
+  });
+
+  it('deals different charms from the time before, while there are enough', () => {
+    const { charmsKnown } = newGameSave();
+    for (let seed = 0; seed < 100; seed++) {
+      const first = createCrossing(options({ seed, charmsKnown }));
+      const opening = (first.draft() ?? []).map((c) => c.id);
+      const next = createCrossing(options({ seed: seed + 500, lastOpening: opening }));
+      const again = (next.draft() ?? []).map((c) => c.id);
+      expect(again.filter((id) => opening.includes(id))).toEqual([]);
+      next.take(again[0] as string);
+      play(next, 2);
+      expect((next.draft() ?? []).filter((c) => again.includes(c.id))).toEqual([]);
+    }
   });
 
   it('rerolls once, only with the spinning house', () => {
@@ -93,12 +113,11 @@ describe('a crossing', () => {
     const felled = events.flatMap((e) => (e.type === 'felled' ? [e] : []));
     const dust = felled.reduce((n, e) => n + e.dust, 0);
     expect(dust).toBe(crossing.dust);
-    expect(crossing.finish(false)).toMatchObject({
+    expect(crossing.finish(ended('keep going'))).toMatchObject({
       dust,
       weave: crossing.loom.weave,
       felled: felled.reduce((n, e) => n + e.moths.length, 0),
     });
-    expect(crossing.finish(true).dust).toBe(dust + PASS_DUST);
   });
 
   it('lets moths fly off without taking any dust back', () => {
@@ -115,17 +134,79 @@ describe('a crossing', () => {
     expect(crossing.dust).toBe(before);
   });
 
-  it('ties each knot once and lets the guardian leave when all are met', () => {
+  const knot = (id: string, met: boolean): Requirement => ({
+    id,
+    kind: 'solid',
+    label: id,
+    have: met ? 17 : 14,
+    need: 17,
+    met,
+    notEnough: false,
+    missing: [],
+  });
+  const score = { letters: [], clean: 1, judged: 0, offHome: 0, swaps: [], duration: 0, wpm: 0 };
+
+  /** One line that leaves the knots as given. */
+  function line(crossing: Crossing, before: Requirement[], after: Requirement[], last = false) {
+    crossing.lineStart([{ text: 'fjfj', kind: 'any' }], 'fjfj');
+    return crossing
+      .lineEnd(score, before, after, last)
+      .flatMap((e) => (e.type === 'knot' ? [e.requirement.id] : [e.type]))
+      .filter((t) => t !== 'pull' && t !== 'felled');
+  }
+
+  it('unties each knot once, keeps it loose, and says when all of them are', () => {
     const crossing = createCrossing(options());
-    const rng = createRng(2);
-    const type = (met: [boolean, boolean]) => {
-      const line = makeLine(rng, 1);
-      return typeLine(crossing, line, typeText(rng, line.text, typist), met)
-        .map((e) => e.type)
-        .filter((t) => t === 'knot' || t === 'guardianLeaves');
+    const none = [knot('a', false), knot('b', false)];
+    expect(line(crossing, none, [knot('a', true), knot('b', false)])).toEqual(['a']);
+    // 'a' is lost again while 'b' comes loose: not every knot holds, so no signal yet.
+    const swapped = [knot('a', false), knot('b', true)];
+    expect(line(crossing, none, swapped)).toEqual(['b']);
+    expect(crossing.knots.map((r) => r.met)).toEqual([true, true]);
+    const both = [knot('a', true), knot('b', true)];
+    expect(line(crossing, swapped, both)).toEqual(['allLoose']);
+    expect(line(crossing, both, both)).toEqual([]);
+    expect(crossing.finish(ended('keep going', swapped)).retied).toEqual([swapped[0]]);
+  });
+
+  it('says nothing about finishing once the run is over, or on a replay', () => {
+    const met = [knot('a', true)];
+    const open = [knot('a', false)];
+    expect(line(createCrossing(options()), open, met, true)).toEqual(['a']);
+    expect(line(createCrossing(options({ practice: true })), open, met)).toEqual(['a']);
+  });
+
+  it('sends the guardian off only at a finish that wins the isle, with every moth left', () => {
+    const goes = (outcome: RunSummary['outcome'], finalIsle: boolean) => {
+      const crossing = createCrossing(options({ finalIsle }));
+      line(crossing, [], [knot('a', true)]);
+      const out = crossing.moths.reduce((n, m) => n + m.dust, 0);
+      const before = crossing.dust;
+      const haul = crossing.finish(ended(outcome));
+      const gone = haul.events.some((e) => e.type === 'guardianLeaves');
+      if (gone) {
+        expect(crossing.moths).toHaveLength(0);
+        expect(haul.dust).toBe(before + out);
+      }
+      return gone;
     };
-    expect(type([false, false])).toEqual([]);
-    expect(type([false, true])).toEqual(['knot', 'guardianLeaves']);
-    expect(type([true, true])).toEqual([]);
+    expect(goes('passed', false)).toBe(true);
+    expect(goes('phase done', true)).toBe(true);
+    // The last isle's guardian waits for the whole phase.
+    expect(goes('passed', true)).toBe(false);
+    expect(goes('keep going', false)).toBe(false);
+    expect(goes('travels on', false)).toBe(false);
+  });
+
+  it('says once that the isle best is beaten, and never on a first visit', () => {
+    const run = (best?: number) => {
+      const crossing = createCrossing(options(best === undefined ? {} : { best }));
+      const { events } = play(crossing, 4);
+      const haul = crossing.finish(ended('keep going'));
+      return [events.filter((e) => e.type === 'isleBest').length, haul.newIsleBest];
+    };
+    expect(run()).toEqual([0, false]);
+    expect(run(1)).toEqual([1, true]);
+    expect(run(100_000)).toEqual([0, false]);
   });
 });

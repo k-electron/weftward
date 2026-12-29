@@ -4,9 +4,10 @@ import type { Requirement, StarGate } from '../../core/types.ts';
 import { RarityMark } from './Rarity.tsx';
 
 export function Score({ view }: { view: CrossingView }) {
-  const pull: Pull | null = view.pull;
-  const thread = pull?.thread ?? view.thread;
-  const tension = pull?.tension ?? view.tension;
+  // Weave joins the sum once it has been explained.
+  const pull: Pull | null = view.explained.pull ? view.pull : null;
+  const thread = view.pull?.thread ?? view.thread;
+  const tension = view.pull?.tension ?? view.tension;
   return (
     <div class={`score ${pull ? `pulled tier-${pull.tier}` : ''}`}>
       <div class="score-part thread">

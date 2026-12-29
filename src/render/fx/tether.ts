@@ -8,6 +8,9 @@ import type { Point2 } from './needles.ts';
 import { yarn } from './rope.ts';
 
 const SPARE = 12;
+/** Seconds between one knot and the next snapping, and when the cord parts, once released. */
+const SNAP_GAP = 0.13;
+export const CUT_AT = 0.7;
 
 export interface Tether {
   node: Container;
@@ -15,13 +18,15 @@ export interface Tether {
   tie(requirements: readonly Pick<Requirement, 'id' | 'met'>[]): void;
   /** Undoes the knot for a requirement; ties it again if it is no longer met. */
   knot(id: string, met: boolean): void;
-  /** Undoes whatever is left, one after another. */
+  /** Undoes whatever is left, one after another, and then the cord is cut. */
   release(): void;
+  /** The cord runs from the guardian to its stake, pulled out towards `bow`. */
   update(
     dt: number,
     time: number,
     from: Point2,
     to: Point2,
+    bow: Point2,
     u: number,
     dust: Dust,
     still: boolean,
@@ -48,8 +53,8 @@ export function createTether(textures: Textures): Tether {
   });
   let count = 0;
   let parted = 0;
-  /** A knot has come undone while watched, so an empty cord may part. */
-  let freed = false;
+  /** Seconds since release, or -1 while the cord still holds. */
+  let released = -1;
 
   const tied = () => knots.slice(0, count).filter((k) => k.undone === null);
 
@@ -59,7 +64,7 @@ export function createTether(textures: Textures): Tether {
     tie(requirements) {
       count = Math.min(SPARE, requirements.length);
       parted = 0;
-      freed = false;
+      released = -1;
       for (const [i, k] of knots.entries()) {
         const requirement = requirements[i];
         k.id = requirement?.id ?? null;
@@ -80,26 +85,42 @@ export function createTether(textures: Textures): Tether {
       if (!target || target.undone !== null) return;
       target.id = id;
       target.undone = 0;
-      freed = true;
     },
 
     release() {
-      freed = true;
-      for (const [i, k] of tied().entries()) k.undone = -0.22 * i;
+      released = 0;
+      // Those still tied, and those that only just came undone, snap one by one.
+      const last = knots.slice(0, count).filter((k) => k.undone === null || k.undone < 0.1);
+      const gap = Math.min(SNAP_GAP, (CUT_AT - 0.1) / Math.max(1, last.length - 1));
+      for (const [i, k] of last.entries()) {
+        k.undone = -gap * i;
+        k.sprite.visible = true;
+      }
     },
 
-    update(dt, time, from, to, u, dust, still) {
-      const slack = freed && tied().length === 0;
-      parted = slack ? parted + dt : 0;
-      const sag = 34 * u + (still ? 0 : Math.sin(time * 0.8) * 4 * u);
-      const cx = (from.x + to.x) / 2 + sag;
-      const cy = (from.y + to.y) / 2 + sag * 0.6;
+    update(dt, time, from, to, bow, u, dust, still) {
+      if (released >= 0) released += dt;
+      const cut = released >= CUT_AT;
+      if (cut && parted === 0 && !still) {
+        dust.puff(
+          (from.x + 2 * bow.x + to.x) / 4,
+          (from.y + 2 * bow.y + to.y) / 4,
+          18,
+          0xfbe8b0,
+          false,
+          1.4,
+        );
+      }
+      parted = cut ? parted + dt : 0;
+      const sway = still ? 0 : Math.sin(time * 0.8) * 4 * u;
+      const cx = bow.x + sway;
+      const cy = bow.y + sway * 0.6;
       // Once every knot is gone the cord parts in the middle and hangs from both ends.
-      const gap = clamp(parted / 0.9);
+      const gap = still ? 0 : clamp(parted / 0.5);
       cord.lay(from.x, from.y, cx, cy + gap * 60 * u, to.x, to.y, 0, gap > 0 ? 0.5 - gap * 0.3 : 1);
       loose.node.visible = gap > 0;
       if (gap > 0) loose.lay(from.x, from.y, cx, cy + gap * 80 * u, to.x, to.y, 0.5 + gap * 0.3, 1);
-      cord.node.alpha = loose.node.alpha = 1 - clamp((parted - 0.7) / 1.1);
+      cord.node.alpha = loose.node.alpha = 1 - clamp((parted - (still ? 0 : 0.35)) / 0.7);
 
       for (let i = 0; i < count; i++) {
         const k = knots[i] as Knot;
@@ -119,10 +140,11 @@ export function createTether(textures: Textures): Tether {
         k.undone += dt;
         if (k.undone < 0) continue;
         if (before <= 0) dust.puff(s.x, s.y, 12, 0xf2d586, false);
-        const p = easeOut(k.undone / 0.7);
-        s.scale.set((u * 0.8 + 0.15) * (1 + p * 1.6));
-        s.rotation += p * 2.6;
-        s.y += p * p * 50 * u;
+        const p = easeOut(k.undone / 0.6);
+        const fly = still ? 0 : p;
+        s.scale.set((u * 0.8 + 0.15) * (1 + fly * 1.6));
+        s.rotation += fly * 2.6;
+        s.y += fly * fly * 50 * u;
         s.alpha = 1 - p;
         s.visible = p < 1;
       }

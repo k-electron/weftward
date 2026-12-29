@@ -48,6 +48,8 @@ export interface Moths {
   hit(id: number): void;
   fell(id: number, dust: number, delay: number): void;
   leave(ids: readonly number[] | 'all'): void;
+  /** Catches every moth left, left to right across a screen `width` px wide, over `seconds`. */
+  sweep(width: number, seconds: number): void;
   spotOf(id: number): Spot | null;
   update(dt: number, clock: number, f: Frame): void;
   clear(): void;
@@ -296,6 +298,14 @@ export function createMoths(world: World, onBurst: (spot: Spot, dust: number) =>
     leave(ids) {
       for (const f of slots) {
         if (f && f.leaving < 0 && (ids === 'all' || ids.includes(f.id))) f.leaving = 0;
+      }
+    },
+
+    sweep(width, seconds) {
+      for (const f of slots) {
+        if (!f || f.leaving >= 0) continue;
+        f.hp = 0;
+        f.doom = seconds * (0.15 + 0.85 * clamp(f.spot.x / width));
       }
     },
 

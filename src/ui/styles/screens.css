@@ -221,11 +221,17 @@
   gap: var(--s4);
   padding: var(--s2) var(--s5) var(--s7);
 }
-.reading-body > * {
+.reading-body > :not(.veil) {
   width: min(1120px, 100%);
   flex: none;
 }
 
+/* Its own line at the foot, so it never lies over a button. */
+.reading > .key-hint {
+  position: static;
+  align-self: flex-end;
+  margin: var(--s1) var(--s4) var(--s2) 0;
+}
 .more-below {
   flex: none;
   align-self: center;
@@ -241,7 +247,7 @@
 .reading > .more-below {
   margin-bottom: var(--s2);
 }
-/* The button clears the key hint itself, so the box above it needs less room. */
+/* The button sits under the box, so the box above it needs less room. */
 .reading-body:has(+ .more-below:not([hidden])) {
   padding-bottom: var(--s2);
 }

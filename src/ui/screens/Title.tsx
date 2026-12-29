@@ -33,6 +33,12 @@ export function Title() {
           Settings
         </button>
       </nav>
+      {!p.onboarded && (
+        // Opens Settings, not a file picker: a Space pressed by accident costs one Esc.
+        <button type="button" class="quiet-link" data-nav onClick={() => go({ name: 'settings' })}>
+          I have a saved game
+        </button>
+      )}
       <KeyHint back={false} />
     </main>
   );

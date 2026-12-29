@@ -257,7 +257,8 @@ function Keys({ p, list }: { p: Profile; list: Finding[] }) {
             ))}
           </div>
           <p class="muted small">
-            Solid is {BARS.solid} of the last {BARS.of}. Kept means it held up in a later sitting.
+            Solid is {BARS.solid} of the last {BARS.of}, and a solid key stays solid until it drops
+            to {BARS.slipped}. Kept means it held up in a later sitting.
           </p>
           <div class="chart-tools">
             <button

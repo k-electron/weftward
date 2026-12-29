@@ -10,7 +10,7 @@ import { PAGES } from '../../content/pages.ts';
 import { type TutorialStep, type TutorialTrigger, tutorialSteps } from '../../content/tutorial.ts';
 import { runShare } from '../../core/scorer/measures.ts';
 import type { Requirement, RunSummary } from '../../core/types.ts';
-import { keyName } from '../book/analysis.ts';
+import { keyName, roughKey } from '../book/analysis.ts';
 import { findings } from '../book/findings.ts';
 import { PHASE } from '../book/phase.ts';
 import { Dust } from '../components/Dust.tsx';
@@ -41,8 +41,17 @@ function dueCard(p: Profile, summary: RunSummary): TutorialStep | null {
   return null;
 }
 
-/** Bobbin says one thing: the gate if it is shut, else the most useful finding, else a tip. */
+/**
+ * Bobbin says one thing: a wobbly key after a pass, else the gate if it is shut, else the most
+ * useful finding, else a tip.
+ */
 function advice(p: Profile, summary: RunSummary): { id: string | null; text: string } | null {
+  const rough = summary.outcome === 'passed' ? roughKey(p.learner) : null;
+  if (rough) {
+    const name = rough.key === ' ' ? 'Space' : keyName(rough.key);
+    const text = `${name} is still a bit wobbly: right first time ${rough.right} of its last ${rough.of}. It is a good one to practise next.`;
+    return { id: null, text };
+  }
   const finding = summary.gate ? undefined : findings(p.learner, p.runs, 1)[0];
   if (finding) return { id: null, text: `${finding.title}. ${finding.why}` };
   return pickTip({
@@ -102,11 +111,31 @@ function Knot({ knot }: { knot: Requirement }) {
   );
 }
 
+interface Said {
+  card: TutorialStep | null;
+  tip: ReturnType<typeof advice>;
+  /** Whether it has been noted down as said. */
+  noted: boolean;
+}
+
+/** What was said about a crossing, so coming back from the Pattern Book finds the same page. */
+const saidAbout = new WeakMap<CrossingResult, Said>();
+
+function sayAbout(p: Profile, result: CrossingResult): Said {
+  const said = saidAbout.get(result) ?? {
+    card: dueCard(p, result.summary),
+    tip: advice(p, result.summary),
+    noted: false,
+  };
+  saidAbout.set(result, said);
+  return said;
+}
+
 function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const { summary } = result;
   const isle = isleFor(summary.level);
-  const [card] = useState(() => dueCard(p, summary));
-  const [tip] = useState(() => advice(p, summary));
+  const [said] = useState(() => sayAbout(p, result));
+  const { card, tip } = said;
   const [reading, setReading] = useState(false);
   const still = p.settings.reduceMotion;
   const dust = useCountUp(result.dust, still);
@@ -117,10 +146,12 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const { enough } = runShare(summary.lines, PHASE.stars.judged);
 
   useEffect(() => {
+    if (said.noted) return;
+    said.noted = true;
     const ids = [card?.id, tip?.id].filter((id): id is string => Boolean(id));
     if (ids.length)
       updateProfile((now) => ({ ...now, game: { ...now.game, tips: [...now.game.tips, ...ids] } }));
-  }, [card, tip]);
+  }, [said, card, tip]);
 
   const page = PAGES.find((pg) => pg.id === result.page);
   const changes = changeWords(summary);

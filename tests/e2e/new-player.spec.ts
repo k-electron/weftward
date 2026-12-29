@@ -1,8 +1,11 @@
 import type { Profile } from '../../src/app/profile.ts';
 import {
   leaveCrossing,
+  choose,
   onboard,
+  onScreen,
   open,
+  pause,
   playCrossing,
   read,
   savedProfile,
@@ -15,15 +18,42 @@ const saved = savedProfile<Profile>;
 
 test('a new player gets from the title to results by keyboard alone', async ({ page, baseURL }) => {
   await open(page, baseURL as string);
-  await onboard(page, 'Ada');
+  await onboard(page);
+  // Words the cards have not explained yet stay off the screen.
+  await expect(page.locator('.hud-knots .isle-name')).toBeVisible();
+  await expect(page.locator('.hud-purse, .score, .guardian-knots')).toHaveCount(0);
   const log = await playCrossing(page, { accuracy: 0.9 });
+  expect(log.said.join(' ')).toMatch(/Thread and tension.*The pull/);
 
   expect(log.run).toMatchObject({ level: 1, mode: 'level' });
   expect(log.lines).toBeGreaterThanOrEqual(5);
   await expect(page.locator('.results-head h1')).toHaveText(log.headline as string);
   const profile = await saved(page);
-  expect(profile).toMatchObject({ name: 'Ada', onboarded: true });
+  expect(profile).toMatchObject({ onboarded: true });
   expect(profile.runs).toHaveLength(1);
+
+  // What is opened from the results goes back to them.
+  await choose(page, /^Pattern Book$/);
+  await onScreen(page, 'book');
+  await page.keyboard.press('Escape');
+  await onScreen(page, 'results');
+  await expect(page.locator('.results-head h1')).toHaveText(log.headline as string);
+});
+
+test('typing on after pausing does not work the menu', async ({ page, baseURL }) => {
+  await open(page, baseURL as string);
+  await onboard(page);
+  await playCrossing(page, { stopAfter: 1 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.type('jfj jjf ', { delay: 150 });
+  await expect(page.getByRole('button', { name: 'Keep going' })).toBeFocused();
+  expect((await read(page)).phase).toBe('paused');
+  await expect(page.locator('.reading-over')).toHaveCount(0);
+
+  await pause(page);
+  await choose(page, /^Leave for Homerow$/);
+  expect((await read(page)).screen).toBe('crossing');
+  await expect(page.getByRole('button', { name: 'Press again to leave' })).toBeFocused();
 });
 
 test('a miss waits for the right key, and typing on takes you back', async ({ page, baseURL }) => {

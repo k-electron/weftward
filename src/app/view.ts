@@ -1,8 +1,11 @@
 /** What the crossing controller shows. The play screen reads this and nothing else. */
+import type { Intro } from '../content/intro.ts';
+import type { Explained } from '../content/tutorial.ts';
 import type { HelpCue, LinePart, Requirement, StarGate } from '../core/types.ts';
 import type { Charm } from '../game/types.ts';
 
-export type Phase = 'draft' | 'ready' | 'typing' | 'paused' | 'ending';
+/** 'card': a tutorial card is up, between lines, and waits to be read. */
+export type Phase = 'draft' | 'card' | 'ready' | 'typing' | 'paused' | 'ending';
 
 export interface Pull {
   thread: number;
@@ -46,8 +49,11 @@ export interface CrossingView {
   cards: readonly Charm[] | null;
   rerolls: number;
   homed: { f: boolean; j: boolean };
-  /** A tutorial card, shown until the next line is under way. */
+  /** A tutorial card: on its own between lines, or words for the first draft. */
   tip: Note | null;
+  explained: Explained;
+  /** Set on an isle's first crossing, for the ready screen. */
+  intro: Intro | null;
   /** One line from Bobbin. */
   bark: string | null;
   /** Read aloud: outcomes only. */

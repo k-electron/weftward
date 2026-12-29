@@ -141,6 +141,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
   const stay = where((l) => l.carryAfter === null);
   const allKeys = where((l) => l.pass.solid === 'all');
   const check = phase.levels.at(-1) as Level;
+  const quiet = where((l) => !l.settings.sound);
 
   return [
     entry(
@@ -217,6 +218,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         'If you skip a letter and type on, start again from the lit letter. If you do not notice, the screen takes you back.',
       ),
       p('One slip counts as one miss, however many keys you press before you get back.'),
+      p(`On ${isles(quiet)} a miss makes no sound. Watch the screen and you will see it at once.`),
     ),
 
     entry(
@@ -393,7 +395,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'Mix-ups',
       ['learn-states', 'cross-knots'],
       p(
-        `If you hit the same wrong key 3 times in a key's last ${bars.of} tries, that pair is a mix-up. Both keys may show side by side, and ${isles(where((l) => l.pass.pairs === 'own'))} is built from them.`,
+        `If you hit the same wrong key 3 times in a key's last ${bars.of} tries, that pair is a mix-up. The key you need then lights up, with the other one drawn faintly beside it and marked “not”, and ${isles(where((l) => l.pass.pairs === 'own'))} is built from them.`,
       ),
       p('A pair is sorted when each way round is right 8 of the last 10 times.'),
     ),
@@ -429,6 +431,9 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ),
       p(
         'Practice spread over days sticks better than the same amount in one lump. A key is only Kept after it holds up in a later sitting.',
+      ),
+      p(
+        `Isle ${phase.levels.length} is the check. It comes first thing in a new sitting, with no help. If it is not there yet, you practise and try again in a later sitting.`,
       ),
     ),
     entry(

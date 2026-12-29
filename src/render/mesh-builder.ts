@@ -42,6 +42,12 @@ const cross = (a: V3, b: V3): V3 => [
 ];
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
+interface MeshArrays {
+  positions: number[];
+  normals: number[];
+  colors: number[];
+}
+
 export function meshBuilder() {
   const positions: number[] = [];
   const normals: number[] = [];
@@ -192,6 +198,42 @@ export function meshBuilder() {
     }
   }
 
+  /** A flat shape cut out of board: `outline` in x and y, seen from `inside` it, `depth` thick. */
+  function slab(
+    outline: readonly [number, number][],
+    inside: [number, number],
+    depth: number,
+    color: number,
+    place: Place = {},
+  ): void {
+    const to = placer(place);
+    const z = depth / 2;
+    const mid = to([inside[0], inside[1], 0]);
+    for (let i = 0; i < outline.length; i++) {
+      const [ax, ay] = outline[i] as [number, number];
+      const [bx, by] = outline[(i + 1) % outline.length] as [number, number];
+      tri(to([inside[0], inside[1], z]), to([ax, ay, z]), to([bx, by, z]), color, mid);
+      tri(to([inside[0], inside[1], -z]), to([ax, ay, -z]), to([bx, by, -z]), color, mid);
+      quad(to([ax, ay, z]), to([bx, by, z]), to([bx, by, -z]), to([ax, ay, -z]), color, mid);
+    }
+  }
+
+  /** Copies another builder's triangles in, stretched by `scale` and then moved to `at`. */
+  function add3(from: { raw(): MeshArrays }, scale: V3, at: V3 = [0, 0, 0]): void {
+    const other = from.raw();
+    for (let i = 0; i < other.positions.length; i += 3) {
+      const n: V3 = [0, 0, 0];
+      for (let k = 0; k < 3; k++) {
+        const axis = k as 0 | 1 | 2;
+        positions.push((other.positions[i + k] as number) * scale[axis] + at[axis]);
+        n[axis] = (other.normals[i + k] as number) / scale[axis];
+      }
+      const l = Math.hypot(n[0], n[1], n[2]) || 1;
+      normals.push(n[0] / l, n[1] / l, n[2] / l);
+    }
+    colors.push(...other.colors);
+  }
+
   return {
     tri,
     quad,
@@ -199,7 +241,9 @@ export function meshBuilder() {
     lathe,
     ball,
     tube,
-    raw: () => ({ positions, normals, colors }),
+    slab,
+    add: add3,
+    raw: (): MeshArrays => ({ positions, normals, colors }),
     build(): MeshData {
       const count = positions.length / 3;
       const indices = new Uint32Array(count);

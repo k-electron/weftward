@@ -1,10 +1,13 @@
 /**
  * A crossing: the Weftward flies at an isle tied up by a guardian, moths come on one beat per
- * press, needles leave the words, and each finished line weaves a band of sky.
+ * press, needles leave the words, and each finished line weaves a band of sky. At the end of the
+ * crossing that shows the skill, the guardian is cut loose and goes.
  */
-import { Container } from 'pixi.js';
+import { Container3D } from '@pixi/3d';
+import { Container, Sprite, type Texture } from 'pixi.js';
 import type { GameEvent } from '../../game/types.ts';
-import type { StageScene } from '../api.ts';
+import { LEAVE_MS, type StageScene } from '../api.ts';
+import { dyesFor } from '../dyes.ts';
 import { wornColors } from '../finishes.ts';
 import { createComb } from '../fx/comb.ts';
 import { createDust } from '../fx/dust.ts';
@@ -21,8 +24,9 @@ import {
 } from '../layout.ts';
 import { clamp, damp, easeInOut, easeOut, lerp, ramp, rng } from '../math.ts';
 import { buildGuardian } from '../models/guardian.ts';
-import { buildIsle } from '../models/isle.ts';
+import { berthFor, buildLandmarkIsle } from '../models/landmarks.ts';
 import { createMoths } from '../models/moths.ts';
+import { PORTRAIT, paintGuardian } from '../models/portrait.ts';
 import { buildShuttle } from '../models/shuttle.ts';
 import { DYE, mix } from '../palette.ts';
 import { PITCH_Y } from '../sky/shader.ts';
@@ -31,6 +35,11 @@ import { createWorld } from '../world.ts';
 import type { Env, Scene } from './scene.ts';
 
 const PULL_TIME = 1.15;
+/** The comb lands, in step with its knock. */
+const STRIKE = 0.42;
+const LEAVE = LEAVE_MS / 1000;
+/** Seconds into the farewell when the isle is itself again. */
+const MENDS_AT = 0.95;
 /** Seconds between a last press and the swarm all but freezing. */
 const BEAT_GLOW = 0.32;
 
@@ -44,6 +53,9 @@ export function createCrossingScene(
   const rand = rng(request.seed);
   const thread = colors.thread;
 
+  const dyes = dyesFor(request.level);
+  const berth = berthFor(request.level);
+
   const node = new Container();
   const trail = yarn(textures.thread, 3.2, thread[0], 26);
   const mooring = new Container();
@@ -52,10 +64,28 @@ export function createCrossingScene(
   const comb = createComb();
   const needles = createNeedles(textures);
   const dust = createDust(textures);
-  node.addChild(comb.node, mooring, world.view, tether.node, needles.node, dust.node);
+  /** The light the guardian goes off into. */
+  const light = new Sprite(textures.glow);
+  light.anchor.set(0.5);
+  light.visible = false;
+  /** A still picture of the guardian, for fading it out when nothing should move. */
+  const ghost = new Sprite();
+  ghost.anchor.set(0.5, PORTRAIT.middle / PORTRAIT.height);
+  ghost.visible = false;
+  let painting: Texture | null = null;
+  node.addChild(comb.node, mooring, world.view, ghost, tether.node, needles.node, light, dust.node);
 
   const shuttle = buildShuttle(world, colors);
-  const isleNode = world.mesh(buildIsle(request.level * 13 + 1), 'wood');
+  const isleNode = new Container3D();
+  // The isle as it is, and as it will be once mended.
+  const [tied, mendedIsle] = [false, true].map((done) => {
+    const model = buildLandmarkIsle(request.level, 'main', done);
+    const half = new Container3D();
+    half.addChild(world.mesh(model.solid, 'wood'), world.mesh(model.glow, 'glow'));
+    half.visible = !done;
+    isleNode.addChild(half);
+    return half;
+  }) as [Container3D, Container3D];
   const guardian = buildGuardian(world, env.renderer, request.level);
   const moths = createMoths(world, (spot, amount) => {
     dust.puff(spot.x, spot.y, Math.min(16, 6 + amount), DYE.dust, true);
@@ -85,15 +115,16 @@ export function createCrossingScene(
   const sink: Point2 = { x: 0, y: 0 };
   const belly: Point2 = { x: 0, y: 0 };
   const stake: Point2 = { x: 0, y: 0 };
+  const bow: Point2 = { x: 0, y: 0 };
 
   function place(dt: number, shake: Point2): void {
     const { w, h, u } = frame;
     const still = env.settings().reduceMotion;
     const drift = still ? 0 : 1;
     const k = easeInOut(nearShown);
-    isle.x = lerp(0.68, 0.79, k) * w;
-    isle.y = lerp(0.31, 0.37, k) * h + Math.sin(time * 0.5) * 3 * u * drift;
-    isleRadius = lerp(100, 162, k) * u;
+    isle.x = lerp(0.68, 0.755, k) * w;
+    isle.y = lerp(0.33, 0.36, k) * h + Math.sin(time * 0.5) * 3 * u * drift;
+    isleRadius = lerp(108, 142, k) * u;
 
     const camera = world.view.camera;
     const px = worldPerPx(10, h);
@@ -106,35 +137,14 @@ export function createCrossingScene(
     const isleDepth = 14;
     isleNode.position.copyFrom(world.at(isle.x, isle.y, isleDepth, frame));
     isleNode.scale.set(isleRadius * worldPerPx(isleDepth, h));
-    isleNode.rotation.set(0.2, 0.35 + Math.sin(time * 0.11) * 0.06 * drift, 0);
+    isleNode.rotation.set(0.3, 0.2 + Math.sin(time * 0.11) * 0.06 * drift, 0);
 
-    const gone = Math.max(leaving, 0);
-    // She steps out into open sky to spread her wings, then climbs away.
-    const out = easeInOut((gone - 0.7) / 2);
-    const rise = easeInOut((gone - 3.2) / 3.6);
-    perch.x = lerp(lerp(isle.x, w * 0.62, out), w * 0.5, rise);
-    perch.y = lerp(isle.y - isleRadius * 0.98, h * 0.29, out) - rise * (h * 0.29 + 320 * u);
-    perch.y += Math.sin(time * 0.9) * 3 * u * drift;
-    const guardianDepth = 12.4;
-    guardian.node.position.copyFrom(world.at(perch.x, perch.y, guardianDepth, frame));
-    const span = isleRadius * lerp(0.98, 1.65, ramp(gone, 0.8, 2.8));
-    guardian.node.scale.set(span * worldPerPx(guardianDepth, h) * (1 - flinch * 0.03));
-    guardian.node.rotation.set(
-      0,
-      0,
-      still ? 0 : Math.sin(time * 0.4) * 0.03 + rise * Math.sin(gone) * 0.08,
-    );
-
-    const flying = ramp(gone, 3, 3.9);
-    const breathe = Math.sin(swarmClock * 1.7) * 0.07 + flinch * 0.14;
-    const beat = flying * Math.sin(gone * (still ? 2 : 4.6)) * 0.55;
-    const open = leaving < 0 ? 0.62 : lerp(0.62, 1, easeOut((gone - 0.8) / 1.5));
-    guardian.pose(open, breathe * (1 - flying) + beat, leaving < 0 ? 0.3 : ramp(gone, 0.9, 2.4));
-
-    belly.x = perch.x - isleRadius * 0.08;
-    belly.y = perch.y + isleRadius * 0.3;
-    stake.x = isle.x - isleRadius * 1.02;
-    stake.y = isle.y + isleRadius * 0.02;
+    placeGuardian(still, drift);
+    stake.x = isle.x + berth.stake[0] * isleRadius;
+    stake.y = isle.y - berth.stake[1] * isleRadius;
+    // Out round the landmark, not across it.
+    bow.x = stake.x - isleRadius * 0.22;
+    bow.y = lerp(belly.y, stake.y, 0.12);
 
     // The Weftward rides low on the left, nose towards the isle.
     const bob = Math.sin(time * 1.1) * 6 * u * drift;
@@ -162,6 +172,103 @@ export function createCrossingScene(
     );
   }
 
+  function placeGuardian(still: boolean, drift: number): void {
+    const { w, h, u } = frame;
+    const gone = Math.max(leaving, 0);
+    let span = isleRadius * 0.62;
+    perch.x = isle.x + berth.perch[0] * isleRadius;
+    perch.y = Math.max(span * 1.05 + 6, isle.y - berth.perch[1] * isleRadius);
+    perch.y += Math.sin(time * 0.9) * 3 * u * drift;
+
+    let open = 0.62;
+    let flap = Math.sin(swarmClock * 1.7) * 0.07 + flinch * 0.14;
+    let shown = 0.3;
+    let roll = still ? 0 : Math.sin(time * 0.4) * 0.03;
+    let away = 0;
+    if (leaving >= 0 && !still) {
+      // Off the isle and out into open sky, clear of the words and the score.
+      const lift = easeInOut((gone - 0.72) / 0.75);
+      const big = Math.min(w * 0.115, h * 0.185);
+      const stageX = w * 0.6;
+      const stageY = h * 0.215;
+      // Then off into the light.
+      away = ramp(gone, 2.15, LEAVE - 0.15);
+      const goal = easeInOut(away);
+      perch.x = lerp(lerp(perch.x, stageX, lift), goalX(), goal);
+      perch.y =
+        lerp(lerp(perch.y, stageY, lift), goalY(), goal) - Math.sin(lift * Math.PI) * 26 * u;
+      span = lerp(span, big, lift) * (1 - away * away * 0.93);
+      // Wings drawn in, then opened to us once, a little past flat and back.
+      const spread = ramp(gone, 1.15, 1.75);
+      const past = 1 + 2.7 * (spread - 1) ** 3 + 1.7 * (spread - 1) ** 2;
+      open = lerp(lerp(open, 0.25, ramp(gone, 0.75, 1.15)), 1, past);
+      span *= 1 + 0.07 * Math.sin(Math.PI * ramp(gone, 1.15, 2.1));
+      flap = Math.sin(gone * 15) * 0.5 * ramp(gone, 2.1, 2.4);
+      shown = lerp(shown, 1, ramp(gone, 0.9, 1.5));
+      roll = goal * 0.22;
+    }
+
+    const depth = 12.4;
+    guardian.node.position.copyFrom(world.at(perch.x, perch.y, depth, frame));
+    guardian.node.scale.set(span * worldPerPx(depth, h) * (1 - flinch * 0.03));
+    guardian.node.rotation.set(0, 0, roll);
+    guardian.node.visible = leaving < 0 || (!still && away < 1);
+    guardian.pose(open, flap, shown);
+
+    belly.x = perch.x - span * 0.1;
+    belly.y = perch.y + span * 0.55;
+    ghost.visible = leaving >= 0 && still && gone < 1.4;
+    if (ghost.visible && painting) {
+      ghost.position.set(perch.x, perch.y);
+      ghost.width = PORTRAIT.width * span;
+      ghost.height = PORTRAIT.height * span;
+      ghost.alpha = 1 - ramp(gone, 0.3, 1.35);
+    }
+  }
+
+  const goalX = () => frame.w * 0.73;
+  const goalY = () => frame.h * 0.075;
+
+  /** The farewell: isle mended, sky woven right up, and a light where the guardian went. */
+  function updateLeave(dt: number, still: boolean): number {
+    const resting = fellLine(mendedShown, frame);
+    if (leaving < 0) return resting;
+    const before = leaving;
+    leaving += dt;
+    const g = leaving;
+    if (before < MENDS_AT && g >= MENDS_AT) {
+      tied.visible = false;
+      mendedIsle.visible = true;
+      if (!still) dust.puff(isle.x, isle.y - isleRadius * 0.3, 26, DYE.linen, false, 1.6);
+    }
+    // Nothing is left to type, so the sky may show all of itself.
+    const hush = ramp(g, 0.4, 1.2);
+    sky.u.uCalm[2] = 0.72 * (1 - hush);
+    sky.u.uCalm[3] = 1 - hush;
+    const glow = still
+      ? ramp(g, 0.3, 1.6) * 0.6
+      : ramp(g, 1.7, 2.7) * (1 - 0.35 * ramp(g, 2.8, LEAVE));
+    sky.u.uGlow[0] = goalX();
+    sky.u.uGlow[1] = goalY();
+    sky.u.uGlow[2] = frame.w * 0.26;
+    sky.u.uGlow[3] = glow;
+    light.visible = !still && g > 2.1;
+    if (light.visible) {
+      const arrive = ramp(g, 2.1, 2.95);
+      light.position.set(lerp(perch.x, goalX(), arrive), lerp(perch.y, goalY(), arrive));
+      light.tint = mix(DYE.linen, dyes.second, 0.25);
+      const flare = Math.sin(Math.PI * ramp(g, 2.3, LEAVE + 0.25));
+      light.scale.set(frame.u * (1.2 + flare * 3.4));
+      light.alpha = arrive * (0.55 + 0.45 * flare);
+    }
+    if (still) {
+      // No rising edge: the whole sky fades in at once.
+      sky.u.uWhole = ramp(g, 0.3, 1.6);
+      return resting;
+    }
+    return lerp(resting, -60, easeInOut((g - 0.9) / 1.5));
+  }
+
   function startPull(weave: number): void {
     const shape = pullShape(weave);
     pull = { t: 0, shape, struck: false };
@@ -187,34 +294,31 @@ export function createCrossingScene(
       u.uBand[0] = top;
       u.uBand[1] = bandH;
       u.uBand[2] = 1;
-      u.uBand[3] = Math.min(ramp(t, 0, 0.35), 1 - ramp(t, 0.7, PULL_TIME));
+      u.uBand[3] = Math.min(ramp(t, 0, 0.35), 1 - ramp(t, 0.8, PULL_TIME));
     } else {
-      // Beaten down into the cloth: the band slides to the fell and is taken in.
-      const pack = easeInOut((t - 0.66) / 0.36);
+      // Filled from the left, beaten down, held a moment, then taken into the cloth at the fell.
+      const beat = ramp(t, STRIKE - 0.08, STRIKE) ** 2;
+      const pack = easeInOut((t - 0.8) / (PULL_TIME - 0.8));
       const rest = Math.max(top, fellLine(mendedShown, frame) - bandH * 0.45);
-      const bandTop = lerp(top, rest, pack);
+      const pressed = top + bandH * 0.14 * beat;
+      const bandTop = lerp(pressed, rest, pack);
+      const flash =
+        t < STRIKE || env.settings().reduceFlash ? 0 : 0.7 * (1 - ramp(t, STRIKE, 0.66));
       u.uBand[0] = bandTop;
-      u.uBand[1] = bandH * lerp(1, 0.8, pack);
-      u.uBand[2] = clamp(t / 0.68);
-      u.uBand[3] = 1 - ramp(t, 0.98, PULL_TIME);
+      u.uBand[1] = bandH * (1 - 0.14 * beat) * lerp(1, 0.8, pack);
+      u.uBand[2] = easeOut(t / (STRIKE - 0.06)) + flash;
+      u.uBand[3] = 1 - ramp(t, 1, PULL_TIME);
 
-      const drop = clamp((t - 0.42) / 0.24);
-      comb.node.visible = t > 0.42;
-      comb.node.y = bandTop - (1 - drop * drop) * 90 * s;
-      comb.node.alpha = Math.min(drop * 2, 1 - ramp(t, 0.95, PULL_TIME));
-      if (!pull.struck && t >= 0.66) {
+      const drop = clamp((t - (STRIKE - 0.14)) / 0.14);
+      comb.node.visible = drop > 0 && t < 0.82;
+      comb.node.y = bandTop - (1 - drop * drop) * 90 * s - ramp(t, STRIKE + 0.14, 0.82) * 50 * s;
+      comb.node.alpha = Math.min(drop * 2, 1 - ramp(t, STRIKE + 0.18, 0.82));
+      if (!pull.struck && t >= STRIKE) {
         pull.struck = true;
         env.kick(shape.shake);
         const puffs = 5 + shape.tier * 3;
         for (let i = 0; i < puffs; i++) {
-          dust.puff(
-            ((i + rand()) / puffs) * frame.w,
-            top + rand() * bandH,
-            2,
-            0xd9ceb4,
-            false,
-            0.8,
-          );
+          dust.puff(((i + rand()) / puffs) * frame.w, top + bandH, 2, 0xd9ceb4, false, 0.8);
         }
       }
     }
@@ -305,9 +409,11 @@ export function createCrossingScene(
           tether.knot(e.requirement.id, e.requirement.met);
           break;
         case 'guardianLeaves':
+          if (leaving >= 0) break;
           leaving = 0;
           tether.release();
-          moths.leave('all');
+          if (env.settings().reduceMotion) moths.clear();
+          else moths.sweep(frame.w, 1.2);
           break;
       }
     }
@@ -322,10 +428,17 @@ export function createCrossingScene(
     layout(f) {
       frame = f;
       sky.u.uMode = SkyMode.crossing;
+      sky.dye(dyes, 1);
       sky.u.uCalm[0] = f.h * TEXT_LINE;
       sky.u.uCalm[1] = 56 * f.u + 16;
       sky.u.uCalm[2] = 0.72;
+      sky.u.uCalm[3] = 1;
       comb.build(f.w, f.u);
+      // Painted now, while the scene is still behind the veil, not in the middle of the farewell.
+      if (env.settings().reduceMotion && !painting) {
+        painting = paintGuardian(env.renderer, request.level, 96, { open: 0.62, shown: 0.3 });
+        ghost.texture = painting;
+      }
     },
 
     update(dt, now, shake) {
@@ -335,36 +448,14 @@ export function createCrossingScene(
       // Time moves when you type: a press runs the swarm, silence all but stops it.
       swarmClock += dt * (0.035 + 0.965 * Math.max(0, 1 - sinceBeat / BEAT_GLOW));
       flinch = Math.max(0, flinch - dt * 4);
-      mendedShown = damp(mendedShown, mended, pull && pull.t < 0.66 && !still ? 0 : 3.5, dt);
+      // The fell holds while a band is shown, then rises as the band is taken in.
+      mendedShown = damp(mendedShown, mended, pull && pull.t < 0.8 && !still ? 0 : 3.5, dt);
       nearShown = damp(nearShown, near, 1.4, dt);
-
-      let fell = fellLine(mendedShown, frame);
-      if (leaving >= 0) {
-        leaving += dt;
-        // The whole sky weaves itself upwards behind the guardian.
-        fell = lerp(fell, -60, easeInOut((leaving - 1.6) / 3.4));
-        sky.u.uCalm[2] = 0.72 + ramp(leaving, 1.3, 4) * 0.14;
-        if (leaving > 3 && leaving < 6.8 && rand() < dt * 26) {
-          dust.puff(
-            perch.x + (rand() - 0.5) * 160 * frame.u,
-            perch.y + 60 * frame.u,
-            1,
-            mix(DYE.weld, DYE.linen, rand()),
-            false,
-            0.4,
-          );
-        }
-        const glow = ramp(leaving, 3.2, 5.4);
-        sky.u.uGlow[0] = isle.x;
-        sky.u.uGlow[1] = isle.y - isleRadius * 0.4;
-        sky.u.uGlow[2] = isleRadius * 3.6;
-        sky.u.uGlow[3] = glow;
-      }
-      sky.u.uFell = fell;
+      sky.u.uFell = updateLeave(dt, still);
 
       place(dt, shake);
       updatePull(dt);
-      tether.update(dt, time, belly, stake, frame.u, dust, still);
+      tether.update(dt, time, belly, stake, bow, frame.u, dust, still);
       moths.update(dt, swarmClock, frame);
       needles.update(dt, frame.u);
       dust.update(dt, sink, frame.u);
@@ -376,6 +467,7 @@ export function createCrossingScene(
       moths.clear();
       guardian.destroy();
       world.destroy();
+      painting?.destroy(true);
       node.destroy({ children: true });
     },
   };

@@ -11,6 +11,7 @@ import {
   missEndings,
   paceSeries,
   phaseProgress,
+  roughKey,
   toldApart,
 } from './analysis.ts';
 import { SKILL_LEVEL } from './phase.ts';
@@ -120,5 +121,25 @@ describe('the Pattern Book sums', () => {
     record.keys = { f: key({ clean: 5000 }) };
     const progress = phaseProgress(record);
     expect(progress.practice).toBeLessThan(progress.practiceNeed / 8);
+  });
+});
+
+describe('roughKey', () => {
+  const tries = (right: number, of: number) =>
+    Array.from({ length: of }, (_, i) => i >= of - right);
+
+  it('names the solid key that has missed the most lately, and no steady one', () => {
+    const record = newRecord();
+    const set = (key: string, right: number, solid = true) => {
+      const k = record.keys[key];
+      if (k) Object.assign(k, { solid, last: tries(right, 12) });
+    };
+    set('f', 12);
+    set('j', 9);
+    expect(roughKey(record)).toBeNull();
+    set('j', 8);
+    set('k', 7);
+    set('d', 2, false);
+    expect(roughKey(record)).toEqual({ key: 'k', right: 7, of: 12 });
   });
 });

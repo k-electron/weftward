@@ -15,12 +15,20 @@ export interface CrossingOptions {
   town: readonly string[];
   keysInPlay: readonly Key[];
   weakestKey: Key | null;
+  /** The last isle's guardian stays until the whole phase is done. */
+  finalIsle?: boolean;
+  /** A replay: its knots send nobody off, so there is no `allLoose`. */
+  practice?: boolean;
+  /** The most Weave so far from one crossing to this isle. */
+  best?: number;
+  /** The first charms dealt last crossing: others come first this time. */
+  lastOpening?: readonly CharmId[];
 }
 
 /** A draft waits before the first line, and again once this many lines are woven. */
-export const DRAFT_AFTER: readonly number[] = [0, 3, 6];
-/** Extra dust for seeing the guardian off. */
-export const PASS_DUST = 12;
+export const DRAFT_AFTER: readonly number[] = [0, 2, 4];
+/** Each isle's cloth is worth this much more Weave than the one before. */
+export const CLOTH_STEP = 0.1;
 
 const RARITY_WEIGHT: Record<Rarity, number> = { common: 10, fine: 7, rare: 3, storied: 1.5 };
 
@@ -32,7 +40,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
   const known = new Set([...STARTER_CHARMS, ...opts.charmsKnown]);
   const inPlay = new Set([...keysInPlay, ' ']);
 
-  const loom = createLoom(weakestKey);
+  const loom = createLoom(weakestKey, 1 + CLOTH_STEP * (level - 1));
   // Its own stream, so that rerolling never changes which moths come.
   const swarm = createSwarm(seed ^ 0x6d6f7468);
   const draftRng = createRng(seed);
@@ -45,7 +53,15 @@ export function createCrossing(opts: CrossingOptions): Crossing {
   let choices: Charm[] | null = null;
   let due = true;
   let rerolls = perks.has('reroll') ? 1 : 0;
-  let guardianGone = false;
+  /** Ids of knots that have been shown loose, and the latest reading of every knot. */
+  const loose = new Set<string>();
+  let knots: Requirement[] = [];
+  let saidAllLoose = false;
+  const best = opts.best ?? 0;
+  let saidBest = false;
+  /** What was dealt last: it comes round again only when there is nothing else. */
+  let dealt = new Set<CharmId>(opts.lastOpening);
+  let opening: CharmId[] = [...(opts.lastOpening ?? [])];
 
   const pool = () =>
     CHARMS.filter(
@@ -58,14 +74,19 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     );
 
   function deal(): Charm[] | null {
-    const left = pool();
+    const all = pool();
+    const fresh = all.filter((c) => !dealt.has(c.id));
+    const stale = all.filter((c) => dealt.has(c.id));
     const offer: Charm[] = [];
     const size = perks.has('fourthCharm') ? 4 : 3;
-    while (offer.length < size && left.length > 0) {
+    while (offer.length < size && fresh.length + stale.length > 0) {
+      const left = fresh.length > 0 ? fresh : stale;
       const pick = draftRng.weighted(left, (c) => RARITY_WEIGHT[c.rarity]);
       offer.push(pick);
       left.splice(left.indexOf(pick), 1);
     }
+    dealt = new Set(offer.map((c) => c.id));
+    if (loom.state.line === 0 && offer.length > 0) opening = [...dealt];
     return offer.length > 0 ? offer : null;
   }
 
@@ -79,7 +100,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     }
   }
 
-  const allMet = (reqs: Requirement[]) => reqs.length > 0 && reqs.every((r) => r.met);
+  const times = () => (perks.has('dustTenth') ? 1.1 : 1);
 
   return {
     loom: loom.state,
@@ -89,6 +110,13 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     },
     get rerolls() {
       return rerolls;
+    },
+    get knots() {
+      return knots.map((r) =>
+        loose.has(r.id) && !r.met
+          ? { ...r, have: r.need, met: true, notEnough: false, missing: [] }
+          : r,
+      );
     },
 
     lineStart(parts, text) {
@@ -111,28 +139,35 @@ export function createCrossing(opts: CrossingOptions): Crossing {
       loom.handMoved(index);
     },
 
-    lineEnd(score, before, after) {
+    lineEnd(score, before, after, last = false) {
       const out = loom.lineEnd(score);
       const events = out.events;
-      const caught = swarm.pull(out.weave);
-      const times = out.dustTimes * (perks.has('dustTenth') ? 1.1 : 1);
+      const caught = swarm.pull(out.damage);
+      const dustTimes = out.dustTimes * times();
       // The line's multipliers cover the dust its needles caught too.
-      const owed = (lineDust + caught.reduce((n, m) => n + m.dust, 0)) * (times - 1) + spare;
+      const owed = (lineDust + caught.reduce((n, m) => n + m.dust, 0)) * (dustTimes - 1) + spare;
       const bonus = Math.floor(owed);
       spare = owed - bonus;
       reap(caught, events, bonus);
 
-      const had = new Set(before.filter((r) => r.met).map((r) => r.id));
+      if (best > 0 && !saidBest && loom.state.weave > best) {
+        saidBest = true;
+        events.push({ type: 'isleBest', weave: loom.state.weave, previous: best });
+      }
+      knots = after;
+      for (const r of before) if (r.met) loose.add(r.id);
       for (const requirement of after) {
-        if (requirement.met && !had.has(requirement.id)) {
+        if (requirement.met && !loose.has(requirement.id)) {
+          loose.add(requirement.id);
           events.push({ type: 'knot', requirement });
         }
       }
-      if (!guardianGone && allMet(after)) {
-        guardianGone = true;
-        events.push({ type: 'guardianLeaves' });
+      const allHold = after.length > 0 && after.every((r) => r.met);
+      if (allHold && !saidAllLoose && !last && !opts.practice) {
+        saidAllLoose = true;
+        events.push({ type: 'allLoose' });
       }
-      if (DRAFT_AFTER.includes(loom.state.line)) {
+      if (!last && DRAFT_AFTER.includes(loom.state.line)) {
         due = true;
         choices = null;
       }
@@ -159,12 +194,26 @@ export function createCrossing(opts: CrossingOptions): Crossing {
       return choices && [...choices];
     },
 
-    finish(passed) {
+    finish({ outcome, requirements }) {
+      const events: GameEvent[] = [];
+      if (outcome === 'phase done' || (outcome === 'passed' && !opts.finalIsle)) {
+        const caught = swarm.sweep();
+        const owed = caught.reduce((n, m) => n + m.dust, 0) * (times() - 1) + spare;
+        reap(caught, events, Math.floor(owed));
+        events.push({ type: 'guardianLeaves' });
+      }
+      const { weave, bestLine } = loom.state;
       return {
-        dust: dust + (passed ? PASS_DUST : 0),
-        weave: loom.state.weave,
-        bestLine: loom.state.bestLine,
+        level,
+        dust,
+        weave,
+        bestLine,
         felled,
+        previousBest: best,
+        newIsleBest: best > 0 && weave > best,
+        retied: requirements.filter((r) => !r.met && loose.has(r.id)),
+        opening,
+        events,
       };
     },
   };

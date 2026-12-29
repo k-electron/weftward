@@ -3,7 +3,7 @@
  * Every purchase function returns the same save when the purchase isn't allowed.
  */
 import { CHARMS, STARTER_CHARMS } from './charms.ts';
-import type { CharmId, Crossing, Finish, GameSave, TownPiece } from './types.ts';
+import type { CharmId, Finish, GameSave, Haul, TownPiece } from './types.ts';
 
 export const TOWN: readonly TownPiece[] = [
   {
@@ -301,8 +301,52 @@ export function wear(save: GameSave, id: string): GameSave {
   return { ...save, worn: { ...save.worn, [finish.slot]: id } };
 }
 
-/** Adds what a crossing brought home. */
-export function bankCrossing(save: GameSave, result: ReturnType<Crossing['finish']>): GameSave {
+export interface NextBuy {
+  id: string;
+  name: string;
+  shelf: 'charms' | 'town' | 'shipyard';
+  cost: number;
+  /** Dust still wanted. 0 = it can be bought now. */
+  short: number;
+}
+
+/** The cheapest thing on any shelf that isn't owned or waiting for an isle, or null. */
+export function nextToBuy(save: GameSave, passed: readonly number[]): NextBuy | null {
+  const shelves = [
+    ['charms', CHARMS],
+    ['town', TOWN],
+    ['shipyard', FINISHES],
+  ] as const;
+  const open = shelves
+    .flatMap(([shelf, list]) =>
+      list.map(({ id, name, cost, ...rest }) => ({ id, name, cost, shelf, ...rest })),
+    )
+    .filter((item) => !owns(save, item.id) && item.cost > 0)
+    .filter((item) => !('afterLevel' in item) || passed.includes(item.afterLevel as number))
+    .sort((a, b) => a.cost - b.cost);
+  const [next] = open;
+  if (!next) return null;
+  const { id, name, shelf, cost } = next;
+  return { id, name, shelf, cost, short: Math.max(0, cost - save.dust) };
+}
+
+/** Isle bests out of a stored save, leaving out whatever doesn't read. For `app/document.ts`. */
+export function readIsleBest(stored: unknown): Record<number, number> {
+  if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {};
+  return Object.fromEntries(
+    Object.entries(stored).filter(
+      ([isle, weave]) => Number.isInteger(Number(isle)) && Number.isFinite(weave) && weave > 0,
+    ),
+  );
+}
+
+/** Adds what a finished crossing brought home. */
+export function bankCrossing(
+  save: GameSave,
+  result: Pick<Haul, 'dust' | 'weave' | 'bestLine' | 'felled'> &
+    Partial<Pick<Haul, 'level' | 'opening'>>,
+): GameSave {
+  const { level, opening } = result;
   return {
     ...save,
     dust: save.dust + result.dust,
@@ -311,5 +355,14 @@ export function bankCrossing(save: GameSave, result: ReturnType<Crossing['finish
     bestLine: Math.max(save.bestLine, result.bestLine),
     felled: save.felled + result.felled,
     crossings: save.crossings + 1,
+    ...(level === undefined
+      ? {}
+      : {
+          isleBest: {
+            ...save.isleBest,
+            [level]: Math.max(save.isleBest?.[level] ?? 0, result.weave),
+          },
+        }),
+    ...(opening?.length ? { lastOpening: opening } : {}),
   };
 }

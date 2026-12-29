@@ -3,11 +3,12 @@
  * inside it. If the GPU is lost it starts again; if there is none the game plays without it.
  */
 import '@pixi/3d';
-import { Application, Container, Graphics } from 'pixi.js';
+import { Application, Container, Graphics, type Renderer, type Texture } from 'pixi.js';
 import type { Settings } from '../app/profile.ts';
 import type { StageApi, StageScene } from './api.ts';
 import { frameFor } from './layout.ts';
 import { damp } from './math.ts';
+import { paintGuardian } from './models/portrait.ts';
 import { DYE } from './palette.ts';
 import { governor } from './quality.ts';
 import { createCrossingScene } from './scenes/crossing.ts';
@@ -35,6 +36,7 @@ interface Wanted {
   scene: StageScene;
   anchor: Anchor;
   focus: number | null;
+  shipyard: { preview: string | null } | null;
 }
 
 interface Mounted {
@@ -45,8 +47,20 @@ interface Mounted {
   show(): void;
   handle: NonNullable<Scene['handle']>;
   focus(level: number | null): void;
+  shipyard(): void;
+  portrait(level: number): Promise<string>;
   configure(): void;
   destroy(): void;
+}
+
+/** A guardian as a picture for the interface, on a transparent ground. */
+async function portraitOf(renderer: Renderer, level: number): Promise<string> {
+  const picture: Texture = paintGuardian(renderer, level, 72, { open: 0.9, shown: 1 });
+  try {
+    return await renderer.extract.base64({ target: picture });
+  } finally {
+    picture.destroy(true);
+  }
 }
 
 function buildScene(env: Env, request: StageScene): Scene {
@@ -172,6 +186,7 @@ async function mount(
     layer.addChild(scene.node);
     sky.u.uLight = wanted.settings.reduceFlash ? 0 : 1;
     scene.focus?.(wanted.focus);
+    scene.shipyard?.(wanted.shipyard);
     relayout();
     veil.alpha = still ? 0 : changed ? 1 : 0.6;
     veil.visible = veil.alpha > 0;
@@ -236,6 +251,11 @@ async function mount(
       wake();
       scene?.focus?.(level);
     },
+    shipyard() {
+      wake();
+      scene?.shipyard?.(wanted.shipyard);
+    },
+    portrait: (level) => portraitOf(app.renderer, level),
     configure() {
       quality = governor(wanted.settings.quality, window.devicePixelRatio);
       sky.u.uLight = wanted.settings.reduceFlash ? 0 : 1;
@@ -262,7 +282,14 @@ async function mount(
 }
 
 export async function createStage(host: HTMLElement, settings: Settings): Promise<StageApi> {
-  const wanted: Wanted = { settings, scene: { name: 'quiet' }, anchor: () => null, focus: null };
+  const wanted: Wanted = {
+    settings,
+    scene: { name: 'quiet' },
+    anchor: () => null,
+    focus: null,
+    shipyard: null,
+  };
+  const portraits = new Map<number, Promise<string | null>>();
   let current: Mounted | null = null;
   let destroyed = false;
   let restarts = 0;
@@ -303,6 +330,7 @@ export async function createStage(host: HTMLElement, settings: Settings): Promis
     },
     setScene(scene) {
       wanted.scene = scene;
+      if (scene.name !== 'homerow') wanted.shipyard = null;
       current?.show();
     },
     handle: (events) => current?.handle(events),
@@ -317,6 +345,22 @@ export async function createStage(host: HTMLElement, settings: Settings): Promis
     focusIsle(level) {
       wanted.focus = level;
       current?.focus(level);
+    },
+    shipyard(look) {
+      wanted.shipyard = look;
+      current?.shipyard();
+    },
+    portrait(level) {
+      let picture = portraits.get(level);
+      if (!picture) {
+        if (!current) return Promise.resolve(null);
+        picture = current.portrait(level).catch(() => {
+          portraits.delete(level);
+          return null;
+        });
+        portraits.set(level, picture);
+      }
+      return picture;
     },
     destroy() {
       destroyed = true;
