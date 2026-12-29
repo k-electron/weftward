@@ -30,7 +30,7 @@ import { bankCrossing, latestFor, voyageIn } from '../game/shop.ts';
 import type { Charm, CharmId, GameEvent, GameSave } from '../game/types.ts';
 import { LEAVE_MS, LEAVE_MS_REDUCED } from '../render/api.ts';
 import { guardNav, holdNav, releaseNav, setNavEnabled } from '../ui/nav.ts';
-import { createQuietGate } from '../ui/quiet.ts';
+import { createQuietGate, QUIET_GAP_MS } from '../ui/quiet.ts';
 import { clock } from './clock.ts';
 import { CHARM_COLOURS } from './pays.ts';
 import type { Profile } from './profile.ts';
@@ -188,6 +188,11 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   /** Where a card goes when it is put away. */
   let afterCard: 'ready' | 'typing' = 'ready';
   const cardGate = createQuietGate();
+  const reckonGate = createQuietGate();
+  /** When a key last went down that was meant for a line. */
+  let typedAt = Number.NEGATIVE_INFINITY;
+  /** Someone still typing as the screen changes must not act on the new one. */
+  const stillTyping = () => performance.now() - typedAt < QUIET_GAP_MS;
   const drillsMixups = phase.levels[run.level - 1]?.settings.pairs === 'own';
   /** The pairs the lines are built from just now, the same ones the engine picks. */
   const drilling = () =>
@@ -484,6 +489,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     if (!dealt) return false;
     setNavEnabled(true);
     guardNav(600);
+    if (stillTyping()) holdNav();
     clearTimeout(idle);
     stopCounting();
     set({ phase: 'draft', cards: offers(dealt), pull: null, rerolls: crossing.rerolls });
@@ -829,6 +835,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       announce: `This crossing wove ${reckoning.total}.${note ? ` ${note}.` : ''}`,
     });
     audio.value?.reckon(reckoning.lines.length, reckoning.best !== null);
+    reckonGate.close(typedAt);
     beat = setTimeout(finish, RECKON_MS);
   }
 
@@ -911,6 +918,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     if (ended) return;
     destroy();
     guardNav(800);
+    if (stillTyping()) holdNav();
     go({ name: outcome === 'phase done' ? 'finale' : 'results' });
   }
 
@@ -958,11 +966,13 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   function onKey(e: KeyboardEvent): void {
     // Menus take their keys first and mark them used.
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-    // Any key goes straight on from the reckoning, and does nothing else.
+    // Any key goes straight on from the reckoning, and does nothing else. Keys still coming from
+    // before it opened don't count.
     if (view.value.reckoning) {
       if (BROWSER_KEY.test(e.code)) return;
       e.preventDefault();
-      if (!e.repeat) finish();
+      if (reckonGate.holds(performance.now())) typedAt = performance.now();
+      else if (!e.repeat) finish();
       return;
     }
     const now = view.value.phase;
@@ -980,6 +990,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       if (!held && !e.repeat && (e.code === 'Space' || e.code === 'Enter')) carryOn();
       return;
     }
+    if (now !== 'draft') typedAt = performance.now();
     if (e.repeat || now === 'draft' || now === 'ending') return;
 
     // The core dates sittings by the wall clock. After a long break it deals a cold line instead.

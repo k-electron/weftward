@@ -194,21 +194,28 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
     <main class="play" inert={reading}>
       <div class="hud-knots">
         {isle && <p class="isle-name">{isle.name}</p>}
-        {v.drilling.length > 0 && (
-          <p class="drilling">Sorting out: {v.drilling.map(pairNames).join(', ')}</p>
-        )}
-        {known.knots ? (
-          <Knots view={v} title={isle ? `${isle.guardian.name}'s knots` : 'Knots'} />
-        ) : (
-          <FirstKeys view={v} isle={isle?.name ?? 'This'} />
+        {/* The reckoning's panel would cut across the list in a small window. */}
+        {!v.reckoning && (
+          <>
+            {v.drilling.length > 0 && (
+              <p class="drilling">Sorting out: {v.drilling.map(pairNames).join(', ')}</p>
+            )}
+            {known.knots ? (
+              <Knots view={v} title={isle ? `${isle.guardian.name}'s knots` : 'Knots'} />
+            ) : (
+              <FirstKeys view={v} isle={isle?.name ?? 'This'} />
+            )}
+          </>
         )}
       </div>
-      {/* Out of the way of the guardian as it goes, and of the reckoning after. */}
-      <div class={v.leaving || v.reckoning ? 'hud-middle parting' : 'hud-middle'}>
-        <Thread view={v} />
-        {/* At the pick they are listed under the cards instead. */}
-        {v.charms.length > 0 && v.phase !== 'draft' && <Pills charms={v.charms} pull={v.pull} />}
-      </div>
+      {/* Out of the way of the guardian as it goes, and gone once the reckoning is up. */}
+      {!v.reckoning && (
+        <div class={v.leaving ? 'hud-middle parting' : 'hud-middle'}>
+          <Thread view={v} />
+          {/* At the pick they are listed under the cards instead. */}
+          {v.charms.length > 0 && v.phase !== 'draft' && <Pills charms={v.charms} pull={v.pull} />}
+        </div>
+      )}
       {known.pull && market && (
         <dl class="hud-purse">
           <dt>Dust</dt>

@@ -8,6 +8,7 @@ import {
   pause,
   playCrossing,
   read,
+  type State,
   savedProfile,
   setOut,
   testUrl,
@@ -137,6 +138,35 @@ test('any key cuts the reckoning short, and does nothing else', async ({ page, b
   await expect(reckoning).toHaveCount(0);
   await page.waitForTimeout(1200);
   await expect(page.locator('.results-head')).toBeVisible();
+});
+
+test('typing on past the last line skips nothing and starts nothing', async ({ page, baseURL }) => {
+  await open(page, baseURL as string);
+  await onboard(page);
+  const tap = async () => {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+  };
+  const reckoning = page.locator('.reckoning');
+  await Promise.all([
+    playCrossing(page),
+    (async () => {
+      await page.waitForFunction(
+        () => (window as unknown as { __weftward?: State }).__weftward?.phase === 'ending',
+        null,
+        { timeout: 90_000, polling: 50 },
+      );
+      for (let i = 0; i < 100 && !(await reckoning.isVisible()); i++) await tap();
+      for (let i = 0; i < 5; i++) await tap();
+      await expect(reckoning).toBeVisible();
+      // Left to run its course, it gives way to the results, where the typing is still ignored.
+      for (let i = 0; i < 20; i++) await tap();
+    })(),
+  ]);
+  expect((await read(page)).screen).toBe('results');
+  await page.waitForTimeout(700);
+  await page.keyboard.press('Space');
+  await onScreen(page, 'crossing');
 });
 
 test('leaving a crossing banks its dust once', async ({ page, baseURL }) => {

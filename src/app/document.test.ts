@@ -88,7 +88,7 @@ describe('readSave', () => {
     expect(again.ok && again.profile.game.dust).toBe(385);
   });
 
-  it('pays back the Knot once, and takes the best ever line to be no less than any crossing', () => {
+  it('pays back the Knot once, and keeps old crossings in mind when claiming a best', () => {
     const read = read10(
       stored((d) => {
         d.version = 1;
@@ -101,7 +101,12 @@ describe('readSave', () => {
       }),
     );
     if (!read.ok) throw new Error(read.reason);
-    expect(read.profile.game).toMatchObject({ dust: 485, refund: 480, topLine: 900 });
+    expect(read.profile.game).toMatchObject({
+      dust: 485,
+      refund: 480,
+      topLine: 900,
+      isleTotal: { [goodRun.level]: 900 },
+    });
     const again = read10(JSON.parse(JSON.stringify(read.profile)));
     expect(again.ok && again.profile.game).toMatchObject({ dust: 485, topLine: 900 });
   });

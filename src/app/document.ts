@@ -51,8 +51,9 @@ const KNOT_PRICE = 480;
 
 /** One step per version: `MIGRATIONS[n]` turns a version n document into version n+1. */
 const MIGRATIONS: Record<number, (doc: Obj) => Obj> = {
-  // Version 2: the knot is free, so a buyer gets the dust back, once. And claims about a best line
-  // need the best ever shown, which was never stored: no line can have beaten a whole crossing.
+  // Version 2: the knot is free, so a buyer gets the dust back, once. And claims about a best need
+  // the old bests. A best line was never stored: none can have beaten a whole crossing. The best
+  // whole crossing on each isle is in the run logs.
   1: (doc) => {
     const { game, runs } = doc;
     if (!isObj(game) || !isNum(game.dust) || !Array.isArray(runs)) return doc;
@@ -62,7 +63,12 @@ const MIGRATIONS: Record<number, (doc: Obj) => Obj> = {
       whole(game.bestLine),
     );
     const refund = whole(game.refund) + back;
-    return { ...doc, game: { ...game, dust: game.dust + back, refund, topLine } };
+    const isleTotal: Record<number, number> = {};
+    for (const run of runs.filter(isObj)) {
+      const isle = whole(run.level);
+      isleTotal[isle] = Math.max(isleTotal[isle] ?? 0, whole(run.weave));
+    }
+    return { ...doc, game: { ...game, dust: game.dust + back, refund, topLine, isleTotal } };
   },
 };
 

@@ -128,7 +128,7 @@ export function Draft(props: DraftProps) {
         )}
         {chosen && (
           <button type="button" class="btn" data-nav onClick={() => setChosen(null)}>
-            Back to the three
+            Back to the cards
           </button>
         )}
         {!chosen && full && (
