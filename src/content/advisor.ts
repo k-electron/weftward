@@ -1,0 +1,566 @@
+/**
+ * Bobbin, the brass spool-bird. Tips are data; `pickTip` chooses one, or none.
+ * Append the returned id to `GameSave.tips`: cooldowns are counted from that list.
+ */
+import type { Key, LearnerRecord, LineScore, RunSummary, StarGate } from '../core/types.ts';
+import type { GameSave } from '../game/types.ts';
+import { isleFor } from './isles.ts';
+import { strandFor } from './strands.ts';
+
+export type TipTrigger = 'before' | 'line' | 'results' | 'market' | 'return';
+
+export interface TipContext {
+  trigger: TipTrigger;
+  record: LearnerRecord;
+  game: Pick<GameSave, 'tips' | 'dust'>;
+  /** The crossing just ended. */
+  summary?: RunSummary;
+  /** The line just typed. */
+  line?: LineScore;
+  /** Epoch ms. */
+  now: number;
+  seed: number;
+}
+
+/** What a signal found, to be dropped into the line. */
+type Slots = Record<string, string>;
+
+const HOUR = 60 * 60 * 1000;
+/** A sitting ends after four hours without a press. */
+const SITTING = 4 * HOUR;
+const DAY = 24 * HOUR;
+
+const label = (key: Key): string => (key === ' ' ? 'space' : key.toUpperCase());
+
+function keySlots(key: Key, suffix = ''): Slots {
+  return { [`key${suffix}`]: label(key), [`finger${suffix}`]: strandFor(key)?.finger ?? '' };
+}
+
+/** The key furthest from the 300 total, once all nine have been met. */
+function lowestKey(record: LearnerRecord): { key: Key; left: number } | null {
+  const keys = Object.entries(record.keys);
+  if (keys.length < 9) return null;
+  const [key, { clean }] = keys.reduce((low, next) => (next[1].clean < low[1].clean ? next : low));
+  return clean < 300 ? { key, left: 300 - clean } : null;
+}
+
+/** The passed isle below a closed gate with the most stars still to win. */
+function gateSlots(record: LearnerRecord, gate: StarGate): Slots | null {
+  const stars = (level: number) => record.stars[level] ?? 0;
+  const [weakest] = record.passed
+    .filter((level) => level < gate.level && stars(level) < 3)
+    .sort((a, b) => stars(a) - stars(b));
+  const isle = weakest === undefined ? null : isleFor(weakest);
+  if (!isle) return null;
+  return { isle: isle.name, gate: String(gate.level), left: String(gate.need - gate.have) };
+}
+
+const SIGNALS = {
+  'gate-close': ({ record, summary }) => {
+    const gate = summary?.gate;
+    return gate && gate.need - gate.have <= 2 ? gateSlots(record, gate) : null;
+  },
+  'gate-closed': ({ record, summary }) => (summary?.gate ? gateSlots(record, summary.gate) : null),
+  stuck: ({ record }) => (record.failedRuns >= 2 ? {} : null),
+  away: ({ record, now }) =>
+    record.lastPressAt > 0 && now - record.lastPressAt >= DAY ? {} : null,
+  'long-sitting': ({ record, now }) =>
+    record.runsThisSitting >= 4 && now - record.lastPressAt < SITTING ? {} : null,
+  'hand-moved': ({ line, summary }) =>
+    (line ? [line] : (summary?.lines ?? [])).some((l) => l.offHome > 0) ? {} : null,
+  'clean-line': ({ line }) => (line && line.judged > 0 && line.clean === 1 ? {} : null),
+  'rough-line': ({ line }) => (line && line.clean < 0.7 ? {} : null),
+  'clean-run': ({ summary }) => (summary && summary.clean >= 0.95 ? {} : null),
+  'not-enough': ({ summary }) =>
+    summary?.requirements.some((r) => !r.met && r.notEnough) ? {} : null,
+  carried: ({ summary }) => (summary?.carried.length ? {} : null),
+  'tied-off': ({ summary }) => (summary?.tiedOff.length ? {} : null),
+  practice: ({ summary }) => (summary?.mode === 'practice' ? {} : null),
+  'no-dust': ({ game }) => (game.dust === 0 ? {} : null),
+  'new-solid': ({ summary }) => {
+    const change = summary?.changes.find((c) => c.to === 'solid');
+    return change ? keySlots(change.key) : null;
+  },
+  'new-kept': ({ summary }) => {
+    const key = summary?.newlyKept[0];
+    return key === undefined ? null : keySlots(key);
+  },
+  slipped: ({ record }) => {
+    const hit = Object.entries(record.keys).find(([, k]) => k.slipped && !k.solid);
+    return hit ? keySlots(hit[0]) : null;
+  },
+  mixup: ({ record }) => {
+    let worst: Slots | null = null;
+    let most = 1;
+    for (const [pair, tries] of Object.entries(record.mixups)) {
+      const [asked = '', pressed = ''] = pair.split('/');
+      const misses = tries.filter((right) => !right).length;
+      if (misses <= most || !strandFor(asked) || !strandFor(pressed)) continue;
+      most = misses;
+      worst = { ...keySlots(asked), ...keySlots(pressed, '2') };
+    }
+    return worst;
+  },
+  'little-behind': ({ record }) => {
+    for (const little of ['a', ';']) {
+      const mine = record.keys[little];
+      const others = Object.entries(record.keys).filter(([key]) => key !== little);
+      if (!mine || others.length === 0) continue;
+      const usual = others.reduce((sum, [, k]) => sum + k.clean, 0) / others.length;
+      if (usual >= 30 && mine.clean < usual * 0.85) return keySlots(little);
+    }
+    return null;
+  },
+  'slow-notice': ({ record }) => {
+    const seen = record.noticed.length;
+    return seen >= 5 && record.noticed.filter(Boolean).length < seen * 0.8 ? {} : null;
+  },
+  'near-total': ({ record }) => {
+    const low = lowestKey(record);
+    return low && low.left <= 60 ? { ...keySlots(low.key), left: String(low.left) } : null;
+  },
+  'total-owed': ({ record }) => {
+    const low = record.checkPassed && !record.phaseDone ? lowestKey(record) : null;
+    return low ? keySlots(low.key) : null;
+  },
+} satisfies Record<string, (context: TipContext) => Slots | null>;
+
+export type TipSignal = keyof typeof SIGNALS;
+
+export interface TipCondition {
+  signal?: TipSignal;
+  /** Inclusive. */
+  levels?: [number, number];
+  outcome?: RunSummary['outcome'];
+}
+
+export interface Tip {
+  id: string;
+  trigger: TipTrigger;
+  when: TipCondition;
+  /** Higher wins. */
+  priority: number;
+  /** How many other tips must be shown before this one can come back. */
+  cooldown: number;
+  text: string;
+}
+
+/** The trigger is the middle of the id: `bob-<trigger>-<name>`. */
+function tip(
+  id: string,
+  priority: number,
+  cooldown: number,
+  when: TipCondition,
+  text: string,
+): Tip {
+  const trigger = id.split('-')[1] as TipTrigger;
+  return { id, trigger, when, priority, cooldown, text };
+}
+
+const at = (level: number): TipCondition => ({ levels: [level, level] });
+
+export const TIPS: readonly Tip[] = [
+  // ---- before a crossing
+  tip('bob-before-bumps', 10, 8, {}, 'Feel for F and J. They have not moved. I checked.'),
+  tip(
+    'bob-before-shoulders',
+    10,
+    10,
+    {},
+    'Check your shoulders. Mine would be up by now, if I had any.',
+  ),
+  tip('bob-before-moths', 10, 10, {}, 'The moths will wait. They are very good at it.'),
+  tip(
+    'bob-before-home',
+    30,
+    8,
+    at(1),
+    'Find the bumps first. Try it with your eyes shut, for style.',
+  ),
+  tip(
+    'bob-before-middle',
+    30,
+    8,
+    at(2),
+    'D and K live next door to the bumps. Send the middle fingers round.',
+  ),
+  tip(
+    'bob-before-ring',
+    30,
+    8,
+    at(3),
+    'The ring fingers are not keen. Go gently and they come round.',
+  ),
+  tip('bob-before-little', 30, 8, at(4), 'Little fingers today. Small does not mean optional.'),
+  tip(
+    'bob-before-any',
+    30,
+    8,
+    at(5),
+    'No pattern this time. Type what is there, not what you hoped.',
+  ),
+  tip(
+    'bob-before-onehand',
+    30,
+    8,
+    at(6),
+    'One hand works while the other has a nice sit down. Leave it on its keys.',
+  ),
+  tip(
+    'bob-before-mixups',
+    30,
+    8,
+    at(7),
+    'This text is made from your own mix-ups. I made it with care.',
+  ),
+  tip(
+    'bob-before-eyesup',
+    30,
+    8,
+    at(8),
+    'Misses are quiet from here. You will want to be looking.',
+  ),
+  tip('bob-before-steady', 30, 8, at(9), 'Long lines today. Start at a pace you can finish at.'),
+  tip(
+    'bob-before-check',
+    30,
+    8,
+    at(10),
+    'No help today. You know more than you think, which is why we ask.',
+  ),
+  tip(
+    'bob-before-rest',
+    72,
+    8,
+    { signal: 'long-sitting' },
+    "That's a fair stretch at the loom. More tomorrow beats all of it today.",
+  ),
+  tip(
+    'bob-before-stuck-home',
+    90,
+    1,
+    { signal: 'stuck', levels: [1, 1] },
+    'Two goes, no pass. So the practice changes now: shorter groups.',
+  ),
+  tip(
+    'bob-before-stuck-keys',
+    90,
+    1,
+    { signal: 'stuck', levels: [2, 5] },
+    'Two goes, not yet. The practice changes now, so you are not just doing it again.',
+  ),
+  tip(
+    'bob-before-stuck-moves',
+    90,
+    1,
+    { signal: 'stuck', levels: [6, 7] },
+    'Not yet, twice. That is allowed. Every clean letter still counts.',
+  ),
+  tip(
+    'bob-before-stuck-check',
+    90,
+    1,
+    { signal: 'stuck', levels: [10, 10] },
+    'The check can wait. Practise what is missing and come back to it.',
+  ),
+  tip(
+    'bob-before-stuck-eyes',
+    90,
+    1,
+    { signal: 'stuck', levels: [8, 8] },
+    'The practice changes now. The miss sound comes back for a few lines.',
+  ),
+  tip(
+    'bob-before-stuck-steady',
+    90,
+    1,
+    { signal: 'stuck', levels: [9, 9] },
+    'The practice changes now. Shorter lines, and no shame in them.',
+  ),
+  tip(
+    'bob-before-slipped',
+    55,
+    6,
+    { signal: 'slipped', levels: [1, 9] },
+    '{key} has been wobbly. It gets extra turns. Use your {finger}.',
+  ),
+  tip(
+    'bob-before-mixup',
+    50,
+    6,
+    { signal: 'mixup' },
+    '{key} and {key2} keep swapping hats. {key} is your {finger}, {key2} your {finger2}.',
+  ),
+  tip(
+    'bob-before-behind',
+    45,
+    8,
+    { signal: 'little-behind', levels: [4, 9] },
+    "{key} is behind on practice. It's a {finger} job, and we'll feed it.",
+  ),
+  tip(
+    'bob-before-near',
+    48,
+    6,
+    { signal: 'near-total' },
+    '{key} needs {left} more clean presses to reach 300. I have polished a bell.',
+  ),
+  tip(
+    'bob-before-owed',
+    60,
+    4,
+    { signal: 'total-owed' },
+    'The check is passed. Only practice is owed now, mostly on {key}.',
+  ),
+
+  // ---- between lines: 12 words at most
+  tip('bob-line-hand', 80, 6, { signal: 'hand-moved' }, 'A key next door. Feel for F and J.'),
+  tip(
+    'bob-line-hand-again',
+    80,
+    6,
+    { signal: 'hand-moved' },
+    "Find the bumps again. They're where you left them.",
+  ),
+  tip(
+    'bob-line-rough',
+    40,
+    8,
+    { signal: 'rough-line', levels: [1, 9] },
+    'Knotty one. The next is gentler.',
+  ),
+  tip('bob-line-clean', 20, 9, { signal: 'clean-line' }, 'Not a thread out of place.'),
+  tip(
+    'bob-line-mixup',
+    30,
+    12,
+    { signal: 'mixup', levels: [1, 7] },
+    '{key}: {finger}. {key2}: {finger2}.',
+  ),
+  tip('bob-line-eyes', 8, 15, { levels: [8, 10] }, 'Watch the words. They like the attention.'),
+
+  // ---- results
+  tip(
+    'bob-results-done',
+    100,
+    50,
+    { outcome: 'phase done' },
+    "The edge holds. I'm not crying, it's oil.",
+  ),
+  tip(
+    'bob-results-passed',
+    60,
+    4,
+    { outcome: 'passed' },
+    'Passed. Not bad, and I mean that in the full brass sense.',
+  ),
+  tip(
+    'bob-results-gate-close',
+    89,
+    2,
+    { signal: 'gate-close' },
+    'Stars still needed for isle {gate}: {left}. Nearly there.',
+  ),
+  tip(
+    'bob-results-gate-isle',
+    88,
+    2,
+    { signal: 'gate-closed' },
+    'Isle {gate} wants more stars. {isle} has the most left to give.',
+  ),
+  tip(
+    'bob-results-travels',
+    85,
+    2,
+    { outcome: 'travels on' },
+    "On we go. What's unfinished comes along as a loose end.",
+  ),
+  tip(
+    'bob-results-keep',
+    25,
+    4,
+    { outcome: 'keep going' },
+    'Not yet. Nothing is lost, and every clean letter still counts.',
+  ),
+  tip(
+    'bob-results-not-enough',
+    58,
+    5,
+    { signal: 'not-enough', outcome: 'keep going' },
+    'Not enough presses to say either way yet. It only means more goes.',
+  ),
+  tip(
+    'bob-results-stuck',
+    90,
+    1,
+    { signal: 'stuck', levels: [1, 5] },
+    'Two goes without a pass. Next time the practice changes.',
+  ),
+  tip(
+    'bob-results-kept',
+    78,
+    2,
+    { signal: 'new-kept' },
+    '{key} is Kept. It held up after a rest, which is the real test.',
+  ),
+  tip(
+    'bob-results-solid',
+    68,
+    2,
+    { signal: 'new-solid' },
+    '{key} has gone solid. It will ask for less help now.',
+  ),
+  tip(
+    'bob-results-slipped',
+    70,
+    6,
+    { signal: 'slipped' },
+    '{key} slipped a little. The best keys do. It only needs more turns.',
+  ),
+  tip(
+    'bob-results-mixup',
+    65,
+    6,
+    { signal: 'mixup' },
+    '{key} and {key2} traded places. Use your {finger} for {key}, your {finger2} for {key2}.',
+  ),
+  tip(
+    'bob-results-behind',
+    50,
+    8,
+    { signal: 'little-behind', levels: [4, 10] },
+    '{key} is trailing behind. Keys out at the edge do that.',
+  ),
+  tip(
+    'bob-results-notice',
+    55,
+    7,
+    { signal: 'slow-notice', levels: [5, 10] },
+    'A few slips ran on a while. A glance at the line catches them early.',
+  ),
+  tip(
+    'bob-results-hand',
+    75,
+    6,
+    { signal: 'hand-moved' },
+    'A stray key turned up. Hands wander. F and J bring them home.',
+  ),
+  tip(
+    'bob-results-carried',
+    52,
+    5,
+    { signal: 'carried' },
+    "One loose end in the bag. It'll get its turn.",
+  ),
+  tip('bob-results-tied', 62, 3, { signal: 'tied-off' }, 'Loose end tied. I do enjoy a tied end.'),
+  tip(
+    'bob-results-near',
+    45,
+    6,
+    { signal: 'near-total' },
+    '{key} is {left} clean presses short of 300. Nearly there.',
+  ),
+  tip(
+    'bob-results-owed',
+    80,
+    3,
+    { signal: 'total-owed' },
+    'No need to take the check again. Just practise until {key} reaches 300.',
+  ),
+  tip(
+    'bob-results-practice',
+    35,
+    8,
+    { signal: 'practice' },
+    'Practice still counts toward your 300, and it can win stars.',
+  ),
+  tip(
+    'bob-results-rest',
+    72,
+    8,
+    { signal: 'long-sitting' },
+    'Several crossings in a row. A rest does some of the learning for you.',
+  ),
+  tip(
+    'bob-results-tidy',
+    40,
+    8,
+    { signal: 'clean-run' },
+    'Very tidy. I had a speech ready for mishaps, and now look.',
+  ),
+  tip(
+    'bob-results-days',
+    12,
+    15,
+    {},
+    "A little on several days beats a heap in one go. I didn't make that up.",
+  ),
+
+  // ---- market
+  tip(
+    'bob-market-firm',
+    10,
+    3,
+    {},
+    'Nothing here makes typing easier. I asked. They were very firm.',
+  ),
+  tip('bob-market-sail', 10, 3, {}, "A new sail won't find a key for you. It does look lovely."),
+  tip(
+    'bob-market-thread',
+    10,
+    3,
+    {},
+    'That dust was loose thread once. Good to see it put to use.',
+  ),
+  tip('bob-market-empty', 30, 5, { signal: 'no-dust' }, 'No dust just now. Looking is free.'),
+
+  // ---- back after a day or more
+  tip(
+    'bob-return-cold',
+    20,
+    1,
+    { signal: 'away' },
+    'There you are. First few lines with no help, to see what stuck.',
+  ),
+  tip(
+    'bob-return-place',
+    20,
+    1,
+    { signal: 'away' },
+    'Welcome back. I kept your place and oiled nothing.',
+  ),
+];
+
+/** Line tips stay rare: none if one was among the last three shown. */
+const LINE_GAP = 3;
+
+function fill(text: string, slots: Slots): string {
+  const filled = text.replace(/\{(\w+)\}/g, (_, name: string) => slots[name] ?? '');
+  return filled.charAt(0).toUpperCase() + filled.slice(1);
+}
+
+/** The best tip for this moment, or null when Bobbin has nothing worth saying. */
+export function pickTip(context: TipContext): { id: string; text: string } | null {
+  const { trigger, record, game, summary, seed } = context;
+  if (trigger === 'line' && game.tips.slice(-LINE_GAP).some((id) => id.startsWith('bob-line-'))) {
+    return null;
+  }
+  const level = summary?.level ?? record.level;
+  let best: { tip: Tip; slots: Slots }[] = [];
+  for (const candidate of TIPS) {
+    const { levels, outcome, signal } = candidate.when;
+    if (candidate.trigger !== trigger) continue;
+    if (levels && (level < levels[0] || level > levels[1])) continue;
+    if (outcome && summary?.outcome !== outcome) continue;
+    if (candidate.cooldown > 0 && game.tips.slice(-candidate.cooldown).includes(candidate.id)) {
+      continue;
+    }
+    const slots = signal ? SIGNALS[signal](context) : {};
+    if (!slots) continue;
+    const top = best[0]?.tip.priority ?? Number.NEGATIVE_INFINITY;
+    if (candidate.priority > top) best = [{ tip: candidate, slots }];
+    else if (candidate.priority === top) best.push({ tip: candidate, slots });
+  }
+  const chosen = best[Math.abs(Math.trunc(seed)) % best.length];
+  return chosen ? { id: chosen.tip.id, text: fill(chosen.tip.text, chosen.slots) } : null;
+}

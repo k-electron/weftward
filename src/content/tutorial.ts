@@ -1,0 +1,146 @@
+/** First-time flow. One idea at a time, and only when it first matters. */
+
+export type TutorialTrigger =
+  | 'onboarding'
+  | 'crossing1-line2'
+  | 'crossing1-line3'
+  | 'crossing1-line4'
+  | 'first-results'
+  | 'first-stars'
+  | 'first-gate'
+  | 'before-crossing2'
+  | 'after-crossing2'
+  | 'first-loose-end'
+  | 'second-sitting'
+  | 'level8'
+  | 'level9'
+  | 'level10';
+
+export interface TutorialStep {
+  id: string;
+  trigger: TutorialTrigger;
+  title: string;
+  text: string;
+}
+
+export const TUTORIAL: readonly TutorialStep[] = [
+  {
+    id: 'tut-welcome',
+    trigger: 'onboarding',
+    title: 'Welcome aboard',
+    text: 'The sky is coming apart. Type a line to lay a thread. Lay enough and an isle comes home.',
+  },
+  {
+    id: 'tut-sit',
+    trigger: 'onboarding',
+    title: 'Get comfy',
+    text: 'Feet on the floor, shoulders loose, wrists level. Rest your hands lightly.',
+  },
+  {
+    id: 'tut-hands',
+    trigger: 'onboarding',
+    title: 'Put your hands home',
+    text: 'Left fingers on A S D F. Right fingers on J K L and ; with thumbs by space. Feel the bumps on F and J to find home without looking.',
+  },
+  {
+    id: 'tut-fingers',
+    trigger: 'onboarding',
+    title: 'One key, one finger',
+    text: 'Each key has its own finger, so your hands never get in a muddle. The game cannot see your fingers. Using the right one is your part of the deal.',
+  },
+  {
+    id: 'tut-eyes',
+    trigger: 'onboarding',
+    title: 'Eyes on the screen',
+    text: 'Look at the screen, not your hands. If you need a key, help will show up.',
+  },
+  {
+    id: 'tut-waits',
+    trigger: 'onboarding',
+    title: 'The line waits for you',
+    text: 'Press a wrong key and the line stays put until you press the right one. There is no backspace to worry about.',
+  },
+  {
+    id: 'tut-thread',
+    trigger: 'crossing1-line2',
+    title: 'Thread and tension',
+    text: 'Each letter or space you get right adds 1 Thread. Each group with no miss adds 1 Tension. A miss adds nothing and takes nothing away.',
+  },
+  {
+    id: 'tut-moths',
+    trigger: 'crossing1-line3',
+    title: 'Moths',
+    text: 'Moths only move when you type, so you have all the time you like. They cannot hurt you. Clean letters send needles their way.',
+  },
+  {
+    id: 'tut-pull',
+    trigger: 'crossing1-line4',
+    title: 'The pull',
+    text: 'At the end of a line, Thread times Tension makes Weave. That weaves a band of sky and sweeps up moths. Caught moths leave dust.',
+  },
+  {
+    id: 'tut-knots',
+    trigger: 'first-results',
+    title: 'Knots and guardians',
+    text: 'A guardian moth is tied to each isle with knots. Each knot is one thing to show. Loosen them all and it leaves. "Keep going" just means not yet.',
+  },
+  {
+    id: 'tut-stars',
+    trigger: 'first-stars',
+    title: 'Stars come back',
+    text: 'The moths took the stars too. An isle gives one for moving on, two for undoing every knot, three for a very clean crossing as well. Your best counts.',
+  },
+  {
+    id: 'tut-gate',
+    trigger: 'first-gate',
+    title: 'A star gate',
+    text: 'This isle opens at a star total. Replay whichever isles you like to win more. A strong one can make up for another.',
+  },
+  {
+    id: 'tut-charms',
+    trigger: 'before-crossing2',
+    title: 'Charms',
+    text: 'Pick one of three charms. It changes how you score for this crossing only. It never changes what you type. Press F or J to move, space to choose.',
+  },
+  {
+    id: 'tut-dust',
+    trigger: 'after-crossing2',
+    title: 'Spending dust',
+    text: 'Spend dust in Homerow on new charms, buildings or colours for the ship. It is all for fun and score. None of it makes typing easier.',
+  },
+  {
+    id: 'tut-loose',
+    trigger: 'first-loose-end',
+    title: 'A loose end',
+    text: 'Something was not finished, so it comes with you. Tie off keys by isle 5, and moves and mix-ups by isle 10.',
+  },
+  {
+    id: 'tut-kept',
+    trigger: 'second-sitting',
+    title: 'Kept strands',
+    text: 'Welcome back. You start cold, with no help. A solid key that holds up today becomes Kept. That is the one that stays with you.',
+  },
+  {
+    id: 'tut-silent',
+    trigger: 'level8',
+    title: 'Quiet misses',
+    text: 'From here a miss makes no sound. Watch the screen and you will see it at once. Then press the letter that is waiting.',
+  },
+  {
+    id: 'tut-pace',
+    trigger: 'level9',
+    title: 'A gentle pace',
+    text: 'For the first time, pace counts: 8 words a minute, which is quite relaxed. You can turn on a soft beat. Get the letters right and the rest follows.',
+  },
+  {
+    id: 'tut-check',
+    trigger: 'level10',
+    title: 'The check',
+    text: 'First thing in a new sitting, with no help: 85 in 100 letters right, at 10 words a minute. If it is not there yet, you practise and try another day.',
+  },
+];
+
+/** Steps due at this moment that haven't been shown. `seen` is `GameSave.tips`. */
+export function tutorialSteps(trigger: TutorialTrigger, seen: readonly string[]): TutorialStep[] {
+  return TUTORIAL.filter((step) => step.trigger === trigger && !seen.includes(step.id));
+}
