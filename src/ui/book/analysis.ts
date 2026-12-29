@@ -1,5 +1,6 @@
 /** The Pattern Book's sums. Pure: reads the record and the run logs, changes nothing. */
 import type { RunLog } from '../../app/profile.ts';
+import { keyTruth } from '../../content/keytruth.ts';
 import { ALL, HOME, keyName, LEFT, RIGHT } from '../../core/layout.ts';
 import type { Key, KeyRecord, LearnerRecord } from '../../core/types.ts';
 import { BARS, PHASE, SKILL_LEVEL } from './phase.ts';
@@ -27,12 +28,13 @@ export function median(xs: readonly number[]): number | null {
   return s.length % 2 ? (s[mid] as number) : ((s[mid - 1] as number) + (s[mid] as number)) / 2;
 }
 
+/** The mark a key wears. A dipped key keeps the one it earned. */
 export function keyMark(rec: KeyRecord | undefined): KeyMark {
-  if (!rec) return 'new';
-  if (rec.slipped) return 'slipped';
-  if (rec.kept) return 'kept';
-  if (rec.solid) return 'solid';
-  return count(rec.last) >= BARS.settling ? 'settling' : 'new';
+  const { standing, right } = keyTruth(rec);
+  if (standing === 'slipped') return 'slipped';
+  if (standing === 'solid' || standing === 'kept') return standing;
+  if (standing === 'dipped') return rec?.kept ? 'kept' : 'solid';
+  return right >= BARS.settling ? 'settling' : 'new';
 }
 
 export interface Hit {
@@ -43,6 +45,7 @@ export interface Hit {
 export interface KeyStat {
   key: Key;
   mark: KeyMark;
+  dipped: boolean;
   /** Right first time, out of the last `of` judged presses. */
   right: number;
   of: number;
@@ -70,8 +73,9 @@ export function keyStat(record: LearnerRecord, key: Key): KeyStat {
   return {
     key,
     mark: keyMark(rec),
-    right: rec ? count(rec.last) : 0,
-    of: rec?.last.length ?? 0,
+    dipped: keyTruth(rec).standing === 'dipped',
+    right: keyTruth(rec).right,
+    of: keyTruth(rec).of,
     total: rec?.clean ?? 0,
     judged: rec?.judged ?? 0,
     strip: rec?.last.slice(-BARS.of) ?? [],
@@ -121,26 +125,11 @@ export interface Confusion {
   of: number;
 }
 
-export interface Rough {
-  key: Key;
-  right: number;
-  of: number;
-}
-
-/** Keys still counted as solid that have missed a lot lately, roughest first. */
-export function roughKeys(record: LearnerRecord): Rough[] {
-  const of = BARS.settling;
-  const rough = ALL.flatMap((key) => {
-    const rec = record.keys[key];
-    const recent = rec?.solid ? rec.last.slice(-of) : [];
-    const right = recent.filter(Boolean).length;
-    // As many misses as would put the solid bar out of reach.
-    return recent.length === of && of - right > BARS.of - BARS.solid ? [{ key, right, of }] : [];
-  });
-  return rough.sort((a, b) => a.right - b.right);
-}
-
-export const roughKey = (record: LearnerRecord): Rough | null => roughKeys(record)[0] ?? null;
+/** Keys still solid that have slipped under the bar lately, the furthest under first. */
+export const dippedKeys = (record: LearnerRecord): KeyStat[] =>
+  keyStats(record)
+    .filter((s) => s.dipped)
+    .sort((a, b) => a.right - b.right);
 
 /** Wrong key for asked key over each key's last 20, the same window the core judges by. */
 export function confusions(record: LearnerRecord): Confusion[] {

@@ -15,13 +15,12 @@ export const noteSeen = (id: string): void =>
 
 export const gateFor = (record: LearnerRecord): StarGate | null => starGate(PHASE, record);
 
-/** The next star gate still ahead. One already reached and open is not ahead any more. */
+/** The next star gate still to be met. One with its stars already in is not worth a word. */
 export function gateAhead(record: LearnerRecord): StarGate | null {
   let have = 0;
   for (const [at, { needsStars: need }] of PHASE.levels.entries()) {
     const level = at + 1;
-    const open = level <= record.level && have >= need;
-    if (need > 0 && !open && !record.passed.includes(level)) return { level, need, have };
+    if (have < need && !record.passed.includes(level)) return { level, need, have };
     have += record.stars[level] ?? 0;
   }
   return null;

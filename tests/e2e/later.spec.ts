@@ -133,7 +133,7 @@ test('a guardian beaten in practice is announced', async ({ page, baseURL }) => 
   await choose(page, new RegExp(`^Isle ${adrift.level},`));
   await choose(page, new RegExp(`^Practise at ${adrift.name}$`));
   await playCrossing(page);
-  await expect(page.locator('.results-head h1')).toHaveText(`${adrift.guardian.name} has gone`);
+  await expect(page.locator('.results-head h1')).toHaveText(`You freed ${adrift.name}`);
 });
 
 /** A save one crossing short of the end of the phase, played to where that crossing leaves you. */

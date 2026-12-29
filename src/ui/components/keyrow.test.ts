@@ -31,11 +31,19 @@ describe('the picture of the nine keys', () => {
     expect(spool(slipped, 'f')).toMatchObject({ solid: false, kept: false });
   });
 
-  it('says in words how far the key that filled most has come', () => {
-    const before = keys({ l: { last: tries(15) }, k: { last: tries(3, 3) } });
-    const after = keys({ l: { last: tries(19), solid: true }, k: { last: tries(14, 14) } });
-    // K had too few tries before to say where it came from.
-    expect(rises(before, after).map(riseWords)).toEqual(['L went from 75% to 95% right.']);
+  it('says how far a key has come, like for like, and praises none that wants care', () => {
+    const before = keys({
+      l: { last: tries(15) },
+      k: { last: tries(3, 3) },
+      j: { last: tries(12), solid: true },
+    });
+    const after = keys({
+      l: { last: tries(19), solid: true },
+      // K had fewer tries before, and J is still under the bar.
+      k: { last: tries(19), solid: true },
+      j: { last: tries(15), solid: true },
+    });
+    expect(rises(before, after).map(riseWords)).toEqual(['L: 19 of 20 right now, up from 15.']);
   });
 
   it('explains each mark when it is first on screen, and once only', () => {

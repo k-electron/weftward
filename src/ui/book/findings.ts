@@ -1,5 +1,6 @@
 /** "Work on this next": the few things the record can honestly point to, most useful first. */
 import type { RunLog } from '../../app/profile.ts';
+import { keyTruth, keyWords, wantsWork } from '../../content/keytruth.ts';
 import { shows } from '../../content/shows.ts';
 import { byWeakness } from '../../core/index.ts';
 import { ALL, fingerLabel, OFF_HOME } from '../../core/layout.ts';
@@ -9,18 +10,18 @@ import { sentence } from '../components/words.ts';
 import {
   BARS,
   confusions,
+  dippedKeys,
   findingRatio,
   handMoves,
   type KeyStat,
   keyName,
   keyStats,
   moveMark,
-  roughKeys,
 } from './analysis.ts';
 import { introLevel, PHASE, SKILL_LEVEL } from './phase.ts';
 
 export type FindingKind =
-  'total' | 'slipped' | 'weak' | 'rough' | 'mixup' | 'noticed' | 'move' | 'fade' | 'slow';
+  'total' | 'slipped' | 'weak' | 'dipped' | 'mixup' | 'noticed' | 'move' | 'fade' | 'slow';
 
 export interface Finding {
   id: string;
@@ -68,12 +69,11 @@ function keyFindings(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[]
   // The same order as anywhere else a weak key is named.
   const order = byWeakness(record);
   return stats.flatMap((s): Ranked[] => {
-    const missed = s.of - s.right;
+    const truth = keyTruth(record.keys[s.key]);
+    const slipped = truth.standing === 'slipped';
+    const weak = truth.standing === 'filling' && wantsWork(truth);
+    if (!slipped && !(weak && truth.of >= 8)) return [];
     const name = keyName(s.key);
-    const slipped = s.mark === 'slipped';
-    // Four misses in the window means 17 of 20 is out of reach until they roll off.
-    const weak = (s.mark === 'new' || s.mark === 'settling') && missed > BARS.of - BARS.solid;
-    if (!slipped && !(weak && s.of >= 8)) return [];
     const top = s.hits[0];
     const instead =
       top && top.count >= 3 ? ` You pressed ${hitName(top.key)} ${times(top.count)}.` : '';
@@ -82,7 +82,7 @@ function keyFindings(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[]
         id: `key:${s.key}`,
         kind: slipped ? 'slipped' : 'weak',
         title: slipped ? `Win back ${name}` : sentence(`${name} needs more work`),
-        evidence: `Right first time on ${s.right} of its last ${s.of}.${instead}`,
+        evidence: `${keyWords(s.key, truth)}${instead}`,
         why: slipped
           ? `It was solid and has come loose. Rest your hands home and let your ${fingerWords(s.key)} find it again.`
           : `${SOLID_RULE} Go gently and use your ${fingerWords(s.key)} each time.`,
@@ -94,19 +94,18 @@ function keyFindings(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[]
   });
 }
 
-/** Keys still counted as solid that are missing a lot lately. */
-function roughFindings(record: LearnerRecord): Ranked[] {
-  return roughKeys(record).map((r): Ranked => {
-    const name = keyName(r.key);
+/** Keys still solid that are under the bar: the one calm way a solid key is questioned. */
+function dippedFindings(record: LearnerRecord): Ranked[] {
+  return dippedKeys(record).map((s): Ranked => {
     return {
-      id: `rough:${r.key}`,
-      kind: 'rough',
-      title: `Give ${name} a touch-up`,
-      evidence: `Right first time on ${r.right} of its last ${r.of}.`,
-      why: `It is still solid. A few careful turns will keep it so, with your ${fingerWords(r.key)}.`,
-      keys: [r.key],
-      level: introLevel(r.key),
-      score: 600 - byWeakness(record).indexOf(r.key),
+      id: `dipped:${s.key}`,
+      kind: 'dipped',
+      title: `Give ${keyName(s.key)} a little care`,
+      evidence: keyWords(s.key, keyTruth(record.keys[s.key])),
+      why: `A few careful turns with your ${fingerWords(s.key)} will steady it.`,
+      keys: [s.key],
+      level: introLevel(s.key),
+      score: 600 - byWeakness(record).indexOf(s.key),
     };
   });
 }
@@ -177,8 +176,8 @@ function moveFindings(record: LearnerRecord): Ranked[] {
     {
       id: `move:${worst.from}>${worst.to}`,
       kind: 'move',
-      title: `Practise ${from} then ${to}`,
-      evidence: `Going from ${from} to ${to}, you got ${to} right ${worst.right} of the last ${worst.tries} times.`,
+      title: `Practise the move ${from} then ${to}`,
+      evidence: `The move ${from} then ${to} went right ${worst.right} of the last ${worst.tries} times.`,
       why: 'Two fingers of one hand can tug at each other. Let the first one rest as the next one moves.',
       keys: [worst.from, worst.to],
       level: skillLevel(record, SKILL_LEVEL.moves, [worst.from, worst.to]),
@@ -243,7 +242,9 @@ function totalFinding(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[
       id: `total:${behind.key}`,
       kind: 'total',
       title: `Give ${name} more turns`,
-      evidence: sentence(`${name} has ${behind.total} of its ${BARS.total} clean presses.`),
+      evidence: sentence(
+        `${name} has been right ${behind.total} of ${BARS.total} times without help.`,
+      ),
       why: late
         ? 'You passed the check. Every key needs its full count before the phase is done.'
         : 'Every key needs its full count before the phase is done.',
@@ -258,7 +259,7 @@ function totalFinding(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[
 export function findings(record: LearnerRecord, runs: readonly RunLog[], most = 3): Finding[] {
   if (!hasEvidence(record)) return [];
   const stats = keyStats(record);
-  const keys = [...keyFindings(record, stats), ...roughFindings(record)];
+  const keys = [...keyFindings(record, stats), ...dippedFindings(record)];
   // One card a key: its weakness already says what gets pressed instead.
   const taken = new Set(keys.flatMap((f) => f.keys));
   const mixups = mixupFindings(record, taken);

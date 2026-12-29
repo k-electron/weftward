@@ -196,7 +196,7 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
         {known.knots ? (
           <Knots view={v} title={isle ? `${isle.guardian.name}'s knots` : 'Knots'} />
         ) : (
-          <FirstKeys view={v} />
+          <FirstKeys view={v} isle={isle?.name ?? 'This'} />
         )}
       </div>
       {/* Out of the way of the guardian as it goes. */}

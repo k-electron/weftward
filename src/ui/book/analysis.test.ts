@@ -5,12 +5,12 @@ import type { KeyRecord } from '../../core/types.ts';
 import {
   confusions,
   crossingSeries,
+  dippedKeys,
   findingRatio,
   keyMark,
   keyTrend,
   missEndings,
   paceSeries,
-  roughKey,
   toldApart,
 } from './analysis.ts';
 import { SKILL_LEVEL } from './phase.ts';
@@ -116,22 +116,21 @@ describe('the Pattern Book sums', () => {
   });
 });
 
-describe('roughKey', () => {
-  const tries = (right: number, of: number) =>
-    Array.from({ length: of }, (_, i) => i >= of - right);
+describe('dipped keys', () => {
+  const tries = (right: number) => Array.from({ length: 20 }, (_, i) => i >= 20 - right);
 
-  it('names the solid key that has missed the most lately, and no steady one', () => {
+  it('are solid ones under the bar, the furthest under first', () => {
     const record = newRecord();
     const set = (key: string, right: number, solid = true) => {
       const k = record.keys[key];
-      if (k) Object.assign(k, { solid, last: tries(right, 12) });
+      if (k) Object.assign(k, { solid, last: tries(right) });
     };
-    set('f', 12);
-    set('j', 9);
-    expect(roughKey(record)).toBeNull();
-    set('j', 8);
-    set('k', 7);
+    set('f', 20);
+    set('j', 17);
+    expect(dippedKeys(record)).toEqual([]);
+    set('j', 16);
+    set('k', 13);
     set('d', 2, false);
-    expect(roughKey(record)).toEqual({ key: 'k', right: 7, of: 12 });
+    expect(dippedKeys(record).map((s) => s.key)).toEqual(['k', 'j']);
   });
 });

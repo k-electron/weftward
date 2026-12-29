@@ -217,6 +217,9 @@ describe('the crossing screen', () => {
 
   it('gives one pick a crossing, and keeps the charms until the learner has rested', () => {
     const first = open({}, undefined, 5);
+    // The isle's new keys are on the ready screen first, and the pick follows.
+    expect(first.view.value.phase).toBe('ready');
+    home();
     expect(first.view.value.phase).toBe('draft');
     const taken = first.view.value.cards?.[0]?.charm.id as CharmId;
     first.take(taken);
@@ -233,6 +236,7 @@ describe('the crossing screen', () => {
     session.destroy();
     profile.value = { ...saved, game: { ...saved.game, crossings: 6 } };
     session = startSession();
+    home();
     expect(session.view.value.phase).toBe('draft');
 
     // After a rest the set is new.

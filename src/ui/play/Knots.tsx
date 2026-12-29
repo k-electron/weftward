@@ -8,7 +8,7 @@ import { askedKeys, spools } from '../components/keyrow.ts';
 import { asks } from '../components/knotwords.ts';
 
 /** Before knots have been explained: the keys alone, filling, which is where they are learned. */
-export function FirstKeys({ view }: { view: CrossingView }) {
+export function FirstKeys({ view, isle }: { view: CrossingView; isle: string }) {
   const { keys, pending, level, help } = view;
   const nine = spools(keys, { level, pending });
   const helped = new Set(help.map((c) => c.key));
@@ -16,9 +16,10 @@ export function FirstKeys({ view }: { view: CrossingView }) {
     <section class="hud-keys">
       <KeyRow size="small" spools={nine} helped={helped} />
       <p>
-        Your keys fill as you type them right.
-        {nine.some((s) => s.solid) && ' Green is solid.'}
-        {helped.size > 0 && ' A hand: help is showing, so that key waits.'}
+        {isle} is the isle you are bringing home. Your keys fill as you type them right.
+        {nine.some((s) => s.solid) && ' Green is solid: right nearly every time.'}
+        {helped.size > 0 &&
+          ' A hand: help is on, so this press is practice and doesn’t fill the key yet.'}
       </p>
     </section>
   );
@@ -43,7 +44,7 @@ export function Knots({ view, title }: { view: CrossingView; title: string }) {
         <p>
           {gate
             ? `Isle ${gate.level} opens at ${gate.need} stars. You have ${gate.have}. Clean typing earns more.`
-            : 'No knots to untie. Every clean letter still counts.'}
+            : 'No knots to untie. Every letter you get right still counts.'}
         </p>
         {row}
       </section>
@@ -51,10 +52,14 @@ export function Knots({ view, title }: { view: CrossingView; title: string }) {
   }
   const list = asks(knots);
   // Once the last line is in, there is nothing more to ask of anyone.
-  let next =
-    knots.every((k) => k.met) && view.phase !== 'ending'
-      ? 'Every knot is loose. Finish the crossing.'
-      : '';
+  const loose = knots.every((k) => k.met) && view.phase !== 'ending';
+  let next = '';
+  if (loose) {
+    const left = view.lines - view.woven;
+    next = `Every knot is loose. ${left === 1 ? 'One more line' : `${left} more lines`} and you’re there.`;
+    // Before a line is typed there is nothing to have finished.
+    if (view.woven === 0) next = `No knots are tight here. A short crossing sends the moth off.`;
+  }
   if (leaving) next = 'The guardian is leaving.';
   return (
     <section class="guardian-knots">

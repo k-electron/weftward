@@ -35,7 +35,7 @@ Later phases go up to the Top Row, down to the Undertow, and out to capitals, nu
 
 ## The loop
 
-**Homerow (map) -> crossing (a run of 5 to 10 lines, warm-up lines included; 6 at most on the first isle) -> results -> spend dust -> next crossing.** A crossing takes three to eight minutes.
+**Homerow (map) -> crossing (a run of 5 to 10 lines, warm-up lines included; 6 at most on the first isle) -> results -> spend dust -> next crossing.** A crossing takes three to eight minutes. It ends at the fewest lines when the isle's asks already hold, the warm-up counted, and the thread at the top shows that.
 
 **Time moves when you type.** The swarm advances one beat for each press. Stop to find a key and the sky holds its breath. No hurry, ever.
 
@@ -49,7 +49,7 @@ Later phases go up to the Top Row, down to the Undertow, and out to capitals, nu
 
 ### Charms: a visit is a voyage
 
-One pick of three a crossing, after `shows_from.charms` finished crossings. Kept until the learner rests, up to five; then swap or skip. Each card replays the last line with it.
+One pick of three a crossing, after `shows_from.charms` finished crossings, and never before the crossing's new keys have been shown. Kept until the learner rests, up to five; then swap or skip. Each card replays the last line with it.
 
 Charms reward things worth practising, never speed. **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Balance (`game/balance.test.ts`): no one charm usually best, pairs worth finding, a strong five about 20 to 40 times a charmless crossing. Dust unlocks more.
 
@@ -64,8 +64,9 @@ Charms reward things worth practising, never speed. **Clean** means right first 
 A newcomer meets at most one new idea a crossing, its results included, and the screen answers one question: what am I getting better at, and what's left on this isle? Ideas arrive in this order: typing and Weave, then knots, on the first crossing; Thread and Tension in the second; charms after two finished crossings; the Pattern Book, with its page about the keys, after three (`book_after`); marks at isle 4; stars when the first star gate is next. Dust and the Market wait for an isle to come home. A card that would be a second idea waits for the next quiet moment (the Pattern Book's doesn't: it would never come to a quick learner), and neither a second card nor a charm pick comes one line after a card. Stars and the Pattern Book stay unseen until their card has come, except that a shut star gate always says why. Bobbin speaks from isle 2 (sooner to a learner who is stuck), the story starts at isle 3, the Pattern Book gains its other pages at isle 5, and charm lore and rarity come at isle 7. The long practice total shows only once it is what stands before the end: the check passed, or the last isle next. These numbers live in the level file, never in code.
 
 - **One picture of progress**, the same in a crossing, on results and in Homerow: the nine keys as the home row, each filling as it is learned, green when solid, with a lantern once it has held after a rest and a gold edge while the isle asks for it. An open hand marks a key whose help is up, so its letters don't count. What an isle asks besides its keys is one plain line each under the row, all of them, done or not. No other count of keys sits beside it.
-- No screen praises and faults one key at once. One function (`byWeakness`) orders weak keys everywhere.
-- The results headline says the news ("F and J are solid"), never "keep going", and never sounds like failing.
+- **One truth for a key** (`content/keytruth.ts`): its state, its one figure (right of its latest tries) and its words. No screen praises and faults one key, or gives it two figures. A solid key under the bar is "dipped": still green, with a small dot, and said calmly. One function (`byWeakness`) orders weak keys everywhere.
+- **Results show what was learned:** the headline, the nine keys, the isle's asks, one line of what got better in numbers (like against like only; a fall isn't pointed at), one piece of advice, tonight's charms and Next. Stars won, a shut gate, a new page and a thing dust can newly buy share one short line. The score and the rest are behind More. A new idea is a note below the way on, never a pop-up over the result.
+- The headline says what was won or done ("You freed Pinfold", "F and J are solid"), never "keep going", and never sounds like failing.
 
 ### Everything works from the home row
 

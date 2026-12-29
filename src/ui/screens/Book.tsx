@@ -3,12 +3,14 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Profile } from '../../app/profile.ts';
 import { audio, go, profile } from '../../app/store.ts';
 import { isleFor } from '../../content/isles.ts';
+import { figure, keyTruth, keyWords } from '../../content/keytruth.ts';
 import { shows } from '../../content/shows.ts';
 import { strandFor } from '../../content/strands.ts';
 import { HOME, KEYS, LEFT, RIGHT } from '../../core/layout.ts';
 import type { Key, LearnerRecord } from '../../core/types.ts';
 import {
   BARS,
+  dippedKeys,
   findingRatio,
   handShare,
   keyName,
@@ -17,7 +19,6 @@ import {
   paceOpen,
   paceSeries,
   percent,
-  roughKeys,
   share,
 } from '../book/analysis.ts';
 import {
@@ -52,6 +53,16 @@ import { useScreenFocus } from '../components/useScreenFocus.ts';
 import { sentence } from '../components/words.ts';
 import '../styles/screens.css';
 
+/** The small dot of a key that is still solid but under the bar, as on the key pictures. */
+function CareMark({ quiet = false }: { quiet?: boolean }) {
+  return (
+    <span class="care-mark">
+      <i aria-hidden="true" />
+      <span class={quiet ? 'sr-only' : ''}>Wants care</span>
+    </span>
+  );
+}
+
 const TABS = [
   { id: 'keys', label: 'Next and keys' },
   { id: 'pairs', label: 'Mix-ups and moves' },
@@ -60,8 +71,6 @@ const TABS = [
 ] as const;
 
 type Tab = (typeof TABS)[number]['id'];
-
-const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 type Start = (level: number, focus?: readonly Key[]) => void;
 
@@ -142,13 +151,13 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
   const stat = keyStat(p.learner, keyId);
   const strand = strandFor(keyId);
   const name = sentence(keyName(keyId));
-  // Solid on fewer than it took to get there: still solid, and said as one thing.
-  const wobbly = p.learner.keys[keyId]?.solid === true && stat.right < BARS.solid;
+  const truth = keyTruth(p.learner.keys[keyId]);
   return (
     <section class="panel detail" aria-label={`${name} in detail`} aria-live="polite">
       <header>
         <h3>
-          {name} <MarkShape mark={stat.mark} label />
+          {/* A key under the bar isn't headed "Kept" or "Solid" above words that ask for care. */}
+          {name} {stat.dipped ? <CareMark /> : <MarkShape mark={stat.mark} label />}
         </h3>
         <p class="muted">Your {strand?.finger}</p>
       </header>
@@ -162,14 +171,11 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
       ) : (
         <>
           <div>
-            <h4>
-              Last {stat.of}: {stat.right} right first time
-            </h4>
+            <h4 class={truth.standing === 'dipped' ? 'wobbly' : ''}>{keyWords(keyId, truth)}</h4>
             <Strip verdicts={stat.strip} name={name} />
-            {wobbly && (
+            {truth.standing === 'dipped' && (
               <p class="wobbly">
-                Still solid, but it needs a touch-up: {stat.right} of its last {stat.of} right. It
-                stays solid unless it falls to {BARS.slipped} of {BARS.of}.
+                Nothing is lost. It stays solid unless it falls to {BARS.slipped} of {BARS.of}.
               </p>
             )}
           </div>
@@ -221,7 +227,7 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
   const [picked, setPicked] = useState<Key>(list.find((f) => f.keys.length)?.keys[0] ?? 'f');
   const [asTable, setAsTable] = useState(false);
   const stats = [...HOME, ' '].map((k) => keyStat(p.learner, k));
-  const wobbly = roughKeys(p.learner).map((r) => keyName(r.key));
+  const dipped = dippedKeys(p.learner).length > 0;
   const { total } = shows(PHASE, p.learner);
 
   const cap = (key: Key) => {
@@ -241,8 +247,8 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
         }}
       >
         <span class="cap-letter">{KEYS[key]?.label}</span>
-        <MarkShape mark={s.mark} />
-        <span class="cap-score">{s.of ? `${s.right} of ${s.of}` : 'not yet'}</span>
+        {s.dipped ? <CareMark quiet /> : <MarkShape mark={s.mark} />}
+        <span class="cap-score">{s.of ? figure(s) : 'not yet'}</span>
         {total && (
           <>
             <span class="sr-only">{s.total} clean presses</span>
@@ -281,7 +287,7 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
                 rows={stats.map((s) => [
                   keyName(s.key),
                   MARK_LABEL[s.mark],
-                  s.of ? `${s.right} of ${s.of}` : 'not yet',
+                  s.of ? figure(s) : 'not yet',
                   ...(total ? [s.total] : []),
                 ])}
               />
@@ -297,13 +303,8 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
             {(['new', 'settling', 'solid', 'kept', 'slipped'] as const).map((m) => (
               <MarkShape key={m} mark={m} label />
             ))}
+            {dipped && <CareMark />}
           </div>
-          {wobbly.length > 0 && (
-            <p class="wobbly">
-              Still solid, but in need of a touch-up: {listed.format(wobbly)}. A few careful turns
-              will steady {wobbly.length === 1 ? 'it' : 'them'}.
-            </p>
-          )}
           <p class="muted small">{SOLID_RULE} Kept means it held up on a later visit.</p>
           <div class="chart-tools">
             <button

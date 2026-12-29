@@ -9,7 +9,8 @@ export function Tonight({ p }: { p: Profile }) {
   if (!held) return null;
   return (
     <p class="tonight">
-      Tonight's charms: <strong>{`${held} of ${MAX_HELD}`}</strong>. They stay until you rest.
+      Tonight's charms: <strong>{`${held} of ${MAX_HELD}`}</strong>. They stay until you stop for
+      the day.
     </p>
   );
 }
