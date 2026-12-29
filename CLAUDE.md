@@ -23,3 +23,4 @@ A browser game that teaches touch typing. Read `docs/DESIGN.md` first. Its three
 - Never claim the game can see fingers. Never mention speed before level 9.
 - Everything must be playable from F, J and Space.
 - Chrome is the only target browser. Don't test or work around any other.
+- Accessibility is not a goal. Keep what's there, but don't spend time testing or extending it.
