@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Screen gallery</title>
+    <style>
+      #gallery { position: fixed; z-index: 9; top: 0; left: 50%; display: flex; gap: 8px; padding: 4px 8px; background: #000c; font: 12px system-ui; transform: translateX(-50%); }
+      #gallery a { color: #efe6d2; }
+      #gallery a[aria-current] { color: #e6b549; }
+    </style>
+  </head>
+  <body>
+    <div id="stage" aria-hidden="true"></div>
+    <div id="app"></div>
+    <script type="module" src="./screens.tsx"></script>
+  </body>
+</html>

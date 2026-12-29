@@ -72,6 +72,8 @@ export interface LearnerRecord {
   passed: number[];
   /** Best stars earned on each isle, 1 to 3. Missing = none yet. From typing only, never bought. */
   stars: Record<number, number>;
+  /** Levels where one crossing was very clean, kept for a third star earned later. */
+  fine?: number[];
   /** What travelled on unfinished. */
   loose: LooseEnd[];
   /** Level 10 passed, though practice may still be owed. */

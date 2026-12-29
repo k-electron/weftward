@@ -38,6 +38,8 @@ export interface RunLog {
   skips: number;
   /** Misses noticed within two presses, and all misses. */
   noticed: [number, number];
+  /** Of those, the ones caught before anything else was typed. Missing on old logs. */
+  atOnce?: number;
   requirements: Pick<Requirement, 'id' | 'label' | 'met'>[];
 }
 

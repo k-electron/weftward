@@ -5,9 +5,11 @@ phase:
   name: "Phase 1: the home row"
   bars: { solid: 17, settling: 12, slipped: 11, of: 20 }
   total: { presses: 300, required: yes } # decided: everyone reaches it
+  stars: { fine: 0.93 } # share right in one crossing for the third star
   may_leave_unfinished: [noticed] # decided: carries into Phase 2
   weights: { new: 2, settling: 1.5, behind: 1.5, pairs: 1 }
   behind: 0.85
+  sitting_gap_hours: 4
 
 recipes:
   cold:
@@ -129,6 +131,7 @@ levels:
 
   5:
     name: Any key, any order
+    needs_stars: 7 # of the 12 below
     size: 24
     read: 0.3
     kinds: { piece: 4, nonsense: 2, word: 2 }
@@ -199,6 +202,7 @@ levels:
 
   10:
     name: The check
+    needs_stars: 17 # of the 27 below
     size: 24
     read: 0.6
     kinds: { piece: 1, nonsense: 3, word: 3, phrase: 1 }

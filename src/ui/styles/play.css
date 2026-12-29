@@ -1,0 +1,750 @@
+/* Title, onboarding and the crossing screen. */
+
+.centred {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+.narrow {
+  max-width: 30rem;
+  text-align: center;
+  align-items: center;
+}
+
+.notices {
+  position: fixed;
+  z-index: 40;
+  left: 50%;
+  bottom: var(--s5);
+  translate: -50% 0;
+  display: grid;
+  gap: var(--s3);
+  width: min(34rem, calc(100vw - 2 * var(--s5)));
+}
+.notice {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s4) var(--s5);
+}
+
+/* ------------------------------------------------------------ title */
+
+.title-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: 13vh;
+}
+.title-screen .title {
+  font-size: calc(clamp(72px, 13vh, 132px));
+  text-shadow:
+    0 2px 0 var(--indigo),
+    0 0 40px #141c33;
+}
+.title-line {
+  margin-top: var(--s3);
+  font-size: 1.3em;
+  text-shadow: 0 1px 8px var(--indigo);
+}
+.title-menu {
+  width: 14rem;
+  margin-top: var(--s7);
+}
+.title-screen .key-hint {
+  margin-top: auto;
+}
+
+/* ------------------------------------------------------------ onboarding */
+
+.onboard {
+  display: grid;
+  place-items: center;
+  padding-block: var(--s5);
+}
+.onboard-card {
+  width: min(42rem, 100%);
+  padding: var(--s6) var(--s7);
+  gap: var(--s4);
+}
+.onboard-title {
+  font: 600 2.4em / 1.1 var(--font-title);
+  margin-bottom: var(--s2);
+}
+.onboard-step .heading {
+  font-size: 1.05em;
+  margin-bottom: var(--s1);
+}
+.name-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.name-field input {
+  max-width: 20rem;
+  padding: var(--s2) var(--s3);
+  border: 1.5px solid #efe6d266;
+  border-radius: var(--radius);
+  background: var(--indigo);
+  color: var(--linen);
+  font: 400 1.1em var(--font-ui);
+}
+.problem:empty {
+  display: none;
+}
+.problem {
+  color: var(--madder-soft);
+}
+.onboard-hands {
+  width: min(100%, 30rem);
+  margin-inline: auto;
+}
+.onboard-hands .hands {
+  display: block;
+  width: 100%;
+}
+.try {
+  text-align: center;
+  font-weight: 600;
+}
+.onboard-dots {
+  display: flex;
+  justify-content: center;
+  gap: var(--s2);
+}
+.onboard-dots i,
+.stitches i {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: #efe6d233;
+}
+.onboard-dots i.sewn,
+.stitches i.sewn {
+  background: var(--weld);
+}
+
+/* ------------------------------------------------------------ crossing */
+
+.play {
+  /* The typing line sits here, and everything near it is placed from it. */
+  --line-y: 62%;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+  text-shadow: 0 1px 4px var(--indigo);
+}
+
+.hud-knots {
+  position: absolute;
+  top: var(--s5);
+  left: var(--s5);
+  width: calc(15.5rem * var(--ui-scale));
+}
+.isle-name {
+  font: 600 1.7em / 1.2 var(--font-title);
+}
+.guardian-knots {
+  margin-top: var(--s2);
+  font-size: 0.86em;
+}
+.guardian-knots h2 {
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--linen-dim);
+}
+.guardian-knots ul {
+  padding: 0;
+  margin: var(--s2) 0;
+  list-style: none;
+}
+.guardian-knots li {
+  display: grid;
+  grid-template-columns: 1.3em 1fr;
+  column-gap: var(--s2);
+  align-items: start;
+  padding: 2px 0;
+}
+.guardian-knots svg {
+  width: 1.3em;
+  height: 1.3em;
+  fill: none;
+  stroke: var(--linen);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.guardian-knots li.met {
+  color: var(--verdigris-soft);
+}
+.guardian-knots li.met svg {
+  stroke: var(--verdigris-soft);
+}
+.guardian-knots li.fresh {
+  animation: loosen 1.4s var(--ease);
+}
+.knot-meter {
+  grid-column: 2;
+  height: 3px;
+  width: 7rem;
+  border-radius: 2px;
+  background: #efe6d226;
+}
+.knot-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--woad-soft);
+  transition: width 500ms var(--ease);
+}
+.guardian-knots p {
+  color: var(--linen-dim);
+}
+
+.hud-middle {
+  position: absolute;
+  top: var(--s5);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  width: min(30rem, calc(100vw - 36rem));
+}
+.stitches {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.charm-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s2);
+  padding: 0;
+  list-style: none;
+}
+.charm-tags li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 3px var(--s3);
+  border: 1.5px dashed #efe6d24d;
+  border-radius: 999px;
+  background: var(--walnut);
+  font-size: 0.82em;
+  text-shadow: none;
+}
+.charm-tags .rarity {
+  font-size: 0;
+  gap: 0;
+}
+.charm-tags .rarity svg {
+  width: 12px;
+  height: 12px;
+}
+.charm-rule {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.charm-tags li.fired {
+  animation: fire 500ms var(--ease);
+}
+
+.hud-purse {
+  position: absolute;
+  top: var(--s5);
+  right: var(--s5);
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 var(--s3);
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hud-purse dt {
+  color: var(--linen-dim);
+}
+.hud-purse dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.score {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(100% - var(--line-y) + 70px * var(--text-scale));
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: var(--s4);
+  min-width: 26rem;
+  padding: var(--s2) var(--s6);
+  /* The same dim pool as the words, so the sum reads while the sky is being woven. */
+  background: radial-gradient(closest-side, #141c33eb 60%, #141c3300);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.score-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 3.6rem;
+  line-height: 1;
+}
+.score-part b {
+  font: 700 calc(34px * var(--ui-scale)) / 1.1 var(--font-type);
+  font-variant-numeric: tabular-nums;
+}
+.score-part span {
+  font-size: 0.74em;
+  color: var(--linen-dim);
+}
+.score-part.thread b {
+  color: var(--linen);
+}
+.score-part.tension b {
+  color: var(--verdigris-soft);
+}
+.score-part.weave b {
+  color: var(--weld);
+}
+.score-op,
+.score-times {
+  font: 700 calc(24px * var(--ui-scale)) / calc(38px * var(--ui-scale)) var(--font-type);
+  color: var(--linen-dim);
+}
+.score-times {
+  color: var(--weld);
+}
+.score .pop {
+  animation: pop 220ms var(--ease);
+}
+.score.tier-2 .weave b {
+  font-size: calc(44px * var(--ui-scale));
+  animation: swell 600ms var(--ease);
+}
+.score.tier-3 .weave b {
+  font-size: calc(54px * var(--ui-scale));
+  text-shadow:
+    0 0 18px #e6b54999,
+    0 1px 4px var(--indigo);
+  animation: swell 800ms var(--ease);
+}
+.score.tier-3 .weave {
+  position: relative;
+}
+.score.tier-3 .weave::after {
+  content: "";
+  position: absolute;
+  inset: -8px -16px;
+  border: 2px dashed var(--weld);
+  border-radius: 999px;
+  animation: ring 800ms var(--ease) forwards;
+}
+
+.message {
+  position: absolute;
+  z-index: 1;
+  left: var(--s5);
+  right: var(--s5);
+  bottom: calc(100% - var(--line-y) + 42px * var(--text-scale));
+  text-align: center;
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------ the typing line */
+
+.typing {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--line-y);
+  translate: 0 -50%;
+  display: flex;
+  justify-content: center;
+}
+/* A dim pool behind the words keeps them readable over anything the sky does. */
+.typing::before {
+  content: "";
+  position: absolute;
+  inset: -34px 0;
+  background: radial-gradient(closest-side, #141c33e6 55%, #141c3300);
+  z-index: -1;
+}
+.typing-line {
+  /* Grows with the player's text size, but a long line always fits the window. */
+  --size: min(
+    calc(46px * var(--text-scale) * var(--ui-scale)),
+    calc((100vw - 64px) / (var(--chars) * 0.69))
+  );
+  font: 400 var(--size) / 1.5 var(--font-type);
+  letter-spacing: 0.04em;
+  white-space: pre;
+}
+.ch {
+  position: relative;
+  display: inline-block;
+  min-width: 0.66em;
+  text-align: center;
+  color: var(--linen);
+}
+.ch.done {
+  color: #a9cfc0;
+}
+.ch.later {
+  visibility: hidden;
+}
+.ch.slash {
+  visibility: visible;
+  color: transparent;
+}
+.ch.slash::before {
+  content: "/";
+  position: absolute;
+  inset: 0;
+  color: #efe6d266;
+}
+.ch.now {
+  color: var(--indigo);
+  font-weight: 700;
+  text-shadow: none;
+}
+/* Weld block and a pointer above it: a shape, not only a colour. */
+.ch.now::before {
+  content: "";
+  position: absolute;
+  inset: 0.08em -0.02em 0.04em;
+  border-radius: 4px;
+  background: var(--weld);
+  border-bottom: 0.1em solid var(--linen);
+  z-index: -1;
+}
+.ch.now::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -0.2em;
+  translate: -50% 0;
+  border: 0.14em solid transparent;
+  border-top-color: var(--weld);
+}
+.ch.now.space {
+  color: transparent;
+}
+.ch.now.space::before {
+  background: radial-gradient(circle, var(--indigo) 0.09em, #0000 0.11em), #e6b549b3;
+}
+.ch.wrong-a::before {
+  animation: wrong-a 500ms var(--ease);
+}
+.ch.wrong-b::before {
+  animation: wrong-b 500ms var(--ease);
+}
+/* A missed letter gets a small stitched cross: over it while it waits, under it afterwards. */
+.ch.missed::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: 0.34em;
+  height: 0.2em;
+  border: 0;
+  background:
+    linear-gradient(to top right, #0000 42%, var(--madder-soft) 42% 58%, #0000 58%),
+    linear-gradient(to top left, #0000 42%, var(--madder-soft) 42% 58%, #0000 58%);
+}
+.ch.missed:not(.now)::after {
+  bottom: -0.16em;
+}
+.ch.missed.now::after {
+  top: -0.22em;
+}
+
+/* ------------------------------------------------------------ help and finding home */
+
+.help {
+  position: absolute;
+  top: calc(var(--line-y) + 44px * var(--text-scale));
+  left: 50%;
+  translate: -50% 0;
+  width: min(calc(440px * var(--ui-scale)), calc((100vh * 0.38 - 80px * var(--text-scale)) * 2.6));
+  opacity: 0;
+  transition: opacity 200ms linear;
+  pointer-events: none;
+}
+.help.on {
+  opacity: 1;
+}
+.help .hands {
+  display: block;
+  width: 100%;
+}
+.help-caption {
+  min-height: 1.5em;
+  text-align: center;
+  font-weight: 700;
+  white-space: pre;
+}
+.ready {
+  position: absolute;
+  left: var(--s5);
+  right: var(--s5);
+  bottom: calc(100% - var(--line-y));
+  text-align: center;
+}
+.ready h2 {
+  font: 600 2.2em / 1.2 var(--font-title);
+}
+
+.hands .keycap {
+  fill: var(--walnut);
+  stroke: #efe6d259;
+  stroke-width: 1.5;
+}
+.hands .ghost {
+  fill: #2a232099;
+  stroke-dasharray: 4 4;
+}
+.hands text {
+  fill: var(--linen);
+  font: 700 20px var(--font-type);
+  text-anchor: middle;
+  text-shadow: none;
+}
+.hands .spacebar text {
+  font-size: 13px;
+}
+.hands .bump {
+  stroke: var(--linen);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.hands-keys,
+.hands .spacebar {
+  opacity: 0;
+  transition: opacity 200ms linear;
+}
+.hands-keys.on,
+.hands .spacebar.on {
+  opacity: 1;
+}
+.hands .lit .keycap {
+  fill: var(--weld);
+  stroke: var(--linen);
+  stroke-width: 3;
+}
+.hands .lit text {
+  fill: var(--indigo);
+}
+.hands .lit .bump {
+  stroke: var(--indigo);
+}
+.hands .done .keycap {
+  fill: #2f4f45;
+  stroke: var(--verdigris-soft);
+}
+.hands .tick {
+  fill: none;
+  stroke: var(--verdigris-soft);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.hand {
+  fill: var(--walnut-2);
+  stroke: #efe6d2a6;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.finger-lit {
+  fill: var(--weld);
+  stroke: var(--linen);
+  stroke-width: 3;
+}
+
+/* ------------------------------------------------------------ corner, hints, overlays */
+
+.corner {
+  position: absolute;
+  right: var(--s5);
+  bottom: var(--s5);
+  width: calc(15rem * var(--ui-scale));
+  padding: var(--s4);
+  font-size: 0.9em;
+  text-shadow: none;
+}
+.corner h3,
+.draft h3 {
+  font-size: 1em;
+}
+.corner h3 {
+  color: var(--weld);
+  margin-bottom: var(--s1);
+}
+.pause-hint {
+  position: absolute;
+  left: var(--s5);
+  bottom: var(--s4);
+  font-size: 0.8em;
+  color: var(--linen-dim);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: var(--s5);
+  background: #141c33cc;
+  text-shadow: none;
+}
+.pause {
+  width: min(20rem, 100%);
+  text-align: center;
+}
+.small {
+  font-size: 0.85em;
+}
+.draft {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s4);
+  max-width: 62rem;
+  text-align: center;
+}
+.draft .link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.draft > p {
+  max-width: 44rem;
+}
+.draft > h2 {
+  font: 600 2.6em / 1.1 var(--font-title);
+}
+.draft-cards {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: var(--s4);
+}
+.charm-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  width: calc(14rem * var(--ui-scale));
+  min-height: calc(17rem * var(--ui-scale));
+  border: 0;
+  color: var(--linen);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    translate 140ms var(--ease),
+    background-color 140ms var(--ease);
+}
+.charm-card:hover,
+.charm-card:focus {
+  translate: 0 -10px;
+  background-color: var(--walnut-2);
+}
+.charm-card strong {
+  font-size: 1.2em;
+}
+.card-rule {
+  flex: 1;
+}
+.charm-card em {
+  font-size: 0.85em;
+}
+
+.rarity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: 0.8em;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.rarity svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+.rarity.common {
+  color: var(--linen-dim);
+}
+.rarity.fine {
+  color: var(--woad-soft);
+}
+.rarity.rare {
+  color: var(--verdigris-soft);
+}
+.rarity.storied {
+  color: var(--weld);
+}
+
+@keyframes pop {
+  from {
+    scale: 1.3;
+  }
+}
+@keyframes swell {
+  0% {
+    scale: 0.7;
+  }
+  60% {
+    scale: 1.18;
+  }
+}
+@keyframes ring {
+  from {
+    scale: 0.6;
+    opacity: 1;
+  }
+  to {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+@keyframes fire {
+  35% {
+    scale: 1.18;
+    border-color: var(--weld);
+    background: var(--walnut-2);
+  }
+}
+@keyframes loosen {
+  0%,
+  40% {
+    translate: 6px 0;
+    color: var(--weld);
+  }
+}
+@keyframes wrong-a {
+  0%,
+  60% {
+    background-color: var(--madder-soft);
+  }
+}
+@keyframes wrong-b {
+  0%,
+  60% {
+    background-color: var(--madder-soft);
+  }
+}

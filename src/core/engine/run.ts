@@ -1,0 +1,344 @@
+/**
+ * One crossing. Each line is decided only after the last one has been typed. Times come in with the
+ * presses, so there are no clocks or timers here.
+ */
+import type { Layer, Level, PassRules, Phase, Settings } from '../config/types.ts';
+import { generateLine } from '../generator/index.ts';
+import { applyLine, confusedPairs, keyState, openSitting } from '../learner/record.ts';
+import { createLineScorer } from '../scorer/line.ts';
+import { isOffHome, runClean, wordsPerMinute } from '../scorer/measures.ts';
+import type {
+  LearnerRecord,
+  LinePlan,
+  LineScore,
+  LineScorer,
+  Press,
+  PressReply,
+  Requirement,
+  Run,
+  RunOptions,
+  RunSummary,
+} from '../types.ts';
+import { createHelp, usualTime } from './help.ts';
+import { orderLine } from './order.ts';
+import { lineSettings, planRun, stepAt } from './plan.ts';
+import { conclude, holding, type Progress, type RunFacts } from './progress.ts';
+import { dueEnds, requirementsFor, VOLUME } from './requirements.ts';
+import { isleToRaise, starGate } from './stars.ts';
+
+export interface EngineOptions extends RunOptions {
+  /** Settings for the next line from outside, as the last layer. */
+  outside?: (line: number) => Layer;
+}
+
+const HOUR = 3_600_000;
+const COLD_LINES = 3;
+
+interface Choice {
+  level: number;
+  mode: RunSummary['mode'];
+  /** Practice the engine chose because the learner's level is waiting for stars. */
+  forStars: boolean;
+  /** The last level's test is passed and only practice is owed. */
+  filling: boolean;
+}
+
+/** Nothing has been typed yet in this sitting. */
+function untouched(record: LearnerRecord): boolean {
+  return Object.values(record.keys).every((key) => key.sittingFirst.length === 0);
+}
+
+/** When the learner's level has to wait: the latest level whose test names what is missing. */
+function standIn(phase: Phase, record: LearnerRecord): number {
+  const level = record.level;
+  const nothing = { record, lines: [], texts: [], runsAtLevel: 0 };
+  const pass = (phase.levels[level - 1] as Level).pass;
+  const missing = requirementsFor(phase, level, pass, dueEnds(phase, level, record), nothing)
+    .filter((r) => !r.met && !VOLUME.has(r.kind))
+    .map((r) => r.kind);
+  for (let n = level - 1; n > 0; n--) {
+    const asked = (phase.levels[n - 1] as Level).pass;
+    if (missing.some((kind) => kind in asked)) return n;
+  }
+  return Math.max(1, level - 1);
+}
+
+function chooseLevel(phase: Phase, record: LearnerRecord, replay: number | undefined): Choice {
+  const practice = (level: number, rest: Partial<Choice> = {}): Choice => ({
+    level,
+    mode: 'practice',
+    forStars: false,
+    filling: false,
+    ...rest,
+  });
+  if (replay !== undefined) {
+    return practice(Math.min(Math.max(1, Math.round(replay)), phase.levels.length));
+  }
+  if (record.checkPassed) {
+    return practice(Math.max(1, phase.levels.length - 1), { filling: !record.phaseDone });
+  }
+  if (starGate(phase, record)) return practice(isleToRaise(phase, record), { forStars: true });
+  const waits = (phase.levels[record.level - 1] as Level).opens === 'new session';
+  if (waits && !untouched(record)) return practice(standIn(phase, record));
+  return { level: record.level, mode: 'level', forStars: false, filling: false };
+}
+
+interface Current {
+  plan: LinePlan;
+  settings: Settings;
+  scorer: LineScorer;
+  /** Letters that have had a wrong press. */
+  spoiled: Set<number>;
+  usual: number;
+  done: boolean;
+}
+
+export function startRun(phase: Phase, options: EngineOptions): Run {
+  const opened = openSitting(options.record, options.now, phase.sittingGapHours * HOUR).record;
+  const choice = chooseLevel(phase, opened, options.practiceLevel);
+  const { level, mode } = choice;
+  const definition = phase.levels[level - 1] as Level;
+  const noMixups = definition.pass.pairs === 'own' && confusedPairs(opened).length === 0;
+  const plan = planRun(definition, mode === 'level' ? opened.failedRuns : 0, noMixups);
+  const volume = phase.levels.at(-1)?.pass;
+  const pass: PassRules = choice.filling
+    ? { total: volume?.total, sessions: volume?.sessions }
+    : plan.pass;
+  const cold =
+    definition.start && untouched(opened) && Object.values(opened.keys).some((k) => k.judged > 0)
+      ? (definition.start.count ?? COLD_LINES)
+      : 0;
+
+  const help = createHelp(definition.newKeys);
+  const lines: LineScore[] = [];
+  const texts: string[] = [];
+  let record = options.record;
+  let working = opened;
+  let current: Current | null = null;
+  let firstPressAt: number | null = null;
+  let requirements: Requirement[] | null = null;
+  let result: { record: LearnerRecord; summary: RunSummary } | null = null;
+
+  const facts = (): RunFacts => ({
+    level,
+    mode,
+    pass,
+    forStars: choice.forStars,
+    lines,
+    texts,
+  });
+
+  function test(): Requirement[] {
+    if (requirements) return requirements;
+    const atLevel = mode === 'level';
+    const { runs, ...once } = pass;
+    requirements = requirementsFor(
+      phase,
+      level,
+      atLevel ? { ...once, runs } : once,
+      atLevel || choice.filling ? dueEnds(phase, phase.levels.length, working) : [],
+      {
+        record: working,
+        lines,
+        texts,
+        runsAtLevel: atLevel ? working.runsAtLevel + 1 : 0,
+      },
+    );
+    if (atLevel) {
+      // Loose ends not yet due wait their turn.
+      const due = new Set(dueEnds(phase, level, working).map((end) => end.id));
+      requirements = requirements.flatMap((r) => {
+        if (!r.id.startsWith('loose:')) return [r];
+        const missing = r.missing.filter((id) => due.has(id));
+        return r.missing.length > 0 && missing.length === 0
+          ? []
+          : [{ ...r, missing, met: missing.length === 0 }];
+      });
+    }
+    return requirements;
+  }
+
+  /** Enough lines of the level's own plan have been typed, and the test is met. */
+  function over(): boolean {
+    const own = lines.length - cold;
+    const [fewest, most] = plan.settings.lines;
+    if (own >= most) return true;
+    if (own < fewest) return false;
+    const unmet = choice.filling
+      ? test().filter((r) => !r.met)
+      : holding(phase, level, test()).filter((r) => r.kind !== 'runs');
+    return unmet.length === 0;
+  }
+
+  function write(): Current {
+    const index = lines.length;
+    const isCold = index < cold;
+    const last = lines.at(-1);
+    const planned = isCold
+      ? { step: definition.start as NonNullable<Level['start']>, number: 0 }
+      : stepAt(plan.steps, index - cold);
+    const { settings, why } = lineSettings(
+      definition,
+      plan,
+      planned.step,
+      {
+        lastClean: last && last.judged > 0 ? last.clean : null,
+        handMoved: (last?.offHome ?? 0) > 0,
+      },
+      options.outside?.(index),
+    );
+    const seed = (options.seed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0;
+    const { order, why: ordered } = orderLine(phase, level, settings, working, seed);
+    const line = generateLine(order);
+    const usual = usualTime(working);
+
+    const reasons = [`Level ${level}: ${definition.name}${mode === 'practice' ? ', practice' : ''}`];
+    if (choice.forStars) reasons.push('A replay for stars, to open the next isle');
+    if (isCold) reasons.push('Cold start: keys you have typed, with no help');
+    else if (plan.steps.length > 1) reasons.push(`Step ${planned.number} of ${plan.steps.length}`);
+    reasons.push(...why, ...ordered);
+    if (!line.goalMet) reasons.push(`The goal “${order.goal}” gave way`);
+
+    return {
+      plan: {
+        text: line.text,
+        parts: line.parts,
+        index,
+        display: {
+          show: settings.show,
+          sound: settings.sound,
+          beat: settings.beat,
+          say: settings.say,
+        },
+        cold: isCold,
+        help: help.directive(line.text[0] as string, settings.help, working, usual),
+        why: reasons,
+      },
+      settings,
+      scorer: createLineScorer(line.text, { stepIn: settings.stepIn }),
+      spoiled: new Set(),
+      usual,
+      done: false,
+    };
+  }
+
+  function endLine(line: Current, t: number): LineScore {
+    const score = line.scorer.finish();
+    working = applyLine(working, score, line.plan.text, phase.bars);
+    working.lastPressAt = options.now + Math.max(0, t - (firstPressAt ?? t));
+    record = working;
+    lines.push(score);
+    texts.push(line.plan.text);
+    requirements = null;
+    line.done = true;
+    return score;
+  }
+
+  function press(p: Press): PressReply {
+    if (!current) throw new Error('press() before nextLine()');
+    const line = current;
+    const { text } = line.plan;
+    const rules = line.settings.help;
+    const at = line.scorer.cursor;
+    const expected = text[at] ?? '';
+    const reply = line.scorer.press(p);
+    const quiet: PressReply = {
+      ...reply,
+      help: { now: [], ifIdle: null },
+      sound: false,
+      handMoved: isOffHome(p.key, text),
+      cleanLetter: false,
+    };
+    if (line.done) return quiet;
+    firstPressAt ??= p.t;
+
+    let cleanLetter = false;
+    if (reply.live === 'right' && p.key === expected) {
+      cleanLetter = !p.helped && !line.spoiled.has(at);
+      if (!line.spoiled.has(at)) help.hit(expected, rules);
+    } else if (p.key.length === 1 && expected) {
+      if (reply.live === 'wrong') {
+        help.miss(expected, p.key, !line.spoiled.has(at), rules, working);
+      }
+      line.spoiled.add(at);
+      // Letters typed on in the wrong place are typed again after the screen steps in.
+      for (let i = reply.steppedBackTo ?? at; i < at; i++) line.spoiled.add(i);
+    }
+
+    const answer: PressReply = {
+      ...quiet,
+      sound: reply.live !== 'right' && line.plan.display.sound,
+      cleanLetter,
+    };
+    if (reply.lineDone) answer.score = endLine(line, p.t);
+    else {
+      const next = text[reply.cursor] as string;
+      answer.help = help.directive(next, rules, working, line.usual);
+    }
+    return answer;
+  }
+
+  function summarise(progress: Progress, completed: boolean): RunSummary {
+    const after = progress.record;
+    const changes: RunSummary['changes'] = [];
+    const newlyKept: string[] = [];
+    for (const [key, now] of Object.entries(after.keys)) {
+      const before = opened.keys[key];
+      const from = keyState(before, phase.bars);
+      const to = keyState(now, phase.bars);
+      if (from !== to) changes.push({ key, from, to });
+      if (now.kept && !before?.kept) newlyKept.push(key);
+    }
+    const characters = texts.join('').length;
+    const ms = lines.reduce((sum, line) => sum + line.duration, 0);
+    return {
+      level,
+      mode,
+      lines: [...lines],
+      texts: [...texts],
+      clean: runClean(lines).clean,
+      wpm: wordsPerMinute(characters, ms),
+      requirements: progress.requirements,
+      outcome: progress.outcome,
+      tiedOff: progress.tiedOff,
+      carried: progress.carried,
+      changes,
+      newlyKept,
+      nextLevel: after.level,
+      stars: { before: opened.stars[level] ?? 0, after: after.stars[level] ?? 0 },
+      gate: completed ? starGate(phase, after) : null,
+    };
+  }
+
+  return {
+    level,
+    mode,
+    nextLine() {
+      if (result) return null;
+      if (current && !current.done) return current.plan;
+      if (over()) return null;
+      current = write();
+      return current.plan;
+    },
+    press,
+    requirements: test,
+    record: () => record,
+    finish() {
+      if (result) return result;
+      // Leaving early keeps what was typed, and moves nothing on.
+      const completed = over();
+      const progress: Progress = completed
+        ? conclude(phase, facts(), working)
+        : {
+            record,
+            requirements: test(),
+            outcome: 'keep going',
+            tiedOff: [],
+            carried: [],
+          };
+      record = progress.record;
+      result = { record, summary: summarise(progress, completed) };
+      return result;
+    },
+  };
+}

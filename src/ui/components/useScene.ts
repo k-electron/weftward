@@ -1,0 +1,31 @@
+import { useEffect } from 'preact/hooks';
+import { audio, profile, stage } from '../../app/store.ts';
+
+/** The home isle behind Homerow and the market, redrawn when the town or the shuttle changes. */
+export function useHomeScene(): void {
+  const s = stage.value;
+  const p = profile.value;
+  useEffect(() => {
+    audio.value?.music('homerow');
+  }, []);
+  useEffect(() => {
+    if (!s || !p) return;
+    s.setScene({
+      name: 'homerow',
+      town: p.game.town,
+      passed: p.learner.passed,
+      stars: p.learner.stars,
+      level: p.learner.level,
+      worn: p.game.worn,
+    });
+  }, [s, p?.game.town, p?.game.worn, p?.learner]);
+}
+
+/** Still cloth behind the screens that are mostly reading. */
+export function useQuietScene(): void {
+  const s = stage.value;
+  useEffect(() => {
+    s?.setScene({ name: 'quiet' });
+    audio.value?.music('quiet');
+  }, [s]);
+}
