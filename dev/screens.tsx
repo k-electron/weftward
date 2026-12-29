@@ -286,6 +286,7 @@ function result(who: string, p: Profile): CrossingResult | null {
     bestLine: 168,
     felled: 23,
     newRecord: !gated,
+    reckoning: { lines: [], counting: 5, total: 512, counted: 512, previous: null, best: null },
     page: 'page-copy-book',
     retied: summary.requirements.filter((r) => r.id === 'unslipped' && !r.met),
     guardianLeft: summary.outcome !== 'keep going',

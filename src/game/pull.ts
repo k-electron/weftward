@@ -13,15 +13,20 @@ export const BESTS_A_CROSSING = 2;
 
 /**
  * `worth` is the line's own Weave, woven again as if Tension had started at 1, so that late lines
- * aren't always big. `bar` is the best such line holding as many charms (0 with nothing to compare),
- * and `said` how many new bests this crossing has had.
+ * aren't always big. `bar` is the best such line holding as many charms (0 with nothing to compare).
  */
-export function pullSize(worth: number, bar: number, said: number): PullSize {
+export function pullSize(worth: number, bar: number): Exclude<PullSize, 'best'> {
   if (bar <= 0) return 'good';
-  if (worth > bar && said < BESTS_A_CROSSING) return 'best';
   if (worth >= bar * NEAR) return 'near';
   return worth >= bar * GOOD ? 'good' : 'small';
 }
+
+/**
+ * "New best!" is said of the number on screen, so it goes by that: `weave` against `top`, the most
+ * any line has shown before this one (0 with none), and `said` new bests so far this crossing.
+ */
+export const isNewBest = (weave: number, top: number, said: number): boolean =>
+  top > 0 && weave > top && said < BESTS_A_CROSSING;
 
 /**
  * The number for `held` charms on this isle, else for fewer, else on an earlier isle. 0 with none.

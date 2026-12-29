@@ -1,4 +1,5 @@
 /** Thread x Tension, the charms held and the thread along the top. */
+import { Fragment } from 'preact';
 import type { Beat, CrossingView, Pull } from '../../app/view.ts';
 import type { Charm } from '../../game/types.ts';
 
@@ -25,8 +26,7 @@ export function Score({ view }: { view: CrossingView }) {
   const sum = view.explained.sum;
   const thread = pull ? pull.thread + had.reduce((n, b) => n + b.thread, 0) : view.thread;
   const tension = pull ? pull.tension + had.reduce((n, b) => n + b.tension, 0) : view.tension;
-  const times = had.reduce((n, b) => n * b.times, 1);
-  const by = had.filter((b) => b.times !== 1).at(-1);
+  const multipliers = had.filter((b) => b.times !== 1);
   return (
     <div
       class={`score ${landed ? `pulled size-${pull.size}` : ''} ${view.leaving ? 'parting' : ''}`}
@@ -48,17 +48,15 @@ export function Score({ view }: { view: CrossingView }) {
             <span>Tension</span>
             {beat && beat.tension > 0 && <Paid key={pull?.at} beat={beat} amount={beat.tension} />}
           </div>
-          {by && (
-            <>
+          {multipliers.map((by) => (
+            <Fragment key={by.id}>
               <span class="score-op">×</span>
               <div class="score-part times" style={{ color: by.colour }}>
-                <b key={times} class="pop">
-                  {factor(times)}
-                </b>
+                <b class="pop">{factor(by.times)}</b>
                 <span>{view.charms.find((c) => c.id === by.id)?.name}</span>
               </div>
-            </>
-          )}
+            </Fragment>
+          ))}
         </div>
       )}
       {landed && (

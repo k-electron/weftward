@@ -63,7 +63,10 @@ export function TypingLine({ text, parts, show, cursor, missed, wrongs }: Typing
 
   return (
     <div
-      class={wrap === null ? 'typing' : 'typing two'}
+      // A finished line lets its crosses go as the sum takes over.
+      class={['typing', wrap === null ? '' : 'two', cursor >= text.length ? 'finished' : '']
+        .filter(Boolean)
+        .join(' ')}
       style={{ '--chars': Math.max(longest, 14) }}
     >
       <span class="sr-only">{`Line to type: ${text.slice(0, until + 1)}`}</span>

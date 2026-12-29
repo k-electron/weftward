@@ -1,10 +1,10 @@
 /** One run to one isle: the loom, the swarm, the charm pick and the guardian's knots. */
 import { createRng } from '../core/rng.ts';
-import type { Key, Requirement } from '../core/types.ts';
+import type { Key, LineGoal, Requirement } from '../core/types.ts';
 import { CHARMS, charmById, STARTER_CHARMS, unlearned } from './charms.ts';
 import { createLoom, replay } from './loom.ts';
 import { createSwarm } from './moths.ts';
-import { barFor, counted, MARK_DUST, marksFor, pullSize, sum } from './pull.ts';
+import { barFor, counted, isNewBest, MARK_DUST, marksFor, pullSize, sum } from './pull.ts';
 import { TOWN } from './shop.ts';
 import type {
   ByHeld,
@@ -29,6 +29,10 @@ export interface CrossingOptions {
   town: readonly string[];
   keysInPlay: readonly Key[];
   weakestKey: Key | null;
+  /** What this isle's lines are built to do. */
+  goal?: LineGoal;
+  /** The most any line has shown in earlier crossings. */
+  topLine?: number;
   /** The last isle's guardian stays until the whole phase is done. */
   finalIsle?: boolean;
   /** A replay: its knots send nobody off, so there is no `allLoose`. */
@@ -91,6 +95,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
   const heldBest: Record<number, number> = {};
   const lineWeaves: number[] = [];
   let bestsSaid = 0;
+  let top = opts.topLine ?? 0;
   let last: LineRecord | null = opts.last ?? null;
   /** What was dealt last: it comes round again only when there is nothing else. */
   let dealt = new Set<CharmId>(opts.lastOpening);
@@ -123,8 +128,10 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     setMarks();
   }
 
-  const pool = () =>
-    CHARMS.filter(
+  const size = perks.has('fourthCharm') ? 4 : 3;
+
+  function pool(): Charm[] {
+    const open = CHARMS.filter(
       (c) =>
         known.has(c.id) &&
         !loom.state.charms.includes(c.id) &&
@@ -132,13 +139,16 @@ export function createCrossing(opts: CrossingOptions): Crossing {
         (!c.weakest || weakestKey !== null) &&
         (c.fromLevel ?? 1) <= level,
     );
+    // Charms ill suited to this isle stay away, unless that would leave nothing to choose from.
+    const suited = open.filter((c) => !(opts.goal && c.notOn?.includes(opts.goal)));
+    return suited.length < size ? open : suited;
+  }
 
   function deal(): Charm[] | null {
     const all = pool();
     const fresh = all.filter((c) => !dealt.has(c.id));
     const stale = all.filter((c) => dealt.has(c.id));
     const offer: Charm[] = [];
-    const size = perks.has('fourthCharm') ? 4 : 3;
     while (offer.length < size && fresh.length + stale.length > 0) {
       // Cards that pull different ways make a real choice. New ones come before old ones, but
       // never three that add to the same thing while any other can be had.
@@ -227,8 +237,11 @@ export function createCrossing(opts: CrossingOptions): Crossing {
       last = out.line;
       // Judged apart from the Tension it inherited.
       const worth = replay(out.line, loom.state.charms, 1, weakestKey).weave;
-      const size = pullSize(worth, barFor(lines, level, held), bestsSaid);
-      if (size === 'best') bestsSaid += 1;
+      // Past every line before it, in this crossing or any other.
+      const record = isNewBest(out.weave, top, bestsSaid);
+      if (record) bestsSaid += 1;
+      top = Math.max(top, out.weave);
+      const size = record ? 'best' : pullSize(worth, barFor(lines, level, held));
       const byHeld = lines[level] as Record<number, number>;
       byHeld[held] = Math.max(byHeld[held] ?? 0, worth);
       lineWeaves.push(out.weave);
@@ -328,6 +341,9 @@ export function createCrossing(opts: CrossingOptions): Crossing {
         dust,
         weave: loom.state.weave,
         bestLine: Math.max(0, ...first),
+        topLine: Math.max(0, ...lineWeaves),
+        lines: [...lineWeaves],
+        counting: Math.max(0, fewest - warmup),
         heldBest,
         held: loom.state.charms.length,
         felled,

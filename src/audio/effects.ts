@@ -54,16 +54,62 @@ function drum(synth: Synth, dest: AudioNode, at: number, hz: number) {
   synth.noise({ dest, at, gain: 0.06, decay: 0.03, filter: { type: 'lowpass', hz: 700 } });
 }
 
-export function cleanGroup({ synth, dest, harmony }: Kit, at: number) {
-  [0, 2, 4].forEach((degree, i) => {
-    synth.pluck({
-      dest,
-      at: at + 0.06 + i * 0.028,
-      midi: scaleNote(harmony, degree, 69),
-      cutoff: 3200,
-      gain: 0.07,
-      decay: 0.7,
-    });
+/** The most steps a run of clean words climbs. Past it the note holds, short of shrill. */
+const RUN_TOP = 8;
+
+/**
+ * A clean word, the `run`th in a row: the stitch goes in, and a short string answers, a step higher
+ * for each. Just after the last letter's own note, so that both are heard.
+ */
+export function cleanGroup({ synth, dest, harmony }: Kit, at: number, run: number) {
+  const midi = scaleNote(harmony, Math.min(run - 1, RUN_TOP), 62);
+  const then = at + 0.075;
+  synth.tone({ dest, at: then, hz: 430, to: 300, gain: 0.06, decay: 0.05, priority: 2 });
+  synth.pluck({ dest, at: then, midi, cutoff: 3000, gain: 0.18, decay: 0.4, priority: 3 });
+  const hz = midiToHz(midi + 12);
+  synth.tone({ dest, at: then + 0.02, hz, gain: 0.018, decay: 0.16, priority: 2 });
+}
+
+/**
+ * The crossing added up: a note for each line as its band drops in, rising, then one chord as the
+ * total lands. A best rings on above it.
+ */
+export function reckon(
+  { synth, dest, harmony }: Kit,
+  at: number,
+  lines: number,
+  timing: { line: (i: number) => number; total: number },
+  best: boolean,
+) {
+  for (let i = 0; i < lines; i++) {
+    const when = at + timing.line(i) + 0.12;
+    const midi = scaleNote(harmony, i, 57);
+    knock(synth, dest, when, 240, 0.08);
+    synth.pluck({ dest, at: when, midi, cutoff: 3200, gain: 0.3, decay: 0.45, priority: 3 });
+  }
+  const land = at + timing.total;
+  synth.tone({ dest, at: land, hz: 165, to: 70, gain: 0.34, decay: 0.3, priority: 3 });
+  knock(synth, dest, land, 220, 0.2);
+  const low = 36 + harmony.root;
+  synth.pad({
+    dest,
+    at: land,
+    midis: [low + 12, low + 19, low + 24, low + 28],
+    cutoff: 1300,
+    attack: 0.03,
+    gain: 0.09,
+    decay: 1.3,
+    priority: 3,
+  });
+  [0, 2, 3, 5].forEach((degree, i) => {
+    const midi = scaleNote(harmony, degree, 69);
+    const when = land + i * 0.04;
+    synth.pluck({ dest, at: when, midi, cutoff: 4200, gain: 0.24, decay: 1.1, priority: 3 });
+  });
+  if (!best) return;
+  [5, 7, 10].forEach((degree, i) => {
+    const hz = midiToHz(scaleNote(harmony, degree, 76));
+    bell(synth, dest, land + 0.18 + i * 0.1, hz, 0.12, 1.5, (i - 1) * 0.4);
   });
 }
 

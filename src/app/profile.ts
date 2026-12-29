@@ -2,7 +2,7 @@
 import type { LearnerRecord, Requirement, RunSummary } from '../core/types.ts';
 import type { GameSave } from '../game/types.ts';
 
-export const PROFILE_VERSION = 1;
+export const PROFILE_VERSION = 2;
 
 export interface Settings {
   master: number;

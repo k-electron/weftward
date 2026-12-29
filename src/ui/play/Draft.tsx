@@ -21,9 +21,22 @@ export interface DraftProps {
   onPause: () => void;
 }
 
-/** What the card would have made of the line just woven. */
-function Proof({ would, swapped = false }: { would: Would | null; swapped?: boolean }) {
-  if (!would) return null;
+/**
+ * What the card would have made of the line just woven. A sum that stands still would make a charm
+ * look useless, so it isn't shown: `pays` says when the charm does pay instead.
+ */
+function Proof({
+  would,
+  swapped = false,
+  pays,
+}: {
+  would: Would | null;
+  swapped?: boolean;
+  pays?: string;
+}) {
+  if (!would || would.from === would.to) {
+    return pays ? <span class="card-proof">{pays}</span> : null;
+  }
   const { from, to } = would;
   return (
     <span class={to > from ? 'card-proof up' : 'card-proof'}>
@@ -40,8 +53,6 @@ export function Draft(props: DraftProps) {
   /** With five held: the card picked, while the player says what makes way for it. */
   const [chosen, setChosen] = useState<Offer | null>(null);
   const full = cards.some((c) => c.swaps.length > 0);
-  // Sums that all stand still say nothing, as after a line with no clean word.
-  const telling = cards.some((c) => c.would && c.would.to !== c.would.from);
   // Before the next key can arrive: a highlight set a frame late would swallow the first move.
   useLayoutEffect(() => {
     guardNav(600);
@@ -100,7 +111,7 @@ export function Draft(props: DraftProps) {
                   <strong>{c.name}</strong>
                   <span class="card-rule">{c.text}</span>
                   {!plain && <em class="muted">{c.flavor}</em>}
-                  <Proof would={telling ? offer.would : null} swapped={full} />
+                  <Proof would={offer.would} swapped={full} pays={c.pays} />
                   {c.adds === 'tension' && (
                     <span class="card-grows">Tension adds up all crossing.</span>
                   )}

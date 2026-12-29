@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { barFor, counted, pullSize } from './pull.ts';
+import { barFor, counted, isNewBest, pullSize } from './pull.ts';
 
 describe('the size of a pull', () => {
-  it('goes by the best line made with as many charms, and says new best only twice', () => {
-    const sizes = [10, 60, 99, 101].map((worth) => pullSize(worth, 100, 0));
-    expect(sizes).toEqual(['small', 'good', 'near', 'best']);
-    expect(pullSize(101, 100, 2)).toBe('near');
+  it('goes by the best line made with as many charms', () => {
+    const sizes = [10, 60, 99, 101].map((worth) => pullSize(worth, 100));
+    expect(sizes).toEqual(['small', 'good', 'near', 'near']);
     // Nothing to go by yet.
-    expect(pullSize(40, 0, 0)).toBe('good');
+    expect(pullSize(40, 0)).toBe('good');
+  });
+
+  it('says new best only of a number past every one shown before, and only twice', () => {
+    expect(isNewBest(101, 100, 0)).toBe(true);
+    expect([isNewBest(100, 100, 0), isNewBest(101, 100, 2), isNewBest(101, 0, 0)]).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('falls back to fewer charms, then to an earlier isle', () => {

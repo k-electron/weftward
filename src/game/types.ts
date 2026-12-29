@@ -6,6 +6,7 @@
  */
 import type {
   Key,
+  LineGoal,
   LinePart,
   LineScore,
   PressReply,
@@ -98,6 +99,8 @@ export interface Charm {
   text: string;
   /** The rule in a few characters, for the pill on the play screen. */
   short: string;
+  /** When it pays, for a card with no sum to show. */
+  pays: string;
   /** What it adds to. A draft offers cards that differ in this. */
   adds: 'thread' | 'tension' | 'times';
   /** One line of lore. */
@@ -106,6 +109,8 @@ export interface Charm {
   needs?: Key[];
   /** Only offered when the learner has a weakest key. */
   weakest?: boolean;
+  /** Kept off an isle whose lines are built with one of these goals, if enough others remain. */
+  notOn?: readonly LineGoal[];
   /** Only offered from this level on. */
   fromLevel?: number;
   /** Dust to unlock into the draft pool. 0 = known from the start. */
@@ -235,6 +240,15 @@ export interface Haul {
   weave: number;
   /** The best of the lines that count towards bests: the first ones, as many as the fewest. */
   bestLine: number;
+  /** The best single line of all, as the player saw it. */
+  topLine: number;
+  /** Every line's Weave, in order. */
+  lines: number[];
+  /**
+   * How many of the first of them a crossing's best goes by: the isle's fewest, warm-up aside, so
+   * that every crossing there is held to the same number.
+   */
+  counting: number;
   /** The best of those for each number of charms held, each as if Tension had started at 1. */
   heldBest: Record<number, number>;
   /** How many charms were held at the end, which `rate` goes with. */
@@ -293,6 +307,15 @@ export interface GameSave {
   finishes: string[];
   worn: { sail: string; hull: string; thread: string };
   bestLine: number;
+  /**
+   * The best Weave any line has shown, whether or not it counts towards marks: what any word about
+   * a best goes by.
+   */
+  topLine?: number;
+  /** The best sum of a crossing's counted lines on each isle, by how many lines were counted. */
+  isleCross?: ByHeld;
+  /** The best whole crossing on each isle. */
+  isleTotal?: Record<number, number>;
   crossings: number;
   /** The best single line on each isle. */
   isleLine?: Record<number, number>;

@@ -1,7 +1,7 @@
 /** All the sound, made on the spot with Web Audio. Silent, never broken, where there is none. */
 import type { Settings } from '../app/profile.ts';
 import type { GameEvent } from '../game/types.ts';
-import { type AudioApi, SUM_LEAD, SUM_STEP, slamAt } from './api.ts';
+import { type AudioApi, RECKON_MS, reckonAt, SUM_LEAD, SUM_STEP, slamAt } from './api.ts';
 import * as fx from './effects.ts';
 import { createGraph } from './graph.ts';
 import { createMusic } from './music.ts';
@@ -45,6 +45,8 @@ export function createAudio(
   let scene: Scene | null = null;
   let pace: number | null = null;
   let tension = 1;
+  /** Clean words in a row just now, which each one's note climbs by. */
+  let run = 0;
   let lastCharm = 0;
 
   const live = () => (rig && !page?.hidden ? rig : null);
@@ -110,7 +112,8 @@ export function createAudio(
         case 'group':
           tension = event.tension;
           music.setTension(tension);
-          if (event.clean) fx.cleanGroup(sound, now);
+          run = event.clean ? run + 1 : 0;
+          if (event.clean) fx.cleanGroup(sound, now, run);
           break;
         case 'charm':
           // Those that fire as the line ends have their say at the pull.
@@ -184,7 +187,16 @@ export function createAudio(
       const on = live();
       if (on) fx.uiSound(kit(on.graph.ui, on.synth), on.ctx.currentTime + LEAD, sound);
     },
+    reckon(lines, best) {
+      const on = live();
+      if (!on) return;
+      const now = on.ctx.currentTime + LEAD;
+      on.graph.duck(now, RECKON_MS / 1000, 0.4);
+      fx.reckon(kit(on.graph.sfx, on.synth), now, lines, reckonAt(lines), best);
+    },
     music(next) {
+      // Said as a crossing begins, too: no run is carried into one.
+      run = 0;
       if (next !== scene) tension = 1;
       scene = next;
       rig?.music.scene(next);

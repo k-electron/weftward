@@ -135,9 +135,9 @@ describe('the loom', () => {
 });
 
 describe('charms', () => {
-  it('has four rarities, 8 known from the start', () => {
+  it('has four rarities, 7 known from the start', () => {
     expect(new Set(CHARMS.map((c) => c.rarity)).size).toBe(4);
-    expect(STARTER_CHARMS).toHaveLength(8);
+    expect(STARTER_CHARMS).toHaveLength(7);
     expect(new Set(all).size).toBe(CHARMS.length);
   });
 
@@ -170,7 +170,7 @@ describe('charms', () => {
     const bare = weave([], rough).lines[0]?.weave as number;
     const times = (id: CharmId) => (weave([id], rough).lines[0]?.weave as number) / bare;
     expect(times('whole-cloth')).toBeCloseTo(2);
-    expect(times('unbroken-bolt')).toBeCloseTo(2);
+    expect(times('unbroken-bolt')).toBeCloseTo(3);
   });
 
   it('never make a miss or a wait for help worth it, alone or in pairs', () => {

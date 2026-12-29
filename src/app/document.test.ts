@@ -38,6 +38,9 @@ describe('readSave', () => {
     doc.game.dust = 72;
     doc.game.isleLine = { 2: 340, 4: 512 };
     doc.game.isleRate = { 2: 9 };
+    doc.game.topLine = 74;
+    doc.game.isleCross = { 4: { 5: 310 } };
+    doc.game.isleTotal = { 4: 420 };
     doc.game.isleHeld = { 4: { 0: 60, 2: 90 } };
     doc.game.isleMarks = { 4: { 3: 200 } };
     doc.game.voyage = {
@@ -85,8 +88,27 @@ describe('readSave', () => {
     expect(again.ok && again.profile.game.dust).toBe(385);
   });
 
+  it('pays back the Knot once, and takes the best ever line to be no less than any crossing', () => {
+    const read = read10(
+      stored((d) => {
+        d.version = 1;
+        const game = d.game as Record<string, unknown>;
+        game.charmsKnown = ['pin-points', 'weavers-knot'];
+        game.dust = 5;
+        game.bestLine = 182;
+        delete game.topLine;
+        d.runs = [{ ...goodRun, weave: 900 }];
+      }),
+    );
+    if (!read.ok) throw new Error(read.reason);
+    expect(read.profile.game).toMatchObject({ dust: 485, refund: 480, topLine: 900 });
+    const again = read10(JSON.parse(JSON.stringify(read.profile)));
+    expect(again.ok && again.profile.game).toMatchObject({ dust: 485, topLine: 900 });
+  });
+
   it('drops charms and lines in a visit that do not read, and keeps the rest', () => {
-    const five = ['pin-points', 'selvage', 'gone', 'selvage', 'first-stitch', 'short-hems'];
+    // 'first-stitch' is a charm that was cut.
+    const five = ['pin-points', 'selvage', 'gone', 'selvage', 'first-stitch', 'small-hands'];
     const read = read10(
       stored((d) => {
         const game = d.game as Record<string, unknown>;
@@ -96,7 +118,7 @@ describe('readSave', () => {
     );
     expect(read.ok && read.profile.game.voyage).toEqual({
       sitting: 2,
-      charms: ['pin-points', 'selvage', 'first-stitch', 'short-hems', 'long-yarn'],
+      charms: ['pin-points', 'selvage', 'small-hands', 'long-yarn', 'whole-cloth'],
       picked: null,
       last: null,
     });
