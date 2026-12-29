@@ -5,7 +5,6 @@ import { newRecord } from '../core/learner/record.ts';
 import { createTypist, KINDS } from '../core/sim/learner.ts';
 import { playRun } from '../core/sim/play.ts';
 import type { KeyRecord, LearnerRecord, RunSummary } from '../core/types.ts';
-import { DRAFT_AFTER } from '../game/crossing.ts';
 import { pickTip, TIPS, type TipContext } from './advisor.ts';
 import { almanac, SECTIONS } from './almanac.ts';
 import { homeIsles, ISLES } from './isles.ts';
@@ -103,11 +102,12 @@ describe('content', () => {
       'tut-fingers': 'q-fingers',
       'tut-eyes': 'start-eyes',
       'tut-waits': 'start-slips',
-      'tut-pull': 'cross-pull',
+      'tut-weave': 'cross-pull',
+      'tut-sum': 'cross-thread',
       'tut-knots': 'cross-knots',
       'tut-stars': 'cross-stars',
       'tut-gate': 'cross-stars',
-      'tut-charms': 'cross-charms',
+      'tut-voyage': 'cross-charms',
       'tut-dust': 'market-never-easier',
       'tut-book': 'learn-book',
       'tut-loose': 'learn-loose',
@@ -123,9 +123,8 @@ describe('content', () => {
   });
 
   it('tells the almanac reader when charms are dealt', () => {
-    const [, ...later] = DRAFT_AFTER;
     const charms = BOOK.find((e) => e.id === 'cross-charms');
-    expect(strings(charms).join(' ')).toContain(`after lines ${later.join(' and ')}`);
+    expect(strings(charms).join(' ')).toContain(`After ${phase.showsFrom.charms} crossings`);
   });
 });
 

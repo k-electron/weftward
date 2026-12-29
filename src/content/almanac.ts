@@ -80,8 +80,8 @@ function knotsAsk(phase: Phase, level: Level, paced: boolean): string {
   }
   if (pass.even !== undefined) asks.push('none still leaves you hunting');
   if (pass.moves === 'all') {
-    asks.push('each hop between two fingers of a hand has had 3 goes');
-    asks.push('none is right half the time or less');
+    asks.push('each move between two fingers of one hand goes well');
+    asks.push('which takes 3 goes, right more than half the time');
   }
   if (pass.pairs === 'own') {
     asks.push(`each mix-up is right ${PAIR_RIGHT_NEEDED} of the last 10 times, both ways`);
@@ -239,18 +239,15 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'Thread and tension',
       ['cross-pull', 'cross-charms'],
       list(
-        'Each letter or space typed without a miss adds 1 Thread.',
-        'Each word with no miss adds 1 Tension. Tension starts at 1.',
-        'A miss adds nothing and takes nothing away.',
-        'Both start again on the next line.',
+        'Thread: 1 for each right letter or space in this line.',
+        'Tension: starts at 1, and each clean word adds 1. It keeps growing all crossing.',
+        'A miss adds nothing and takes nothing away. A word with a miss, or a moved hand, adds no Tension.',
       ),
-      p(
-        'A word is the letters between spaces, real or not. The line "fj jf fjj" has 3 words, and 9 presses with the 2 spaces.',
-      ),
+      p('The line "fj jf fjj" is 3 words and 9 presses.'),
       table(
-        ['What happens', 'Thread', 'Tension', 'Weave'],
-        ['All clean', '9', '4', '36'],
-        ['One miss in "jf"', '8', '3', '24'],
+        ['Line', 'Thread', 'Tension', 'Weave'],
+        ['First, all clean', '9', '4', '36'],
+        ['Next, one miss', '8', '6', '48'],
       ),
     ),
     entry(
@@ -259,7 +256,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'The pull',
       ['cross-thread', 'cross-moths'],
       p(
-        'At the end of a line the loom pulls. Thread times Tension makes Weave. A band of sky appears where you typed, and it sweeps up moths.',
+        'At the end of a line, Thread times Tension makes Weave. A band of sky appears behind your words and sweeps up moths.',
       ),
     ),
     entry(
@@ -269,7 +266,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ['cross-pull'],
       p('The dashes are lines: as many as the crossing could take. Type well and it ends sooner.'),
       p(
-        `From isle ${phase.showsFrom.marks} a gold thread above them fills with your Weave, counting your best lines. It has three marks, set from your own best. A mark passed rings a bell and leaves a little dust. No knot or star depends on them.`,
+        `From isle ${phase.showsFrom.marks} a gold thread fills with the Weave of your first lines, so a long crossing wins nothing extra. Each mark passed rings a bell and leaves a little dust.`,
       ),
     ),
     entry(
@@ -290,10 +287,10 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'Charms',
       ['market-charms', 'cross-thread'],
       p(
-        `A charm is a small rule that changes your score. Once you reach isle ${phase.showsFrom.charms}, you pick one of three before a crossing and after lines 2 and 4. On a new visit the lines with no help come first. A town building can add a fourth.`,
+        `A charm adds to your score. After ${phase.showsFrom.charms} crossings you pick one each crossing, and keep up to five. With five, you may swap one or keep them.`,
       ),
       p(
-        'Charms last until the crossing ends. They never change the words, the help or what you must show.',
+        `They stay until you rest for ${phase.sittingGapHours} hours. Next visit starts a new set.`,
       ),
     ),
     entry(
@@ -433,7 +430,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'The Pattern Book',
       ['learn-keys', 'learn-mixups'],
       p(
-        `It opens once you have finished ${phase.bookAfter} crossings, with a page about your keys and what to work on next. From isle ${phase.showsFrom.book} it has more pages: mix-ups, how you do over time, and your hands.`,
+        `It turns up once you have finished ${phase.bookAfter} crossings, with a page about your keys and what to work on next. From isle ${phase.showsFrom.book} it has more pages: mix-ups, how you do over time, and your hands.`,
       ),
     ),
     entry(
@@ -590,9 +587,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'Market',
       'Charmwright',
       ['cross-charms', 'market-never-easier'],
-      p(
-        'Spend dust here to add new charms to the ones you can be offered. A bought charm goes into the draw, not straight into your hand.',
-      ),
+      p('Spend dust here to add charms to the ones you can be offered.'),
     ),
     entry(
       'market-town',
@@ -704,7 +699,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       table(
         ['Word', 'Meaning'],
         ['Bobbin', 'The brass spool-bird who gives advice'],
-        ['Charm', 'A score rule you pick for one crossing'],
+        ['Charm', 'A score rule, yours until you rest'],
         ['Clean', 'Right first time, with no help showing'],
         ['Crossing', `One round of lines, ${fewest} to ${most} of them`],
         ['Dust', 'What moths leave behind, and what you spend'],
@@ -723,8 +718,8 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['Solid', `${bars.solid} of the last ${bars.of}, until it drops to ${bars.slipped}`],
         ['Star', 'Up to three per isle, won by typing. Some isles open at a star total.'],
         ['Strand', 'One key, as a thread of the sky'],
-        ['Tension', 'Grows with each word typed with no miss'],
-        ['Thread', 'Grows with each letter typed without a miss'],
+        ['Tension', 'Grows with each clean word, all crossing'],
+        ['Thread', 'This line’s right letters'],
         ['Weave', 'Thread times Tension, then any charms: your score'],
         ['Visit', `One go at the loom, ending after ${phase.sittingGapHours} quiet hours`],
         ['Weftward', 'Your flying loom-shuttle'],

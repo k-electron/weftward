@@ -32,8 +32,7 @@ const TABS = [
 ] as const;
 
 const INTRO: Record<Tab, string> = {
-  charms:
-    'A charm is a small rule that changes your score. New ones join the three you pick from on a crossing.',
+  charms: 'New charms can turn up when you pick.',
   town: 'Buildings go up on your isle. A few help with dust.',
   shipyard: 'Dye for your sail, hull and thread.',
 };
@@ -94,7 +93,10 @@ function Row({ name, text, stock, armed, onPress, onLook, children, tag }: RowPr
 
 export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
   // The Charmwright opens with the first charms: before that its wares mean nothing.
-  const [open] = useState(() => (profile.value ? shows(PHASE, profile.value.learner) : null));
+  const [open] = useState(() => {
+    const p = profile.value;
+    return p ? shows(PHASE, p.learner, p.game.crossings) : null;
+  });
   const charms = open?.charms ?? false;
   // A building that only does something for charms waits for them too.
   const town = TOWN.filter((t) => charms || !t.perk || t.perk === 'dustTenth');

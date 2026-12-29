@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newRecord } from '../../core/index.ts';
-import { rises, riseWords, spools } from './keyrow.ts';
+import { legendFor, rises, riseWords, spools } from './keyrow.ts';
 
 const tries = (right: number, of = 20) => Array.from({ length: of }, (_, i) => i >= of - right);
 
@@ -36,5 +36,12 @@ describe('the picture of the nine keys', () => {
     const after = keys({ l: { last: tries(19), solid: true }, k: { last: tries(14, 14) } });
     // K had too few tries before to say where it came from.
     expect(rises(before, after).map(riseWords)).toEqual(['L went from 75% to 95% right.']);
+  });
+
+  it('explains each mark when it is first on screen, and once only', () => {
+    const fresh = spools(keys({}), { level: 1 });
+    expect(legendFor(fresh, []).map((m) => m.id)).toEqual(['seen-keys']);
+    const held = spools(keys({ f: { last: tries(19), solid: true, kept: true } }), { level: 1 });
+    expect(legendFor(held, ['seen-keys']).map((m) => m.id)).toEqual(['seen-solid', 'seen-kept']);
   });
 });

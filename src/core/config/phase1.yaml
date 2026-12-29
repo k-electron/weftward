@@ -12,9 +12,10 @@ phase:
   mixup_pairs: 3 # the worst mix-ups still to sort, worked on together
   behind: 0.85
   sitting_gap_hours: 4
-  # The isle the learner has to reach before each idea is first shown, so a newcomer meets one at
-  # a time. Screens read these; no rule of teaching does.
-  shows_from: { advisor: 2, marks: 2, story: 3, charms: 3, book: 5, flavour: 7 }
+  # When each idea is first shown, so a newcomer meets one at a time. Most are the isle the learner
+  # has to reach; `sum` (Thread times Tension) and `charms` are crossings finished, whatever the isle.
+  # Screens read these; no rule of teaching does.
+  shows_from: { advisor: 2, marks: 4, story: 3, sum: 1, charms: 2, book: 5, flavour: 7 }
   # Crossings finished before the Pattern Book opens, with its page about the keys. From the isle
   # `shows_from.book` names, it has every page.
   book_after: 3

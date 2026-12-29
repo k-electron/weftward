@@ -279,6 +279,8 @@ function result(who: string, p: Profile): CrossingResult | null {
   return {
     summary,
     before,
+    asked: summary.requirements,
+    taught: false,
     dust: 46,
     weave: 512,
     bestLine: 168,

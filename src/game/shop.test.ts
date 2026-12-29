@@ -52,14 +52,15 @@ describe('the shop', () => {
     expect(wear(buyFinish(save, 'sail-weld', []), 'sail-weld').worn.sail).toBe('sail-weld');
   });
 
-  it('banks a crossing, keeping each isle best line and its latest rate', () => {
-    const haul = { dust: 9, weave: 50, bestLine: 20, level: 2, rate: 12 };
+  it('banks a crossing, keeping each isle best line and best rate by charms held', () => {
+    const haul = { dust: 9, weave: 50, bestLine: 20, level: 2, rate: 12, held: 1 };
     let save = bankCrossing(newGameSave(), haul);
     expect(save).toMatchObject({ dust: 9, bestLine: 20, crossings: 1 });
     save = bankCrossing(save, { ...haul, bestLine: 15, rate: 8 });
+    save = bankCrossing(save, { ...haul, bestLine: 15, rate: 30, held: 2 });
     save = bankCrossing(save, { ...haul, bestLine: 40, level: 4, rate: null });
     expect(save.isleLine).toEqual({ 2: 20, 4: 40 });
-    expect(save.isleRate).toEqual({ 2: 12 });
+    expect(save.isleMarks).toEqual({ 2: { 1: 12, 2: 30 } });
     // A first visit goes by the last isle that has something.
     expect([latestFor(save.isleLine, 3), latestFor(save.isleLine, 1)]).toEqual([20, 0]);
     expect(readByIsle(JSON.parse(JSON.stringify(save.isleLine)))).toEqual(save.isleLine);

@@ -1,11 +1,19 @@
 /**
- * Thread x Tension. One line at a time: what each press earns, which charms fire, and the pull.
- * It only listens to the core's verdicts and never judges a press itself.
+ * Thread x Tension. What each press earns, which charms fire, and the pull. Thread is a line's own;
+ * Tension carries from line to line. It only listens to the core's verdicts and never judges a press
+ * itself.
  */
-import type { Key, LinePart, LineScore, PressReply } from '../core/types.ts';
+import type { Key, LinePart, PressReply } from '../core/types.ts';
 import { charmById } from './charms.ts';
-import { pullSize } from './pull.ts';
-import type { GameEvent, HookContext, HookEffect, LoomHook, LoomState } from './types.ts';
+import type {
+  CharmId,
+  GameEvent,
+  HookContext,
+  LineRecord,
+  LoomHook,
+  LoomState,
+  PullStep,
+} from './types.ts';
 
 interface Group {
   part: LinePart;
@@ -22,22 +30,25 @@ export interface LoomPress {
 }
 
 export interface LoomPull {
-  events: GameEvent[];
+  thread: number;
+  tension: number;
+  times: number;
   weave: number;
-  /** What this line's dust is multiplied by. */
-  dustTimes: number;
+  fullyClean: boolean;
+  /** What each charm added, additions before multipliers. */
+  steps: PullStep[];
+  /** Charms that fired as the line ended. */
+  events: GameEvent[];
+  line: LineRecord;
 }
 
 export interface Loom {
   readonly state: LoomState;
   lineStart(parts: LinePart[], text: string): void;
   press(reply: PressReply, expected: Key, hit: string): LoomPress;
-  /** A moved hand reached for this letter, so it earns nothing and breaks nothing. */
+  /** A moved hand reached for this letter: it pays no Thread and its word adds no Tension. */
   handMoved(index: number): void;
-  /** The pull's size goes by `record` and `bar`, from earlier lines: see `pullSize`. */
-  lineEnd(score: LineScore, record?: number, bar?: number): LoomPull;
-  /** Extra share of moths the held charms call for. */
-  swarm(): number;
+  lineEnd(): LoomPull;
 }
 
 function layOut(parts: LinePart[]): Group[] {
@@ -53,6 +64,8 @@ export function createLoom(weakestKey: Key | null): Loom {
   const state: LoomState = {
     thread: 0,
     tension: 1,
+    charmThread: 0,
+    charmTension: 0,
     weave: 0,
     bestLine: 0,
     line: 0,
@@ -63,17 +76,20 @@ export function createLoom(weakestKey: Key | null): Loom {
   const earned = new Set<number>();
   const missed = new Set<number>();
   const clean = new Set<number>();
-  /** Letters a moved hand was pressing for. They earn nothing and break nothing. */
+  /** Letters a moved hand was pressing for. */
   const moved = new Set<number>();
-  /** Missed letters got back to within two presses. */
-  const fixed = new Set<number>();
   const done = new Set<number>();
   let cleanGroups = 0;
   /** Clean groups in a row just now, and the most in a row this line. */
   let row = 0;
   let longestRun = 0;
-  let firstGroupClean = false;
-  let times = 1;
+  let cleanSpaces = 0;
+  let tensionAtStart = 1;
+  /** How each letter went, for weaving the line again. */
+  let marks: string[] = [];
+  let given: LinePart[] = [];
+  /** What each charm has added to this line. */
+  const added = new Map<CharmId, PullStep>();
   /** The letter being fought for, and presses made since it was missed. */
   let slip: { index: number; presses: number } | null = null;
 
@@ -83,25 +99,31 @@ export function createLoom(weakestKey: Key | null): Loom {
     cleanGroups,
     groupsInLine: groups.length,
     longestRun,
-    firstGroupClean,
+    cleanSpaces,
     ...more,
   });
 
   /** Runs every held charm for one hook, in the order they were taken. */
-  function fire(hook: LoomHook, ctx: HookContext, events: GameEvent[]): HookEffect[] {
-    const effects: HookEffect[] = [];
+  function fire(hook: LoomHook, ctx: HookContext, events: GameEvent[]): void {
     for (const id of state.charms) {
       const charm = charmById(id);
       if (charm?.hook !== hook) continue;
       const effect = charm.apply(ctx);
       if (!effect) continue;
-      state.thread += effect.thread ?? 0;
-      state.tension += effect.tension ?? 0;
-      times *= effect.times ?? 1;
-      effects.push(effect);
+      const { thread = 0, tension = 0, times = 1 } = effect;
+      state.thread += thread;
+      state.tension += tension;
+      state.charmThread += thread;
+      state.charmTension += tension;
+      const sum = added.get(id) ?? { id, thread: 0, tension: 0, times: 1 };
+      added.set(id, {
+        id,
+        thread: sum.thread + thread,
+        tension: sum.tension + tension,
+        times: sum.times * times,
+      });
       events.push({ type: 'charm', id, effect });
     }
-    return effects;
   }
 
   const groupAt = (index: number) => groups.findIndex((g) => index >= g.start && index <= g.end);
@@ -117,7 +139,6 @@ export function createLoom(weakestKey: Key | null): Loom {
     const group = groups[g];
     if (slip?.index === index) {
       if (slip.presses <= 2) {
-        fixed.add(index);
         out.events.push({ type: 'recovered', index });
       }
       slip = null;
@@ -125,11 +146,13 @@ export function createLoom(weakestKey: Key | null): Loom {
     // A letter taken back and typed again, or once missed, adds nothing.
     if (!earned.has(index) && !missed.has(index) && !moved.has(index)) {
       earned.add(index);
+      marks[index] = cleanLetter ? 'c' : 'h';
       state.thread += 1;
       out.events.push({ type: 'stitch', key, index, thread: state.thread });
       if (cleanLetter) {
         clean.add(index);
         out.needle = true;
+        if (key === ' ') cleanSpaces += 1;
         fire(
           'letter',
           context({
@@ -146,24 +169,23 @@ export function createLoom(weakestKey: Key | null): Loom {
     if (group && index === group.end && !done.has(g)) {
       done.add(g);
       const letters = Array.from({ length: group.part.text.length }, (_, i) => group.start + i);
-      const slips = letters.filter((i) => missed.has(i));
-      const isClean = slips.length === 0;
+      for (const i of letters) {
+        if (moved.has(i)) marks[i] = 'v';
+        else if (missed.has(i) && earned.has(i)) marks[i] = (marks[i] as string).toUpperCase();
+      }
+      const isClean = letters.every((i) => !missed.has(i) && !moved.has(i));
       if (isClean) {
         state.tension += 1;
         out.volley = true;
       }
       const cleanKeys = letters.filter((i) => clean.has(i)).map((i) => text[i] as Key);
-      // Charms want every letter right first time with no help. A moved hand breaks nothing.
-      const own =
-        isClean && cleanKeys.length > 0 && letters.every((i) => clean.has(i) || moved.has(i));
+      // Charms want every letter right first time with no help.
+      const own = isClean && letters.every((i) => clean.has(i));
       if (own) cleanGroups += 1;
       row = own ? row + 1 : 0;
       longestRun = Math.max(longestRun, row);
-      if (g === 0) firstGroupClean = own;
       out.events.push({ type: 'group', index: g, clean: isClean, tension: state.tension });
-      const ctx = context({ group: group.part, groupIndex: g, cleanKeys });
-      if (own) fire('group', ctx, out.events);
-      if (slips.length === 1 && fixed.has(slips[0] as number)) fire('mend', ctx, out.events);
+      if (own) fire('group', context({ group: group.part, groupIndex: g, cleanKeys }), out.events);
     }
   }
 
@@ -173,19 +195,22 @@ export function createLoom(weakestKey: Key | null): Loom {
     lineStart(parts, lineText) {
       groups = layOut(parts);
       text = lineText;
+      given = parts;
+      tensionAtStart = state.tension;
+      marks = Array.from({ length: lineText.length }, () => 'm');
+      added.clear();
       state.thread = 0;
-      state.tension = 1;
+      state.charmThread = 0;
+      state.charmTension = 0;
       earned.clear();
       missed.clear();
       clean.clear();
       moved.clear();
-      fixed.clear();
       done.clear();
       cleanGroups = 0;
       row = 0;
       longestRun = 0;
-      firstGroupClean = false;
-      times = 1;
+      cleanSpaces = 0;
       slip = null;
     },
 
@@ -215,33 +240,69 @@ export function createLoom(weakestKey: Key | null): Loom {
       return out;
     },
 
-    lineEnd(score, record = 0, bar = 0) {
+    lineEnd() {
       const events: GameEvent[] = [];
-      const ctx = context({ score });
-      fire('line', ctx, events);
-      const dustTimes = fire('dust', ctx, events).reduce((n, e) => n * (e.dustTimes ?? 1), 1);
+      fire('line', context(), events);
+      // The additions first, then the multipliers, each in the order the charms were taken.
+      const steps = state.charms.flatMap((id) => added.get(id) ?? []);
+      steps.sort((a, b) => Number(a.times !== 1) - Number(b.times !== 1));
+      const times = steps.reduce((product, step) => product * step.times, 1);
       const weave = Math.round(state.thread * state.tension * times);
-      events.push({
-        type: 'pull',
+      for (const i of moved) marks[i] = 'v';
+      state.weave += weave;
+      state.bestLine = Math.max(state.bestLine, weave);
+      state.line += 1;
+      return {
         thread: state.thread,
         tension: state.tension,
         times,
         weave,
         fullyClean: missed.size === 0,
-        // An isle not crossed before has no best to beat.
-        size: pullSize(weave, record > 0 ? Math.max(record, state.bestLine) : 0, bar),
-      });
-      state.weave += weave;
-      state.bestLine = Math.max(state.bestLine, weave);
-      state.line += 1;
-      return { events, weave, dustTimes };
-    },
-
-    swarm() {
-      return state.charms.reduce((share, id) => {
-        const charm = charmById(id);
-        return share + (charm?.hook === 'spawn' ? (charm.apply(context())?.swarm ?? 0) : 0);
-      }, 0);
+        steps,
+        events,
+        line: { parts: given, marks: marks.join(''), tension: tensionAtStart },
+      };
     },
   };
+}
+
+/**
+ * A finished line woven again through the loom, holding `charms` and starting at `tension`. It is
+ * how a charm shows what it would have done, and how a line is judged apart from the Tension it
+ * inherited.
+ */
+export function replay(
+  line: LineRecord,
+  charms: readonly CharmId[],
+  tension: number,
+  weakestKey: Key | null,
+): LoomPull {
+  const loom = createLoom(weakestKey);
+  loom.state.charms = [...charms];
+  loom.state.tension = tension;
+  const text = line.parts.map((p) => p.text).join(' ');
+  loom.lineStart(line.parts, text);
+  const reply = (live: 'right' | 'wrong', cursor: number, cleanLetter: boolean): PressReply => ({
+    live,
+    cursor,
+    steppedBackTo: null,
+    lineDone: cursor === text.length,
+    help: { now: [], ifIdle: null },
+    sound: false,
+    handMoved: false,
+    cleanLetter,
+  });
+  for (let i = 0; i < text.length; i++) {
+    const key = text[i] as Key;
+    const mark = line.marks[i] as string;
+    const press = (live: 'right' | 'wrong', clean: boolean) =>
+      loom.press(reply(live, live === 'right' ? i + 1 : i, clean), key, key);
+    if (mark === 'v') loom.handMoved(i);
+    if (mark === 'm') press('wrong', false);
+    // Right at first and missed later: it was paid for, and its word is not clean.
+    press('right', mark === 'c' || mark === 'C');
+    // Right at first and missed before its word ended: paid for, and the word is not clean.
+    if (mark === 'C' || mark === 'H') press('wrong', false);
+  }
+  return loom.lineEnd();
 }

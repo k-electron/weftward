@@ -7,6 +7,23 @@ import { KeyRow } from '../components/KeyRow.tsx';
 import { askedKeys, spools } from '../components/keyrow.ts';
 import { asks } from '../components/knotwords.ts';
 
+/** Before knots have been explained: the keys alone, filling, which is where they are learned. */
+export function FirstKeys({ view }: { view: CrossingView }) {
+  const { keys, pending, level, help } = view;
+  const nine = spools(keys, { level, pending });
+  const helped = new Set(help.map((c) => c.key));
+  return (
+    <section class="hud-keys">
+      <KeyRow size="small" spools={nine} helped={helped} />
+      <p>
+        Your keys fill as you type them right.
+        {nine.some((s) => s.solid) && ' Green is solid.'}
+        {helped.size > 0 && ' A hand: help is showing, so that key waits.'}
+      </p>
+    </section>
+  );
+}
+
 export function Knots({ view, title }: { view: CrossingView; title: string }) {
   const { mode, gate, knots, loosened, keys, pending, level, help, leaving } = view;
   const practice = mode === 'practice';

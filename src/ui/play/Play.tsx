@@ -15,7 +15,7 @@ import { Draft } from './Draft.tsx';
 import { Hands } from './Hands.tsx';
 import { Pills, Score, Thread } from './Hud.tsx';
 import { cueCaption, type HelpView, helpView } from './helpView.ts';
-import { Knots } from './Knots.tsx';
+import { FirstKeys, Knots } from './Knots.tsx';
 import { TypingLine } from './TypingLine.tsx';
 import { Voice } from './Voice.tsx';
 
@@ -193,16 +193,23 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
         {v.drilling.length > 0 && (
           <p class="drilling">Sorting out: {v.drilling.map(pairNames).join(', ')}</p>
         )}
-        {known.knots && <Knots view={v} title={isle ? `${isle.guardian.name}'s knots` : 'Knots'} />}
+        {known.knots ? (
+          <Knots view={v} title={isle ? `${isle.guardian.name}'s knots` : 'Knots'} />
+        ) : (
+          <FirstKeys view={v} />
+        )}
       </div>
-      <div class="hud-middle">
+      {/* Out of the way of the guardian as it goes. */}
+      <div class={v.leaving ? 'hud-middle parting' : 'hud-middle'}>
         <Thread view={v} />
-        {v.charms.length > 0 && <Pills charms={v.charms} />}
+        {/* At the pick they are listed under the cards instead. */}
+        {v.charms.length > 0 && v.phase !== 'draft' && <Pills charms={v.charms} pull={v.pull} />}
       </div>
       {known.pull && market && (
         <dl class="hud-purse">
           <dt>Dust</dt>
-          <dd class="purse-dust">{v.dust.toLocaleString('en-GB')}</dd>
+          {/* This crossing's, not what is in the bank, so it is said as an addition. */}
+          <dd class="purse-dust">+{v.dust.toLocaleString('en-GB')}</dd>
         </dl>
       )}
 
@@ -263,6 +270,7 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
           tip={v.tip}
           plain={!open?.flavour}
           onTake={run.take}
+          onSkip={run.skip}
           onReroll={run.reroll}
           onPause={run.pause}
         />

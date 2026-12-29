@@ -3,12 +3,14 @@
  * The screen clock for help lives here, and so does the keyboard.
  */
 import { type Signal, signal } from '@preact/signals';
+import { SUM_LEAD, SUM_STEP, slamAt } from '../audio/api.ts';
 import { pickTip } from '../content/advisor.ts';
 import { isleIntro } from '../content/intro.ts';
 import { homeIsles } from '../content/isles.ts';
 import { LAST_PAGE, turnsUp } from '../content/pages.ts';
 import { shows } from '../content/shows.ts';
 import { explained, type TutorialTrigger, tutorialSteps } from '../content/tutorial.ts';
+import { sittingAt } from '../core/engine/rest.ts';
 import { confusedPairs, loadPhase, metKeys, starGate, startRun, weakKeys } from '../core/index.ts';
 import { keyFromCode, keyName } from '../core/layout.ts';
 import type {
@@ -21,24 +23,28 @@ import type {
   Requirement,
   RunSummary,
 } from '../core/types.ts';
+import { charmById } from '../game/charms.ts';
 import { createCrossing } from '../game/crossing.ts';
-import { bankCrossing, latestFor } from '../game/shop.ts';
-import type { CharmId, GameEvent } from '../game/types.ts';
+import { barFor } from '../game/pull.ts';
+import { bankCrossing, latestFor, voyageIn } from '../game/shop.ts';
+import type { Charm, CharmId, GameEvent, GameSave } from '../game/types.ts';
 import { LEAVE_MS, LEAVE_MS_REDUCED } from '../render/api.ts';
 import { guardNav, holdNav, releaseNav, setNavEnabled } from '../ui/nav.ts';
 import { createQuietGate } from '../ui/quiet.ts';
 import { clock } from './clock.ts';
-import { CHARM_COLOURS, factorsOf, payOut } from './pays.ts';
+import { CHARM_COLOURS } from './pays.ts';
 import type { Profile } from './profile.ts';
 import { toRunLog } from './runlog.ts';
 import { askToPersist } from './storage.ts';
 import { audio, go, lastResult, profile, stage, updateProfile } from './store.ts';
-import type { CrossingView, Phase } from './view.ts';
+import type { CrossingView, HeldCharm, Offer, Phase } from './view.ts';
 
-/** The pull gets this long before the next line starts. A press skips it. */
+/** The pull gets at least this long before the next line starts. A press skips it. */
 const BEAT_MS = 900;
-/** A beat for each charm that multiplies the line, as the sum is read out. */
-export const FACTOR_MS = 180;
+/** The Weave stays up this long after it lands. */
+const WEAVE_MS = 560;
+/** A space this soon after the last word is habit, not a wish to move on. */
+const HABIT_MS = 350;
 /** After the last line: time to watch the sky close. */
 const END_MS = 2200;
 /** A look at the mended cloth once the guardian has gone. */
@@ -47,8 +53,10 @@ const MENDED_MS = 400;
 const BEAT_REST_MS = 3000;
 /** The longest pause that counts as time. Anything longer is the learner being away. */
 const LONGEST_GAP_MS = 10_000;
-/** A card stops the flow, so only so many in one crossing. */
-const CARDS_A_CROSSING = 2;
+/** A newcomer takes in one new idea a crossing. A card left out comes at a later one. */
+const CARDS_A_CROSSING = 1;
+/** Cards this few lines apart would read as two in a row. */
+const CARD_GAP = 2;
 const TYPABLE =
   /^(Key[A-Z]|Digit\d|Space|Semicolon|Quote|Slash|Comma|Period|Bracket(Left|Right)|Backslash|IntlBackslash|Minus|Equal|Backquote|CapsLock|Backspace)$/;
 
@@ -57,7 +65,10 @@ export interface Session {
   readonly seed: number;
   /** Share of the sky already woven when this crossing began. */
   readonly mended: number;
-  take(id: CharmId): void;
+  /** Takes a charm on offer, in place of `drop` when there is no room. */
+  take(id: CharmId, drop?: CharmId): void;
+  /** Keeps the charms as they are, when there is no room for more. */
+  skip(): void;
   reroll(): void;
   /** Puts the card away and goes on. */
   carryOn(): void;
@@ -95,9 +106,18 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   /** The last isle's practice is being filled: its story, told over the isle before's lines. */
   const filling = run.isle !== run.level;
   /** What the screens speak of yet, going by how far the learner had got on setting out. */
-  const known = shows(phase, first.learner);
-  /** For an old save, or a first visit with nothing before it: a share of the best line ever. */
-  const rate = latestFor(first.game.isleRate, run.isle) || first.game.bestLine * 0.6;
+  const known = shows(phase, first.learner, first.game.crossings);
+  /** The visit these charms belong to: the sitting this crossing opens in. */
+  const { sitting } = sittingAt(phase, first.learner, clock.now());
+  const voyage = voyageIn(first.game, sitting);
+  /**
+   * The Weave a line to set the marks by, for this many charms. For an old save, or a first visit
+   * with nothing before it: what it had, or a share of the best line ever.
+   */
+  const rateFor = (held: number) =>
+    barFor(first.game.isleMarks ?? {}, run.isle, held) ||
+    latestFor(first.game.isleRate, run.isle) ||
+    first.game.bestLine * 0.6;
   const crossing = createCrossing({
     level: run.isle,
     seed,
@@ -109,10 +129,14 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     weakestKey: weakKeys(first.learner)[0] ?? null,
     finalIsle: run.isle === finalIsle,
     practice: run.mode === 'practice' && !filling,
-    bestLine: first.game.isleLine?.[run.isle] ?? 0,
-    held: first.game.isleHeld ?? {},
+    held: voyage.charms,
+    // One pick a crossing: leaving early doesn't earn another. Cards speak of Tension, so charms
+    // wait until the sum has been explained.
+    pick: known.charms && explained(first.game.tips).sum && voyage.picked !== first.game.crossings,
+    last: voyage.last,
+    bests: first.game.isleHeld ?? {},
     fewest: run.length.fewest,
-    ...(known.marks ? { rate } : {}),
+    ...(known.marks ? { rateFor } : {}),
     warmup: run.length.warmup,
     lastOpening: first.game.lastOpening ?? [],
   });
@@ -125,6 +149,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   /** The next line has been shown but not yet started. */
   let waiting = true;
   let requirementsBefore = run.requirements();
+  /** What the isle asked on setting out, for the results to show the change. */
+  const onSettingOut = requirementsBefore;
   let resumeTo: Phase = 'ready';
   let shift = 0;
   let lastT: number | null = null;
@@ -132,6 +158,9 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   /** When the last right letter went in, or the line began: a rescue counts from here. */
   let rightAt = 0;
   let pulls = 0;
+  let pulledAt = 0;
+  /** The sum being read out at the pull. */
+  let counting: ReturnType<typeof setTimeout>[] = [];
   let idle: ReturnType<typeof setTimeout> | undefined;
   let beat: ReturnType<typeof setTimeout> | undefined;
   let beatRest: ReturnType<typeof setTimeout> | undefined;
@@ -143,6 +172,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   /** Dust already in the save. It goes in line by line, so closing the tab loses none of it. */
   let banked = 0;
   let cards = 0;
+  /** Lines woven when the last card was shown. */
+  let cardAt = -CARD_GAP;
   /** The card on screen. It counts as seen only once the player has put it away. */
   let card: string | null = null;
   /** Where a card goes when it is put away. */
@@ -155,6 +186,13 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   const intro = first.runs.some((r) => r.level === run.isle) ? null : isleIntro(phase, run.isle);
   /** New keys come after the warm-up, so their introduction waits until it is over. */
   let later = plan?.cold && intro?.keys.length ? intro : null;
+
+  const withColours = (ids: readonly CharmId[]): HeldCharm[] =>
+    ids.flatMap((id, i) => {
+      const charm = charmById(id);
+      const colour = CHARM_COLOURS[i % CHARM_COLOURS.length] as string;
+      return charm ? [{ ...charm, fired: fired.get(id) ?? 0, colour }] : [];
+    });
 
   const view = signal<CrossingView>({
     phase: 'ready',
@@ -180,8 +218,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     lines: run.length.most,
     early: false,
     marks: crossing.marks && { ...crossing.marks },
-    pays: {},
-    charms: [],
+    charms: withColours(crossing.loom.charms),
     knots: requirementsBefore,
     loosened: new Set(),
     keys: first.learner.keys,
@@ -202,31 +239,52 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     view.value = { ...view.value, ...change };
   };
 
-  /** Charms just paid out: their pills flash, and what they added floats by the sum. */
-  function paid(events: readonly GameEvent[]): Pick<CrossingView, 'charms' | 'pays'> {
+  /** Charms just paid out: their pills flash. */
+  function paid(events: readonly GameEvent[]): Pick<CrossingView, 'charms'> {
     for (const event of events) {
       if (event.type === 'charm') fired.set(event.id, (fired.get(event.id) ?? 0) + 1);
     }
-    const { charms, pays } = view.value;
-    return {
-      charms: charms.map((c) => ({ ...c, fired: fired.get(c.id) ?? 0 })),
-      pays: payOut(pays, events, charms, performance.now()),
-    };
+    return { charms: view.value.charms.map((c) => ({ ...c, fired: fired.get(c.id) ?? 0 })) };
   }
 
+  /** The sum as it stands while a line is typed. */
+  function running(): Pick<CrossingView, 'thread' | 'tension'> {
+    const { thread, tension, charmThread, charmTension } = crossing.loom;
+    return { thread: thread - charmThread, tension: tension - charmTension };
+  }
+
+  /** The save with the voyage as it now stands. `picked` marks this crossing's pick as made. */
+  function keepVoyage(game: GameSave, picked = false): GameSave {
+    return {
+      ...game,
+      voyage: {
+        sitting,
+        charms: [...crossing.loom.charms],
+        picked: picked ? game.crossings : voyageIn(game, sitting).picked,
+        last: crossing.last,
+      },
+    };
+  }
   function emit(events: readonly GameEvent[], missSound = true): void {
     stage.value?.handle(events);
-    audio.value?.handle(events, { missSound });
+    const sound = () => audio.value?.handle(events, { missSound });
+    // A pull is many voices to set up, and none sounds at once: the key's own frame goes first.
+    if (events.some((e) => e.type === 'pull')) setTimeout(sound, 0);
+    else sound();
   }
 
   // ---------------------------------------------------------------- words around the line
 
+  const cardJustShown = () => view.value.woven - cardAt < CARD_GAP;
+  const unseen = (id: string) => !profile.value?.game.tips.includes(id);
+
   /** Shows a tutorial card for this moment, once ever. */
   function teach(trigger: TutorialTrigger): boolean {
-    if (cards >= CARDS_A_CROSSING) return false;
+    if (cards >= CARDS_A_CROSSING || cardJustShown()) return false;
     const step = tutorialSteps(phase, trigger, profile.value?.game.tips ?? [])[0];
     if (!step) return false;
     cards++;
+    cardAt = view.value.woven;
     card = step.id;
     set({
       tip: { title: step.title, text: step.text },
@@ -292,12 +350,17 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   function greet(): void {
     const { learner } = opening;
     const own = levelCard();
+    // The sum and the charms can't wait, so the word about kept keys does.
+    const owed =
+      (opening.game.crossings >= phase.showsFrom.sum && unseen('tut-sum')) ||
+      (known.charms && unseen('tut-voyage'));
+    const rested = () => !owed && teach('second-sitting');
     // The first cold start comes first: that is the moment its card explains.
     const taught =
-      (plan?.cold && teach('second-sitting')) ||
+      (plan?.cold && rested()) ||
       (gate && teach('first-gate')) ||
       (own !== null && teach(own)) ||
-      (learner.sitting >= 2 && teach('second-sitting'));
+      (learner.sitting >= 2 && rested());
     if (taught) {
       holdFor('ready');
       return;
@@ -355,11 +418,12 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     const { say } = plan.display;
     const fresh = say !== said;
     said = say;
+    stopCounting();
     set({
       message: fresh && say ? say : null,
-      thread: crossing.loom.thread,
+      // A new line's Thread is bare; Tension is what has been carried.
+      thread: 0,
       tension: crossing.loom.tension,
-      pays: {},
       loosened: new Set(),
     });
     showHelp(plan.help);
@@ -384,17 +448,77 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     clearTimeout(idle);
   }
 
+  const offers = (dealt: readonly Charm[]): Offer[] =>
+    dealt.map((charm) => {
+      if (!crossing.full) return { charm, would: crossing.preview(charm.id), swaps: [] };
+      const swaps = crossing.loom.charms.map((id) => ({
+        id,
+        would: crossing.preview(charm.id, id),
+      }));
+      const best = swaps.reduce((a, b) => ((b.would?.to ?? 0) > (a.would?.to ?? 0) ? b : a));
+      return { charm, would: best.would, swaps };
+    });
+
   function offerDraft(): boolean {
-    // Charms are a new idea of their own, so they wait for a later isle.
-    if (!known.charms) return false;
+    // A pick is a stop too, so it never follows hard on a card.
+    if (cardJustShown()) return false;
     const dealt = crossing.draft();
     if (!dealt) return false;
     setNavEnabled(true);
     guardNav(600);
     clearTimeout(idle);
-    set({ phase: 'draft', cards: dealt, rerolls: crossing.rerolls });
+    stopCounting();
+    set({ phase: 'draft', cards: offers(dealt), pull: null, rerolls: crossing.rerolls });
     teach('first-draft');
     return true;
+  }
+
+  /** The pick is made, or passed up: it is saved, and the crossing goes on. */
+  function picked(): void {
+    // Choosing from under the charm card is reading it.
+    putAway();
+    updateProfile((p) => ({ ...p, game: keepVoyage(p.game, true) }));
+    set({
+      charms: withColours(crossing.loom.charms),
+      marks: crossing.marks && { ...crossing.marks },
+      cards: null,
+      tip: null,
+    });
+    setNavEnabled(false);
+    if (view.value.woven === 0) {
+      set({ phase: 'ready' });
+      greet();
+    } else {
+      set({ phase: 'typing' });
+      activate();
+    }
+  }
+
+  function stopCounting(): void {
+    for (const timer of counting) clearTimeout(timer);
+    counting = [];
+  }
+
+  /** The sum as it ends, for a player who didn't wait to hear it out. */
+  function showWholeSum(): void {
+    stopCounting();
+    const { pull } = view.value;
+    if (pull) set({ pull: { ...pull, at: pull.beats.length + 1 } });
+  }
+
+  /** Each charm has its beat, and then the Weave lands. */
+  function readOut(charms: number): void {
+    stopCounting();
+    const at = (seconds: number, step: number) => {
+      counting.push(
+        setTimeout(() => {
+          const { pull } = view.value;
+          if (pull) set({ pull: { ...pull, at: step } });
+        }, seconds * 1000),
+      );
+    };
+    for (let i = 0; i < charms; i++) at(SUM_LEAD + SUM_STEP * i, i + 1);
+    at(slamAt(charms), charms + 1);
   }
 
   /**
@@ -409,19 +533,24 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     if (later && !plan.cold) {
       set({ tip: { title: later.title, text: later.lines.join(' ') } });
       later = null;
+      cardAt = view.value.woven;
       return true;
     }
+    // One new word at a time: the Weave by itself, then the sum that makes it.
+    const sumDue = opening.game.crossings >= phase.showsFrom.sum;
     return (
-      (plan.index >= 1 && teach('crossing1-line2')) ||
+      (plan.index >= 1 && !told.pull && teach('crossing1-line2')) ||
+      (plan.index >= 1 && sumDue && !told.sum && teach('second-crossing')) ||
       (knotsShow && teach('loose-knots')) ||
       (told.pull && crossing.marks !== null && teach('marks'))
     );
   }
 
-  /** The pull has landed. A card, with the finished line still up; or a draft; or the next line. */
+  /** The pull is over. A card, with the finished line still up; or a pick; or the next line. */
   function moveOn(): void {
     if (view.value.phase !== 'typing' || !waiting) return;
     clearTimeout(beat);
+    showWholeSum();
     if (lesson()) {
       holdFor('typing');
       return;
@@ -439,7 +568,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     const known = view.value.explained;
     return [
       'Line done.',
-      known.pull ? `${thread} thread times ${tension} tension is ${weave} weave.` : '',
+      known.sum ? `${thread} thread times ${tension} tension is ${weave} weave.` : '',
       ...(known.knots ? knots.map((k) => `Knot untied: ${k.label}.`) : []),
       known.knots && allLoose ? 'Every knot is loose. Finish the crossing.' : '',
     ]
@@ -457,7 +586,6 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     const knots = events.flatMap((e) => (e.type === 'knot' ? [e.requirement] : []));
     const allLoose = events.some((e) => e.type === 'allLoose');
     const woven = view.value.woven + 1;
-    const factors = factorsOf(events, view.value.charms);
     clearTimeout(idle);
     stopBeat();
     const earned = crossing.dust - banked;
@@ -467,16 +595,32 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       // Read at Homerow if the tab is closed before the crossing is banked.
       midCrossing: true,
       learner: run.record(),
-      game: { ...p.game, dust: p.game.dust + earned },
+      game: keepVoyage({ ...p.game, dust: p.game.dust + earned }),
     }));
 
+    let beats = 0;
     if (pulled) {
-      const { thread, tension, weave, size } = pulled;
+      const { thread, tension, weave, size, steps } = pulled;
+      const { charms } = view.value;
+      beats = steps.length;
       pulls += 1;
+      pulledAt = performance.now();
       set({
-        pull: { thread, tension, factors, weave, id: pulls, size },
+        pull: {
+          thread: thread - steps.reduce((n, step) => n + step.thread, 0),
+          tension: tension - steps.reduce((n, step) => n + step.tension, 0),
+          beats: steps.map((step) => ({
+            ...step,
+            colour: charms.find((c) => c.id === step.id)?.colour ?? '',
+          })),
+          at: 0,
+          weave,
+          id: pulls,
+          size,
+        },
         announce: announceLine(pulled, knots, allLoose),
       });
+      readOut(beats);
     }
     set({
       ...paid(events),
@@ -509,8 +653,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     }
     // Leave the finished line up for a moment so the last letter is seen to land.
     waiting = true;
-    // Each charm that multiplies the line has a moment of its own.
-    beat = setTimeout(moveOn, BEAT_MS + FACTOR_MS * factors.length);
+    beat = setTimeout(moveOn, Math.max(BEAT_MS, slamAt(beats) * 1000 + WEAVE_MS));
   }
 
   function press(code: string, timeStamp: number): void {
@@ -558,8 +701,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       missed: marks,
       wrongs: reply.live === 'right' ? 0 : reply.handMoved ? wrongs : wrongs + 1,
       message,
-      thread: crossing.loom.thread,
-      tension: crossing.loom.tension,
+      ...running(),
       dust: crossing.dust,
       ...paid(events),
       pull: null,
@@ -669,6 +811,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       lastResult.value = {
         summary,
         before: opening.learner.keys,
+        asked: onSettingOut,
+        taught: cards > 0,
         dust,
         weave,
         bestLine,
@@ -779,10 +923,12 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     }
     if (waiting) {
       // A space typed out of habit after the last word is not a mistake.
-      if (e.code === 'Space') return;
-      // Pressing on skips the rest of the pull. That key hasn't seen the next line yet.
+      if (e.code === 'Space' && performance.now() - pulledAt < HABIT_MS) return;
+      // Pressing on skips the rest of the pull. The press counts if it is the new line's first
+      // letter. It can't be a miss: the line it would be judged on had not been seen.
       moveOn();
-      return;
+      if (view.value.phase !== 'typing' || waiting) return;
+      if (keyFromCode(e.code) !== view.value.text[0]) return;
     }
     press(e.code, e.timeStamp);
   }
@@ -795,6 +941,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     ended = true;
     clearTimeout(idle);
     clearTimeout(beat);
+    stopCounting();
     window.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onVisibility);
     stopBeat();
@@ -807,31 +954,21 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     view,
     seed,
     mended: homeIsles(first.learner).length / phase.levels.length,
-    take(id) {
-      crossing.take(id);
-      const chosen = view.value.cards?.find((c) => c.id === id);
-      if (!chosen || !crossing.loom.charms.includes(id)) return;
+    take(id, drop) {
+      crossing.take(id, drop);
+      if (!crossing.loom.charms.includes(id)) return;
       audio.value?.ui('choose');
-      // Choosing from under the charm card is reading it.
-      putAway();
-      const colour = CHARM_COLOURS[view.value.charms.length % CHARM_COLOURS.length] as string;
-      set({
-        charms: [...view.value.charms, { ...chosen, fired: 0, colour }],
-        cards: null,
-        tip: null,
-      });
-      setNavEnabled(false);
-      if (view.value.woven === 0) {
-        set({ phase: 'ready' });
-        greet();
-      } else {
-        set({ phase: 'typing' });
-        activate();
-      }
+      picked();
+    },
+    skip() {
+      if (!crossing.full || !view.value.cards) return;
+      crossing.skip();
+      audio.value?.ui('back');
+      picked();
     },
     reroll() {
       const dealt = crossing.reroll();
-      if (dealt) set({ cards: dealt, rerolls: crossing.rerolls });
+      if (dealt) set({ cards: offers(dealt), rerolls: crossing.rerolls });
     },
     carryOn,
     pause,

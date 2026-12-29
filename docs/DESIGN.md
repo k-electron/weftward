@@ -41,29 +41,27 @@ Later phases go up to the Top Row, down to the Undertow, and out to capitals, nu
 
 ### Scoring a line: Thread x Tension
 
-- Each letter or space with no miss: **+1 Thread**. A **clean** one (no help showing either) also sends a needle at a moth.
-- Each group typed with no miss: **+1 Tension** (it starts at 1).
-- A miss adds nothing. It takes nothing away.
-- End of the line, the **pull**: Thread x Tension = **Weave**. A band of the bare sky is woven in, and the weave sweeps up moths. Moths leave **dust**.
-- How loud a pull is goes by your own lines: small, good or near, against the best line made holding as many charms (else fewer, else an earlier isle), and new best only for beating the isle's best outright. One function (`game/pull.ts`) says which for sight and sound.
-- Along the top, one thread: a stitch for every line the crossing could take, so finishing early is a win. From isle 2 (`shows_from.marks`) a gold thread above it fills with Weave towards three marks set from the learner's own past, counting only the best lines, so longer crossings gain nothing. A mark only ever adds.
-- At most eight moths are on screen. Those not caught drift off at the next line, unmentioned.
+- Each letter or space with no miss: **+1 Thread**, this line only. A **clean** one (no help showing either) sends a needle at a moth.
+- Each group typed with no miss: **+1 Tension**, from 1, **all crossing**. Nothing takes it down. A moved hand (G or H) stops its group adding.
+- The **pull**: charms add their shares in turn, then Thread x Tension = **Weave**, under 1.5 s and skippable. It sweeps up moths, which leave **dust**.
+- How loud a pull is goes by the line's worth with Tension from 1. "New best!" at most twice a crossing (`game/pull.ts`).
+- Marks (`shows_from.marks`) and bests count only a crossing's first N lines, N the fewest it can take, so longer never pays more.
 
-Both reset each line, so every line is a fresh hand.
+### Charms: a visit is a voyage
 
-### Charms
+One pick of three a crossing, after `shows_from.charms` finished crossings. Kept until the learner rests, up to five; then swap or skip. Each card replays the last line with it.
 
-From isle 3 (`shows_from` in the level file), before a crossing and after lines 2 and 4, pick one of three charms. They last for the crossing and bend the scoring. Charms reward things worth practising (little fingers, the weakest key, clean groups, noticing a slip), never speed. **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Rarer and dearer charms are worth more. Dust unlocks more for the draft. A draft skips what was just offered and offers kinds that pull different ways, when it can. In a sitting that opens with cold lines, the first draft comes after them.
+Charms reward things worth practising, never speed. **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Balance (`game/balance.test.ts`): no one charm usually best, pairs worth finding, a strong five about 20 to 40 times a charmless crossing. Dust unlocks more.
 
 ### Spending dust, at Homerow
 
 - **Charmwright:** unlock charms into the draft.
-- **Town:** raise buildings. They appear on the isle in 3D, each with a bit of lore. A few carry economy perks (a reroll, a fourth charm).
+- **Town:** raise buildings. They appear on the isle in 3D, each with a bit of lore. A few carry economy perks (a reroll, a fourth card).
 - **Shipyard:** sails, hulls and threads in natural-dye colours.
 
 ### One new idea at a time
 
-A newcomer meets at most one new idea a crossing, and the screen answers one question: what am I getting better at, and what's left on this isle? Ideas arrive in this order: typing and Weave, then knots; dust and the Market once an isle is home; charms at isle 3; stars when the first star gate is next; the Pattern Book, with its page about the keys, after three crossings (`book_after`). Bobbin speaks from isle 2 (sooner to a learner who is stuck), the story starts at isle 3, the Pattern Book gains its other pages at isle 5, and charm lore and rarity come at isle 7. The long practice total shows only once it is what stands before the end: the check passed, or the last isle next. These numbers live in the level file, never in code.
+A newcomer meets at most one new idea a crossing, its results included, and the screen answers one question: what am I getting better at, and what's left on this isle? Ideas arrive in this order: typing and Weave, then knots, on the first crossing; Thread and Tension in the second; charms after two finished crossings; the Pattern Book, with its page about the keys, after three (`book_after`); marks at isle 4; stars when the first star gate is next. Dust and the Market wait for an isle to come home. A card that would be a second idea waits for the next quiet moment, and neither a second card nor a charm pick comes one line after a card. Stars and the Pattern Book stay unseen until their card has come, except that a shut star gate always says why. Bobbin speaks from isle 2 (sooner to a learner who is stuck), the story starts at isle 3, the Pattern Book gains its other pages at isle 5, and charm lore and rarity come at isle 7. The long practice total shows only once it is what stands before the end: the check passed, or the last isle next. These numbers live in the level file, never in code.
 
 - **One picture of progress**, the same in a crossing, on results and in Homerow: the nine keys as the home row, each filling as it is learned, green when solid, with a lantern once it has held after a rest and a gold edge while the isle asks for it. An open hand marks a key whose help is up, so its letters don't count. What an isle asks besides its keys is one plain line each under the row, all of them, done or not. No other count of keys sits beside it.
 - No screen praises and faults one key at once. One function (`byWeakness`) orders weak keys everywhere.

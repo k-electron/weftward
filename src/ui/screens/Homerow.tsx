@@ -5,7 +5,7 @@ import type { Profile, RunLog } from '../../app/profile.ts';
 import { audio, go, lastResult, profile, stage, updateProfile } from '../../app/store.ts';
 import { pickTip } from '../../content/advisor.ts';
 import { homeIsles, ISLES, type Isle, isleFor } from '../../content/isles.ts';
-import { bookOpen, shows } from '../../content/shows.ts';
+import { bookShown, shows, starsTold } from '../../content/shows.ts';
 import { startRun } from '../../core/index.ts';
 import type { LearnerRecord, Requirement } from '../../core/types.ts';
 import { CHART } from '../../render/chart.ts';
@@ -15,7 +15,7 @@ import { waitingWords } from '../book/story.ts';
 import { atCheck, checkAhead, checkWords, visitAhead, visitWords } from '../components/check.ts';
 import { DustLine } from '../components/DustLine.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
-import { KEY_LEGEND, KEY_STRETCH, KeyRow, LEGEND_SEEN } from '../components/KeyRow.tsx';
+import { KEY_STRETCH, KeyRow, Legend } from '../components/KeyRow.tsx';
 import { askedKeys, spools } from '../components/keyrow.ts';
 import { asks } from '../components/knotwords.ts';
 import { Portrait } from '../components/Portrait.tsx';
@@ -24,11 +24,11 @@ import {
   gateFor,
   gateShows,
   isShut,
-  noteSeen,
   offeredIsle,
   waitsForRest,
 } from '../components/play.ts';
 import { Stars } from '../components/Stars.tsx';
+import { Tonight } from '../components/Tonight.tsx';
 import { useCheckGuard } from '../components/useCheckGuard.tsx';
 import { useHomeScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
@@ -60,21 +60,18 @@ function askedHere(record: LearnerRecord): Requirement[] {
 function Keys({
   record,
   requirements,
-  legend,
+  legend = false,
 }: {
   record: LearnerRecord;
   requirements: readonly Requirement[];
-  legend: boolean;
+  legend?: boolean;
 }) {
   const stretch = shows(PHASE, record).total && !record.phaseDone;
+  const nine = spools(record.keys, { level: record.level, asked: askedKeys(requirements) });
   return (
     <>
-      <KeyRow
-        size="card"
-        spools={spools(record.keys, { level: record.level, asked: askedKeys(requirements) })}
-        totals={stretch}
-      />
-      {legend && <p class="keyrow-legend">{KEY_LEGEND}</p>}
+      <KeyRow size="card" spools={nine} totals={stretch} />
+      {legend && <Legend spools={nine} />}
       {stretch && <p class="keyrow-stretch">{KEY_STRETCH}</p>}
     </>
   );
@@ -98,10 +95,10 @@ function LockedCard({ isle, stars }: { isle: Isle; stars: boolean }) {
   );
 }
 
-function IsleCard({ p, isle, legend }: { p: Profile; isle: Isle; legend: boolean }) {
+function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
   const record = p.learner;
-  const open = shows(PHASE, record);
-  if (unreached(record, isle.level)) return <LockedCard isle={isle} stars={open.stars} />;
+  const stars = starsTold(PHASE, record, p.game);
+  if (unreached(record, isle.level)) return <LockedCard isle={isle} stars={stars} />;
   const state = stateOf(record, isle.level);
   const current = state === 'current';
   const requirements = current ? askedHere(record) : [];
@@ -109,7 +106,7 @@ function IsleCard({ p, isle, legend }: { p: Profile; isle: Isle; legend: boolean
   /** The last isle once its check is passed: what it asked on arrival is no longer the task. */
   const owing = isle.level === ISLES.length && record.checkPassed && !record.phaseDone;
   const ahead = gateAhead(record);
-  const gate = ahead && open.stars && gateShows(record, ahead) ? ahead : null;
+  const gate = ahead && stars && gateShows(record, ahead) ? ahead : null;
   return (
     <section class="panel isle-card" aria-live="polite">
       <p class="eyebrow">
@@ -127,9 +124,9 @@ function IsleCard({ p, isle, legend }: { p: Profile; isle: Isle; legend: boolean
           <strong>{isle.guardian.name}</strong>
           <span class="muted">{state === 'home' ? 'has gone home' : isle.guardian.title}</span>
         </p>
-        {open.stars && <Stars count={starsOn(record, isle.level)} />}
+        {stars && <Stars count={starsOn(record, isle.level)} />}
       </div>
-      {!record.phaseDone && <Keys record={record} requirements={requirements} legend={legend} />}
+      {!record.phaseDone && <Keys record={record} requirements={requirements} legend />}
       {list.length > 0 && (
         <ul class="asks">
           {list.map((a) => (
@@ -155,7 +152,7 @@ function PhaseDone({ record, useful }: { record: LearnerRecord; useful: Finding 
     <section class="panel phase-done" aria-labelledby="phase-done-title">
       <h2 id="phase-done-title">Phase 1 is done</h2>
       <p>Nothing else is needed. The other rows are not in Weftward yet.</p>
-      <Keys record={record} requirements={[]} legend={false} />
+      <Keys record={record} requirements={[]} />
       <p>
         {useful ? (
           <>
@@ -191,7 +188,7 @@ function Goodbye({ p, when }: { p: Profile; when: string }) {
     <section class="panel goodbye" aria-labelledby="goodbye-title">
       <h2 id="goodbye-title">Good work today</h2>
       {today && <p>{today}</p>}
-      <Keys record={p.learner} requirements={[]} legend={false} />
+      <Keys record={p.learner} requirements={[]} />
       {keys && <p>{keys}</p>}
       <p class="goodbye-when">{when}</p>
     </section>
@@ -216,11 +213,6 @@ export function Homerow() {
     if (cutShort) updateProfile((now) => ({ ...now, midCrossing: false }));
   }, [cutShort]);
   const [said, setSaid] = useState('');
-  // Held for this visit, so the legend stays up while the page does.
-  const [legend] = useState(() => p !== null && !p.game.tips.includes(LEGEND_SEEN));
-  useEffect(() => {
-    if (legend) noteSeen(LEGEND_SEEN);
-  }, []);
   const [seen, setSeen] = useState<number | null>(null);
   // Round the check the notices do the talking: Bobbin's "no help today" may not be true.
   const [tip] = useState(() =>
@@ -265,6 +257,7 @@ export function Homerow() {
   const record = p.learner;
   const isle = isleFor(chosen) ?? (ISLES[0] as Isle);
   const open = shows(PHASE, record);
+  const stars = starsTold(PHASE, record, p.game);
   const gate = gateFor(record);
   const resting = waitsForRest(record);
   /** What is next still wants a rest: stopping is the main choice, practice the other. */
@@ -319,7 +312,7 @@ export function Homerow() {
         {waiting && nextWords ? (
           <Goodbye p={p} when={nextWords} />
         ) : (
-          <IsleCard p={p} isle={isleFor(shown) ?? isle} legend={legend} />
+          <IsleCard p={p} isle={isleFor(shown) ?? isle} />
         )}
 
         {nextWords && !waiting && <p class="notice-line">{nextWords}</p>}
@@ -330,6 +323,7 @@ export function Homerow() {
           </p>
         )}
 
+        {!waiting && <Tonight p={p} />}
         <button
           type="button"
           class="btn btn-primary go"
@@ -360,7 +354,7 @@ export function Homerow() {
                 data-isle={i.level}
                 aria-pressed={chosen === i.level}
                 aria-label={`Isle ${i.level}, ${i.name}. ${word}.${
-                  open.stars ? ` ${starsOn(record, i.level)} of 3 stars.` : ''
+                  stars ? ` ${starsOn(record, i.level)} of 3 stars.` : ''
                 }`}
                 style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
                 onClick={() => pick(i.level)}
@@ -391,7 +385,7 @@ export function Homerow() {
               Market
             </button>
           )}
-          {bookOpen(PHASE, p.game.crossings) && (
+          {bookShown(PHASE, p.game) && (
             <button type="button" class="btn" data-nav onClick={() => go({ name: 'book' })}>
               Pattern Book
             </button>

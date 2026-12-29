@@ -17,7 +17,7 @@ interface Ware {
 }
 
 function onSale(game: GameSave, learner: LearnerRecord): Ware[] {
-  const { charms } = shows(PHASE, learner);
+  const { charms } = shows(PHASE, learner, game.crossings);
   const mended = homeIsles(learner);
   const open = (after?: number) => after === undefined || mended.includes(after);
   return [

@@ -107,6 +107,26 @@ export function rises(before: Keys, after: Keys): Rise[] {
 export const riseWords = ({ key, from, to }: Rise): string =>
   `${sentence(keyName(key))} went from ${Math.round(from * 100)}% to ${Math.round(to * 100)}% right.`;
 
+/** Each mark on the picture, explained the first time it is on screen. */
+const MARKS: { id: string; text: string; on: (all: readonly Spool[]) => boolean }[] = [
+  { id: 'seen-keys', text: 'Keys fill as you learn them.', on: () => true },
+  { id: 'seen-solid', text: 'Full and green is solid.', on: (all) => all.some((s) => s.solid) },
+  {
+    id: 'seen-kept',
+    text: 'A lantern: it held after a rest.',
+    on: (all) => all.some((s) => s.kept),
+  },
+  {
+    id: 'seen-asked',
+    text: 'A gold edge: this isle asks for it.',
+    on: (all) => all.some((s) => s.asked && !(s.solid && s.kept)),
+  },
+];
+
+/** The marks now on screen that haven't been explained. `told` is `GameSave.tips`. */
+export const legendFor = (all: readonly Spool[], told: readonly string[]) =>
+  MARKS.filter((mark) => mark.on(all) && !told.includes(mark.id));
+
 /** What a screen reader hears for one key. */
 export function spoolWords(s: Spool, helped = false): string {
   const name = sentence(keyName(s.key));

@@ -2,10 +2,13 @@
  * The nine keys as the home row they are learned on. Each fills like a spool, turns green when
  * solid, and carries a lit lantern once it has held up after a rest. It needs no words to read.
  */
+import { useEffect, useState } from 'preact/hooks';
+import { profile } from '../../app/store.ts';
 import { KEYS, LEFT, RIGHT } from '../../core/layout.ts';
 import type { Key } from '../../core/types.ts';
 import { BARS } from '../book/phase.ts';
-import { type Spool, spoolWords } from './keyrow.ts';
+import { legendFor, type Spool, spoolWords } from './keyrow.ts';
+import { noteSeen } from './play.ts';
 import '../styles/keyrow.css';
 
 interface KeyRowProps {
@@ -129,9 +132,16 @@ export function KeyRow(props: KeyRowProps) {
 /** The last stretch of the phase has its own words for the thread under each key. */
 export const KEY_STRETCH = `Last stretch: Phase 1 asks for ${BARS.total} clean presses on every key. The thread under each one fills towards that.`;
 
-/** Kept with the tutorial cards already seen, so the legend is said once. */
-export const LEGEND_SEEN = 'seen-keys';
-
-/** Said the first time the picture is met, and then no more. */
-export const KEY_LEGEND =
-  'Keys fill as you learn them. Full and green is solid. A lantern means it held after a rest. A gold edge: this isle asks for it.';
+/**
+ * What the marks on screen mean, each said the first time it shows. It stays up for this visit to
+ * the screen: `told` is what had been said on arriving.
+ */
+export function Legend({ spools, told }: { spools: readonly Spool[]; told?: readonly string[] }) {
+  const [arrived] = useState(() => told ?? profile.value?.game.tips ?? []);
+  const say = legendFor(spools, arrived);
+  const ids = say.map((mark) => mark.id).join();
+  useEffect(() => {
+    for (const { id } of say) if (!profile.value?.game.tips.includes(id)) noteSeen(id);
+  }, [ids]);
+  return say.length ? <p class="keyrow-legend">{say.map((m) => m.text).join(' ')}</p> : null;
+}

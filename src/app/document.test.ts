@@ -39,6 +39,13 @@ describe('readSave', () => {
     doc.game.isleLine = { 2: 340, 4: 512 };
     doc.game.isleRate = { 2: 9 };
     doc.game.isleHeld = { 4: { 0: 60, 2: 90 } };
+    doc.game.isleMarks = { 4: { 3: 200 } };
+    doc.game.voyage = {
+      sitting: 2,
+      charms: ['selvage'],
+      picked: 4,
+      last: { parts: [{ text: 'fj jf', kind: 'phrase' }], marks: 'ccvcm', tension: 7 },
+    };
     doc.game.lastOpening = ['pin-points'];
     const read = read10(JSON.parse(JSON.stringify(doc)));
     expect(read.ok && read.profile).toEqual(doc);
@@ -57,6 +64,42 @@ describe('readSave', () => {
     expect(read.profile.game.charmsKnown).not.toContain('neat-ends');
     const again = read10(JSON.parse(JSON.stringify(read.profile)));
     expect(again.ok && again.profile.game).toMatchObject({ dust: 145, refund: 140 });
+  });
+
+  it('opens a save from before visits kept charms, and pays back what is now free, once', () => {
+    const read = read10(
+      stored((d) => {
+        const game = d.game as Record<string, unknown>;
+        game.charmsKnown = ['pin-points', 'hand-in-hand', 'menders-knot', 'ring-bound'];
+        game.dust = 5;
+        delete game.voyage;
+      }),
+    );
+    if (!read.ok) throw new Error(read.reason);
+    expect(read.profile.game).toMatchObject({ dust: 385, refund: 380 });
+    expect(read.profile.game.charmsKnown).toContain('west-wind');
+    for (const gone of ['menders-knot', 'ring-bound'])
+      expect(read.profile.game.charmsKnown).not.toContain(gone);
+    expect(read.profile.game.voyage).toMatchObject({ charms: [], picked: null });
+    const again = read10(JSON.parse(JSON.stringify(read.profile)));
+    expect(again.ok && again.profile.game.dust).toBe(385);
+  });
+
+  it('drops charms and lines in a visit that do not read, and keeps the rest', () => {
+    const five = ['pin-points', 'selvage', 'gone', 'selvage', 'first-stitch', 'short-hems'];
+    const read = read10(
+      stored((d) => {
+        const game = d.game as Record<string, unknown>;
+        const last = { parts: [{ text: 'fj jf', kind: 'any' }], marks: 'cc', tension: 1 };
+        game.voyage = { sitting: 2, charms: [...five, 'long-yarn', 'whole-cloth'], last };
+      }),
+    );
+    expect(read.ok && read.profile.game.voyage).toEqual({
+      sitting: 2,
+      charms: ['pin-points', 'selvage', 'first-stitch', 'short-hems', 'long-yarn'],
+      picked: null,
+      last: null,
+    });
   });
 
   it('still opens a save from when players had names', () => {

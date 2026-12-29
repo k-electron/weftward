@@ -1,7 +1,7 @@
 import { useEffect } from 'preact/hooks';
 import { audio, profile, stage } from '../../app/store.ts';
 import { homeIsles } from '../../content/isles.ts';
-import { shows } from '../../content/shows.ts';
+import { starsTold } from '../../content/shows.ts';
 import { keptCount } from '../book/analysis.ts';
 import { PHASE } from '../book/phase.ts';
 
@@ -19,12 +19,12 @@ export function useHomeScene(): void {
       town: p.game.town,
       kept: keptCount(p.learner),
       passed: homeIsles(p.learner),
-      stars: shows(PHASE, p.learner).stars ? p.learner.stars : null,
+      stars: starsTold(PHASE, p.learner, p.game) ? p.learner.stars : null,
       level: p.learner.level,
       worn: p.game.worn,
       whole: p.learner.phaseDone,
     });
-  }, [s, p?.game.town, p?.game.worn, p?.learner]);
+  }, [s, p?.game.town, p?.game.worn, p?.game.tips, p?.learner]);
 }
 
 /** Still cloth behind the screens that are mostly reading. */

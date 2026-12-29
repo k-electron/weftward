@@ -3,7 +3,7 @@
  * Every purchase function returns the same save when the purchase isn't allowed.
  */
 import { CHARMS, STARTER_CHARMS } from './charms.ts';
-import type { ByHeld, CharmId, Finish, GameSave, Haul, TownPiece } from './types.ts';
+import type { ByHeld, CharmId, Finish, GameSave, Haul, TownPiece, Voyage } from './types.ts';
 
 export const TOWN: readonly TownPiece[] = [
   {
@@ -237,6 +237,18 @@ export const FINISHES: readonly Finish[] = [
   },
 ];
 
+/** A visit with no charms yet. */
+export const freshVoyage = (sitting: number): Voyage => ({
+  sitting,
+  charms: [],
+  picked: null,
+  last: null,
+});
+
+/** The voyage as it stands in `sitting`: a new sitting starts a fresh one. */
+export const voyageIn = (save: GameSave, sitting: number): Voyage =>
+  save.voyage?.sitting === sitting ? save.voyage : freshVoyage(sitting);
+
 const free = FINISHES.filter((f) => f.cost === 0).map((f) => f.id);
 
 export function newGameSave(): GameSave {
@@ -246,6 +258,7 @@ export function newGameSave(): GameSave {
     town: [],
     finishes: [...free],
     worn: { sail: 'sail-linen', hull: 'hull-walnut', thread: 'thread-linen' },
+    voyage: freshVoyage(0),
     bestLine: 0,
     crossings: 0,
     pages: [],
@@ -331,9 +344,9 @@ export function latestFor(byIsle: Record<number, number> | undefined, level: num
 export function bankCrossing(
   save: GameSave,
   result: Pick<Haul, 'dust' | 'weave' | 'bestLine'> &
-    Partial<Pick<Haul, 'level' | 'opening' | 'rate' | 'heldBest'>>,
+    Partial<Pick<Haul, 'level' | 'opening' | 'rate' | 'heldBest' | 'held'>>,
 ): GameSave {
-  const { level, opening, rate, heldBest = {} } = result;
+  const { level, opening, rate, heldBest = {}, held = 0 } = result;
   const most = (byIsle: Record<number, number> | undefined, isle: number, value: number) => ({
     ...byIsle,
     [isle]: Math.max(byIsle?.[isle] ?? 0, value),
@@ -354,7 +367,14 @@ export function bankCrossing(
               save.isleHeld?.[level] ?? {},
             ),
           },
-          ...(rate ? { isleRate: most(save.isleRate, level, rate) } : {}),
+          ...(rate
+            ? {
+                isleMarks: {
+                  ...save.isleMarks,
+                  [level]: most(save.isleMarks?.[level], held, rate),
+                },
+              }
+            : {}),
         }),
     ...(opening?.length ? { lastOpening: opening } : {}),
   };

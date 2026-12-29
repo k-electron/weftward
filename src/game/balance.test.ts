@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parsePhase } from '../core/config/parse.ts';
-import { createRng } from '../core/rng.ts';
 import { CHARMS } from './charms.ts';
-import { createLoom } from './loom.ts';
 import { FINISHES, newGameSave, TOWN } from './shop.ts';
-import { keysFor, makeLine, PHASE, runCrossing, runPhases, typeText } from './sim.ts';
+import { keysFor, PHASE, runCrossing, runPhases, worth } from './sim.ts';
 import type { CharmId } from './types.ts';
 
 const forSale = [...CHARMS, ...TOWN, ...FINISHES].filter((x) => x.cost > 0).length;
@@ -34,53 +32,37 @@ describe('the economy', () => {
 });
 
 describe('weave', () => {
-  const score = { letters: [], clean: 1, judged: 0, offHome: 0, swaps: [], duration: 0, wpm: 0 };
+  const typist = { accuracy: 0.93, helped: 0.03, noticed: 0.75 };
+  /** How many times a charmless crossing these charms weave. */
+  const factor = (charms: CharmId[], level: number) =>
+    worth(charms, level, 'j', typist) / worth([], level, 'j', typist);
 
-  function weaveWith(charms: CharmId[], level: number) {
-    const rng = createRng(4);
-    const loom = createLoom('j');
-    loom.state.charms = charms;
-    for (let i = 0; i < 40; i++) {
-      const line = makeLine(rng, level);
-      loom.lineStart(line.parts, line.text);
-      for (const p of typeText(rng, line.text, { accuracy: 0.92, helped: 0.03, noticed: 0.75 }))
-        loom.press(p.reply, p.expected, p.hit);
-      loom.lineEnd(score);
-    }
-    return loom.state.weave;
-  }
+  it('grows line by line with no charms at all, and no pay for a longer crossing', () => {
+    const runs = Array.from({ length: 30 }, (_, seed) =>
+      runCrossing({ level: 4, seed, save: newGameSave(), drafter: 'random', charms: false }),
+    );
+    const at = (line: number) => sum(runs.map((r) => r.lines[line] as number)) / runs.length;
+    expect(at(4)).toBeGreaterThan(at(0) * 2.5);
+    for (const run of runs) expect(run.rate).toBeCloseTo(sum(run.lines.slice(0, 5)) / 5);
+  });
 
-  it('rewards charms that work together well over charms picked blind', () => {
+  it('lets a strong five weave twenty times a charmless crossing or more, and no one charm', () => {
+    const strong = ['whole-cloth', 'stubborn-strand', 'weavers-knot', 'selvage', 'unbroken-bolt'];
     for (const level of [4, 9]) {
+      expect(factor(strong, level)).toBeGreaterThan(20);
+      expect(factor(strong, level)).toBeLessThan(60);
       const usable = CHARMS.filter((c) => (c.needs ?? []).every((k) => keysFor(level).includes(k)));
-      const rng = createRng(7);
-      const blind = sum(
-        Array.from({ length: 60 }, () =>
-          weaveWith(
-            rng
-              .shuffle(usable)
-              .slice(0, 3)
-              .map((c) => c.id),
-            level,
-          ),
-        ),
-      );
-      for (const build of [
-        ['selvage', 'weavers-knot', 'long-yarn'],
-        ['selvage', 'weavers-knot', 'small-hands'],
-      ]) {
-        expect(weaveWith(build, level) / (blind / 60)).toBeGreaterThan(1.5);
-      }
+      for (const c of usable) expect(factor([c.id], level), c.id).toBeLessThan(3.5);
     }
   });
 
-  it('grows through a crossing', () => {
-    const save = { ...newGameSave(), charmsKnown: CHARMS.map((c) => c.id) };
-    const runs = Array.from({ length: 30 }, (_, seed) =>
-      runCrossing({ level: 4, seed, save, drafter: 'random' }),
-    );
-    const at = (line: number) => sum(runs.map((r) => r.lines[line] as number)) / runs.length;
-    expect(at(0)).toBeLessThan(400);
-    expect(at(7)).toBeGreaterThan(at(0) * 1.4);
+  it('rewards pairs that work together', () => {
+    for (const pair of [
+      ['weavers-knot', 'selvage'],
+      ['weavers-knot', 'west-wind'],
+    ]) {
+      const [a, b] = pair as [CharmId, CharmId];
+      expect(factor([a, b], 9)).toBeGreaterThan(factor([a], 9) * factor([b], 9) * 1.2);
+    }
   });
 });

@@ -3,14 +3,14 @@
  * way on. Then Weave, dust and any story page. The rest is behind "More".
  */
 
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { clock } from '../../app/clock.ts';
 import type { Profile } from '../../app/profile.ts';
 import { audio, type CrossingResult, go, lastResult, profile } from '../../app/store.ts';
 import { pickTip } from '../../content/advisor.ts';
 import { isleFor } from '../../content/isles.ts';
 import { PAGES } from '../../content/pages.ts';
-import { bookOpen, shows } from '../../content/shows.ts';
+import { bookOpen, bookShown, shows, starsTold } from '../../content/shows.ts';
 import { type TutorialStep, type TutorialTrigger, tutorialSteps } from '../../content/tutorial.ts';
 import { runShare } from '../../core/scorer/measures.ts';
 import type { RunSummary, StarGate } from '../../core/types.ts';
@@ -20,7 +20,7 @@ import { checkAhead, checkWords, visitAhead, visitWords } from '../components/ch
 import { Dialog } from '../components/Dialog.tsx';
 import { DustLine } from '../components/DustLine.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
-import { KEY_LEGEND, KEY_STRETCH, KeyRow, LEGEND_SEEN } from '../components/KeyRow.tsx';
+import { KEY_STRETCH, KeyRow, Legend } from '../components/KeyRow.tsx';
 import { askedKeys, type Rise, rises, riseWords, spools } from '../components/keyrow.ts';
 import { asks } from '../components/knotwords.ts';
 import { MoreBelow } from '../components/MoreBelow.tsx';
@@ -33,6 +33,7 @@ import {
   waitsForRest,
 } from '../components/play.ts';
 import { Stars } from '../components/Stars.tsx';
+import { Tonight } from '../components/Tonight.tsx';
 import { useCheckGuard } from '../components/useCheckGuard.tsx';
 import { useCountUp } from '../components/useCountUp.ts';
 import { useQuietScene } from '../components/useScene.ts';
@@ -50,7 +51,9 @@ import '../styles/screens.css';
 const number = (n: number): string => n.toLocaleString('en-GB');
 
 /** The first tutorial card that is due after this crossing, if any. */
-function dueCard(p: Profile, summary: RunSummary): TutorialStep | null {
+function dueCard(p: Profile, summary: RunSummary, taught: boolean): TutorialStep | null {
+  // One new idea a crossing. The first of all has Weave on the way and the knots here.
+  if (taught && p.game.crossings > 1) return null;
   const due: [boolean, TutorialTrigger][] = [
     [summary.mode === 'level', 'first-results'],
     [shows(PHASE, p.learner).stars, 'first-stars'],
@@ -72,7 +75,8 @@ interface Said {
   better: ReturnType<typeof better>;
   rises: Rise[];
   next: string;
-  legend: boolean;
+  /** What had been explained on arriving, so the legend stays the same. */
+  told: readonly string[];
 }
 
 /** What was said about a crossing, so coming back from the Pattern Book finds the same page. */
@@ -97,7 +101,7 @@ function sayAbout(p: Profile, result: CrossingResult): Said {
     // Whatever is praised here is not faulted further down.
     const praised = [...news.keys, ...risen.map((r) => r.key)];
     return {
-      card: dueCard(p, summary),
+      card: dueCard(p, summary, result.taught),
       tip: pickTip({
         trigger: 'results',
         record: p.learner,
@@ -111,7 +115,7 @@ function sayAbout(p: Profile, result: CrossingResult): Said {
       better: news,
       rises: risen,
       next: nextUp(p.learner, told, p.runs, praised),
-      legend: !p.game.tips.includes(LEGEND_SEEN),
+      told: p.game.tips,
     };
   };
   const said = saidAbout.get(result) ?? made();
@@ -145,6 +149,7 @@ interface MoreProps {
 function More({ p, result, tip, onClose }: MoreProps) {
   const { summary } = result;
   const open = shows(PHASE, p.learner);
+  const stars = starsTold(PHASE, p.learner, p.game);
   // With help showing for most letters, a share right first time would mislead.
   const { enough } = runShare(summary.lines, PHASE.stars.judged);
   const changes = changeWords(summary);
@@ -162,7 +167,7 @@ function More({ p, result, tip, onClose }: MoreProps) {
           </section>
         )}
         <section>
-          <h3>{open.stars ? 'Moths, lines and stars' : 'Moths and lines'}</h3>
+          <h3>{stars ? 'Moths, lines and stars' : 'Moths and lines'}</h3>
           <ul class="plain">
             {enough && (
               <li>
@@ -178,7 +183,7 @@ function More({ p, result, tip, onClose }: MoreProps) {
               Your best line wove {number(result.bestLine)}
               {result.newRecord ? ', the most you have ever woven in one line.' : '.'}
             </li>
-            {open.stars && summary.isle === summary.level && (
+            {stars && summary.isle === summary.level && (
               <li>
                 <Stars count={summary.stars.after} />{' '}
                 {nextStarWords(summary.stars.after, PHASE.stars)}
@@ -205,16 +210,15 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const { summary } = result;
   const isle = isleFor(summary.isle);
   const open = shows(PHASE, p.learner);
-  // Stars go by `level`, so where that is not the isle shown they are left unsaid.
-  const starsHere = open.stars && summary.isle === summary.level;
   const [said] = useState(() => sayAbout(p, result));
   const [card, setCard] = useState(said.card);
+  // Nothing of the stars until their card, which may come in over this very page.
+  const stars = starsTold(PHASE, p.learner, p.game) || card?.trigger === 'first-stars';
+  // Stars go by `level`, so where that is not the isle shown they are left unsaid.
+  const starsHere = stars && summary.isle === summary.level;
   const [more, setMore] = useState(false);
   const [reading, setReading] = useState(false);
   const weave = useCountUp(result.weave, p.settings.reduceMotion);
-  useEffect(() => {
-    if (said.legend) noteSeen(LEGEND_SEEN);
-  }, []);
   const { start, warning } = useCheckGuard(p.learner);
   // The way on takes the focus again once the card is put away.
   useScreenFocus(card === null, true);
@@ -224,7 +228,11 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   // Only real news goes under the headline, not what was merely practised.
   const news = said.better.improved ? said.better.text : '';
   const under = subline(summary, guardian, result.guardianLeft, news, isle?.mended);
-  const list = asks(summary.requirements);
+  // What this run alone can measure is set against the last crossing here.
+  const last = p.runs
+    .slice(0, -1)
+    .findLast((run) => run.level === summary.level && run.mode === 'level');
+  const list = asks(summary.requirements, { requirements: result.asked, last });
   const { total } = shows(PHASE, p.learner);
   const stretch = total && !p.learner.phaseDone;
   const at = { level: summary.level, asked: askedKeys(summary.requirements) };
@@ -243,6 +251,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const waiting = check && !check.open ? check : null;
   const failedCheck =
     summary.mode === 'level' && summary.level === PHASE.levels.length && !summary.newlyKept.length;
+  const nine = spools(p.learner.keys, at);
   const next = waiting
     ? (waitingWords(p.learner) ??
       (failedCheck ? said.next : 'Nothing to practise first. Go straight to the check next visit.'))
@@ -275,12 +284,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
           </header>
 
           <section class="results-keys" aria-label="Your keys">
-            <KeyRow
-              size="large"
-              spools={spools(p.learner.keys, at)}
-              from={spools(result.before, at)}
-              totals={stretch}
-            />
+            <KeyRow size="large" spools={nine} from={spools(result.before, at)} totals={stretch} />
             {said.rises.length > 0 && (
               <p class="results-rises">
                 {said.rises.map((r) => (
@@ -288,7 +292,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
                 ))}
               </p>
             )}
-            {said.legend && <p class="keyrow-legend">{KEY_LEGEND}</p>}
+            <Legend spools={nine} told={said.told} />
             {stretch && <p class="keyrow-stretch">{KEY_STRETCH}</p>}
             {retied && <p class="results-retied">{retied}</p>}
             {list.length > 0 && (
@@ -306,6 +310,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
           {waiting && <p class="results-note">{checkWords(waiting)}</p>}
           {visit && <p class="results-note">{visitWords(visit)}</p>}
 
+          {!resting && !done && <Tonight p={p} />}
           {onward ? (
             <button
               type="button"
@@ -370,7 +375,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
               </button>
             )}
             {/* Going back over an isle is for stars, so it waits for them. */}
-            {replay && open.stars && !resting && (
+            {replay && stars && !resting && (
               <button
                 type="button"
                 class="btn btn-small"
@@ -390,7 +395,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
                 Market
               </button>
             )}
-            {bookOpen(PHASE, p.game.crossings) && (
+            {bookShown(PHASE, p.game) && (
               <button
                 type="button"
                 class="btn btn-small"

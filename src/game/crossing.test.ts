@@ -41,49 +41,75 @@ function play(crossing: Crossing, lines: number, level = 1) {
   return { events, drafts };
 }
 
-describe('drafts', () => {
-  it('always offers distinct, usable, new charms at level 1', () => {
+describe('the charm pick', () => {
+  const taken = (crossing: Crossing) => (crossing.draft() ?? []).map((c) => c.id);
+  const five = ['first-stitch', 'short-hems', 'long-yarn', 'whole-cloth', 'common-thread'];
+
+  it('always offers distinct, usable charms that are not held, even on the first isle', () => {
     for (let seed = 0; seed < 200; seed++) {
-      const crossing = createCrossing(options({ seed, town: ['bow-window'] }));
-      const { drafts } = play(crossing, 7);
-      expect(drafts).toHaveLength(3);
-      for (const [n, offer] of drafts.entries()) {
-        expect(new Set(offer).size).toBe(4);
-        const held = crossing.loom.charms.slice(0, n);
-        for (const id of offer) {
-          expect(held).not.toContain(id);
-          for (const key of charmById(id)?.needs ?? []) expect(keysFor(1)).toContain(key);
-        }
+      const held = five.slice(0, seed % 6);
+      const crossing = createCrossing(options({ seed, held, town: ['bow-window'] }));
+      const offer = taken(crossing);
+      expect(new Set(offer).size).toBe(offer.length);
+      expect(offer.length).toBeGreaterThan(0);
+      for (const id of offer) {
+        expect(held).not.toContain(id);
+        for (const key of charmById(id)?.needs ?? []) expect(keysFor(1)).toContain(key);
       }
     }
   });
 
-  it('comes before lines 1, 3 and 5, and holds still until one is taken', () => {
+  it('comes once, before the first line, and holds still until one is taken', () => {
     const crossing = createCrossing(options());
     const first = crossing.draft();
     expect(first).toHaveLength(3);
     expect(crossing.draft()).toEqual(first);
     crossing.take('not-offered');
     expect(crossing.loom.charms).toEqual([]);
-    const due: number[] = [];
-    for (let line = 0; line < 8; line++) {
-      if (crossing.draft()) due.push(line);
-      play(crossing, 1);
-    }
-    expect(due).toEqual([0, 2, 4]);
+    expect(play(crossing, 7).drafts).toHaveLength(1);
+    expect(crossing.loom.charms).toHaveLength(1);
+    expect(createCrossing(options({ pick: false })).draft()).toBeNull();
+  });
+
+  it('with five held, swaps one or keeps them, and never holds six', () => {
+    const swap = createCrossing(options({ held: five }));
+    const [offered] = taken(swap) as [string];
+    swap.take(offered);
+    expect(swap.loom.charms).toEqual(five);
+    swap.take(offered, 'short-hems');
+    expect(swap.loom.charms).toEqual(five.map((id) => (id === 'short-hems' ? offered : id)));
+    expect(swap.draft()).toBeNull();
+
+    const keep = createCrossing(options({ held: five }));
+    keep.draft();
+    keep.skip();
+    expect([keep.loom.charms, keep.draft()]).toEqual([five, null]);
+    // With room to spare there is nothing to skip.
+    const room = createCrossing(options());
+    room.draft();
+    room.skip();
+    expect(room.draft()).toHaveLength(3);
+  });
+
+  it('shows what a charm would have made of the last line, and is right about it', () => {
+    expect(createCrossing(options()).preview('pin-points')).toBeNull();
+    const before = createCrossing(options({ pick: false }));
+    const { events } = play(before, 3);
+    const woven = events.flatMap((e) => (e.type === 'pull' ? [e.weave] : []));
+    const next = createCrossing(options({ last: before.last }));
+    const would = next.preview('pin-points');
+    expect(would?.from).toBe(woven[2]);
+    expect(would?.to).toBeGreaterThan(would?.from as number);
   });
 
   it('deals different charms from the time before, while there are enough', () => {
     const { charmsKnown } = newGameSave();
+    const taught = { level: 4, keysInPlay: keysFor(4), charmsKnown };
     for (let seed = 0; seed < 100; seed++) {
-      const first = createCrossing(options({ seed, charmsKnown }));
-      const opening = (first.draft() ?? []).map((c) => c.id);
-      const next = createCrossing(options({ seed: seed + 500, lastOpening: opening }));
-      const again = (next.draft() ?? []).map((c) => c.id);
+      const opening = taken(createCrossing(options({ ...taught, seed })));
+      const next = options({ ...taught, seed: seed + 500, lastOpening: opening });
+      const again = taken(createCrossing(next));
       expect(again.filter((id) => opening.includes(id))).toEqual([]);
-      next.take(again[0] as string);
-      play(next, 2);
-      expect((next.draft() ?? []).filter((c) => again.includes(c.id))).toEqual([]);
     }
   });
 
@@ -209,24 +235,42 @@ describe('a crossing', () => {
 });
 
 describe('the size of a line', () => {
-  it('calls no line a new best on a first visit, and can call a poor one small', () => {
-    const sizes = (more: Partial<CrossingOptions>, accuracy: number) => {
-      const crossing = createCrossing(options(more));
-      const rng = createRng(5);
-      return Array.from({ length: 6 }, () => {
-        const line = makeLine(rng, 1);
-        const events = typeLine(crossing, line, typeText(rng, line.text, { ...typist, accuracy }));
-        return events.find((e) => e.type === 'pull')?.size;
-      });
-    };
-    expect(sizes({}, 0.95)).not.toContain('best');
-    expect(sizes({ bestLine: 500, held: { 1: { 0: 500 } } }, 0.3)).toContain('small');
+  const sizes = (crossing: Crossing, accuracy: number, lines = 8) => {
+    const rng = createRng(5);
+    return Array.from({ length: lines }, () => {
+      const line = makeLine(rng, 1);
+      const events = typeLine(crossing, line, typeText(rng, line.text, { ...typist, accuracy }));
+      return events.find((e) => e.type === 'pull')?.size;
+    });
+  };
+
+  it('is the line’s own, so carried Tension makes no line big, and says new best twice', () => {
+    const past = createCrossing(options({ bests: { 1: { 0: 100_000 } } }));
+    expect(sizes(past, 0.95)).toEqual(Array(8).fill('small'));
+    const first = sizes(createCrossing(options()), 0.95);
+    expect(first.filter((size) => size === 'best').length).toBeGreaterThan(0);
+    expect(first.filter((size) => size === 'best').length).toBeLessThanOrEqual(2);
+  });
+
+  it('counts only the first lines towards bests, however long the crossing runs', () => {
+    const crossing = createCrossing(options({ fewest: 4 }));
+    const rng = createRng(2);
+    const weaves: number[] = [];
+    for (let n = 0; n < 9; n++) {
+      const line = makeLine(rng, 1);
+      const events = typeLine(crossing, line, typeText(rng, line.text, typist));
+      for (const e of events) if (e.type === 'pull') weaves.push(e.weave);
+    }
+    const haul = crossing.finish(ended('keep going'));
+    expect(haul.bestLine).toBe(Math.max(...weaves.slice(0, 4)));
+    expect(haul.bestLine).toBeLessThan(Math.max(...weaves));
+    expect(haul.rate).toBe(weaves.slice(0, 4).reduce((n, w) => n + w) / 4);
   });
 });
 
 describe('the marks', () => {
   it('only ever fill, ring once each, and are not there with nothing to go by', () => {
-    const crossing = createCrossing(options({ level: 2, rate: 20, fewest: 4 }));
+    const crossing = createCrossing(options({ level: 2, rateFor: () => 20, fewest: 4 }));
     let filled = 0;
     const rung: number[] = [];
     for (let n = 0; n < 8; n++) {
@@ -237,6 +281,13 @@ describe('the marks', () => {
     }
     expect(rung).toEqual([0, 1, 2]);
     expect(createCrossing(options()).marks).toBeNull();
+  });
+
+  it('are set by the charms held, and again when those change', () => {
+    const crossing = createCrossing(options({ rateFor: (held) => 100 * (held + 1), fewest: 4 }));
+    const before = crossing.marks?.at.at(-1) as number;
+    crossing.take((crossing.draft() ?? [])[0]?.id as string);
+    expect(crossing.marks?.at.at(-1)).toBeGreaterThan(before);
   });
 });
 
@@ -254,7 +305,7 @@ describe('the swarm', () => {
 });
 
 describe('a sitting that opens with cold lines', () => {
-  it('deals the first charms after them', () => {
+  it('deals the charm after them', () => {
     const crossing = createCrossing(options({ warmup: 2 }));
     expect(crossing.draft()).toBeNull();
     play(crossing, 1);

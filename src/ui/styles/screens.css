@@ -386,6 +386,7 @@
 }
 .bobbin-line,
 .notice-line,
+.hr-side .tonight,
 .hr-side .dust-line {
   padding: var(--s2) var(--s4);
   border-radius: var(--radius);
