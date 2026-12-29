@@ -7,7 +7,8 @@ const port = process.env.E2E_PORT ?? '4317';
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 90_000,
-  workers: 2,
+  fullyParallel: true,
+  workers: 4,
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, viewport: { width: 1280, height: 720 } },
   webServer: {
