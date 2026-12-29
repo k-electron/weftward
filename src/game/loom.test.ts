@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import { CHARMS, STARTER_CHARMS } from './charms.ts';
+import { createLoom } from './loom.ts';
+import { reply, type SimPress } from './sim.ts';
+import type { CharmId, GameEvent } from './types.ts';
+
+type How = 'clean' | 'helped' | 'miss' | 'slow';
+
+const words = ['fj', 'ads', 'lk;j', 'f', 'asdfa', 'jkl'];
+const text = words.join(' ');
+const parts = words.map((w) => ({ text: w, kind: 'any' as const }));
+const score = {
+  letters: [],
+  clean: 1,
+  judged: 0,
+  offHome: 0,
+  swaps: [],
+  duration: 0,
+  wpm: 0,
+};
+
+function presses(i: number, how: How): SimPress[] {
+  const expected = text[i] as string;
+  const press = (more: Parameters<typeof reply>[0]): SimPress => ({
+    reply: reply(more),
+    expected,
+    hit: 'g',
+  });
+  const right = (cleanLetter: boolean) => press({ cursor: i + 1, cleanLetter });
+  if (how === 'clean') return [right(true)];
+  if (how === 'helped') return [right(false)];
+  const wrong = press({ live: 'wrong', cursor: i, cleanLetter: false });
+  if (how === 'miss') return [wrong, right(false)];
+  const lost = press({ live: 'lost', cursor: i, cleanLetter: false });
+  return [wrong, lost, press({ live: 'lost', cursor: i, steppedBackTo: i }), right(false)];
+}
+
+/** Types two lines; `how` picks what happens to each letter of each line. */
+function weave(charms: CharmId[], how: (i: number, line: number) => How = () => 'clean') {
+  const loom = createLoom('d');
+  loom.state.charms = charms;
+  const events: GameEvent[] = [];
+  const lines = [0, 1].map((line) => {
+    loom.lineStart(parts, text);
+    for (let i = 0; i < text.length; i++)
+      for (const p of presses(i, how(i, line)))
+        events.push(...loom.press(p.reply, p.expected, p.hit).events);
+    const pull = loom.lineEnd(score);
+    events.push(...pull.events);
+    return { weave: pull.weave, thread: loom.state.thread, tension: loom.state.tension };
+  });
+  return { loom, events, lines, total: loom.state.weave };
+}
+
+const all = CHARMS.map((c) => c.id);
+
+describe('the loom', () => {
+  it('gives 1 Thread a clean letter, 1 Tension a clean group, and multiplies them', () => {
+    const { lines, total, loom } = weave([]);
+    expect(lines[0]).toEqual({ thread: text.length, tension: 7, weave: text.length * 7 });
+    expect(total).toBe(2 * text.length * 7);
+    expect(loom.state).toMatchObject({ line: 2, bestLine: text.length * 7 });
+  });
+
+  it('adds nothing for a miss and takes nothing away', () => {
+    const { lines, events } = weave([], (i) => (i === 3 ? 'miss' : 'clean'));
+    expect(lines[0]).toMatchObject({ thread: text.length - 1, tension: 6 });
+    expect(events).toContainEqual({ type: 'miss', index: 3, expected: 'a', hit: 'g' });
+  });
+
+  it('counts a helped letter and lets its group stay whole', () => {
+    expect(weave([], () => 'helped').lines).toEqual(weave([]).lines);
+  });
+
+  it('pays once for a letter taken back and typed again', () => {
+    const loom = createLoom(null);
+    loom.lineStart([{ text: 'fj', kind: 'any' }], 'fj');
+    loom.press(reply({ cursor: 1 }), 'f', 'f');
+    loom.press(reply({ live: 'lost', cursor: 1, steppedBackTo: 0 }), 'j', 'k');
+    loom.press(reply({ cursor: 1 }), 'f', 'f');
+    loom.press(reply({ cursor: 2 }), 'j', 'j');
+    expect(loom.state.thread).toBe(2);
+  });
+
+  it('says when a miss was put right within two presses, and not after more', () => {
+    const recovered = (how: How) =>
+      weave([], (i) => (i === 0 ? how : 'clean')).events.filter((e) => e.type === 'recovered');
+    expect(recovered('miss')).toHaveLength(2);
+    expect(recovered('slow')).toHaveLength(0);
+  });
+
+  it('starts every line fresh', () => {
+    const { lines } = weave([], (i, line) => (line === 0 && i === 0 ? 'miss' : 'clean'));
+    expect(lines[1]).toEqual(weave([]).lines[1]);
+  });
+});
+
+describe('charms', () => {
+  it('has four rarities, 8 known from the start', () => {
+    expect(new Set(CHARMS.map((c) => c.rarity)).size).toBe(4);
+    expect(STARTER_CHARMS).toHaveLength(8);
+    expect(new Set(all).size).toBe(CHARMS.length);
+  });
+
+  it('never lower a line', () => {
+    const mixed = (i: number): How => (['clean', 'miss', 'clean', 'helped'] as const)[i % 4] as How;
+    for (const how of [() => 'clean' as const, mixed]) {
+      const bare = weave([], how).total;
+      for (const id of all) expect(weave([id], how).total, id).toBeGreaterThanOrEqual(bare);
+      for (const e of weave(all, how).events) {
+        if (e.type !== 'charm') continue;
+        expect(e.effect.thread ?? 0).toBeGreaterThanOrEqual(0);
+        expect(e.effect.tension ?? 0).toBeGreaterThanOrEqual(0);
+        expect(e.effect.times ?? 1).toBeGreaterThanOrEqual(1);
+        expect(e.effect.dustTimes ?? 1).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
+  it('stay quiet when every letter was missed or typed with help', () => {
+    for (const how of ['miss', 'slow', 'helped'] as const) {
+      const fired = weave(all, () => how).events.flatMap((e) =>
+        // Pays whatever is typed, so there is nothing to earn.
+        e.type === 'charm' && e.id !== 'dust-pan' && e.id !== 'menders-knot' ? [e.id] : [],
+      );
+      expect(fired, how).toEqual([]);
+    }
+  });
+
+  it('never make a miss or a wait for help worth it', () => {
+    const sets = [all, ...all.map((id) => [id])];
+    for (const charms of sets) {
+      for (const realMiss of [-1, 0, 7]) {
+        const base = (i: number, line: number): How =>
+          line === 0 && i === realMiss ? 'slow' : 'clean';
+        const honest = weave(charms, base).total;
+        for (let at = 0; at < text.length; at++) {
+          if (at === realMiss) continue;
+          for (const how of ['miss', 'slow', 'helped'] as const) {
+            const total = weave(charms, (i, line) =>
+              line === 0 && i === at ? how : base(i, line),
+            ).total;
+            expect(total, `${charms[0]} ${how} at ${at}`).toBeLessThanOrEqual(honest);
+          }
+        }
+      }
+    }
+  });
+});

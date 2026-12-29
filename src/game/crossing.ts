@@ -1,0 +1,167 @@
+/** One run to one isle: the loom, the swarm, the charm drafts and the guardian's knots. */
+import { createRng } from '../core/rng.ts';
+import type { Key, Requirement } from '../core/types.ts';
+import { CHARMS, charmById, STARTER_CHARMS } from './charms.ts';
+import { createLoom } from './loom.ts';
+import { createSwarm } from './moths.ts';
+import { TOWN } from './shop.ts';
+import type { Charm, CharmId, Crossing, GameEvent, MothFell, Rarity, TownPiece } from './types.ts';
+
+export interface CrossingOptions {
+  level: number;
+  seed: number;
+  charmsKnown: readonly CharmId[];
+  /** Ids of the town pieces built. */
+  town: readonly string[];
+  keysInPlay: readonly Key[];
+  weakestKey: Key | null;
+}
+
+/** A draft waits before the first line, and again once this many lines are woven. */
+export const DRAFT_AFTER: readonly number[] = [0, 3, 6];
+/** Extra dust for seeing the guardian off. */
+export const PASS_DUST = 12;
+
+const RARITY_WEIGHT: Record<Rarity, number> = { common: 10, fine: 7, rare: 3, storied: 1.5 };
+
+export function createCrossing(opts: CrossingOptions): Crossing {
+  const { level, seed, keysInPlay, weakestKey } = opts;
+  const perks = new Set<TownPiece['perk']>(
+    TOWN.filter((t) => opts.town.includes(t.id)).map((t) => t.perk),
+  );
+  const known = new Set([...STARTER_CHARMS, ...opts.charmsKnown]);
+  const inPlay = new Set([...keysInPlay, ' ']);
+
+  const loom = createLoom(weakestKey);
+  // Its own stream, so that rerolling never changes which moths come.
+  const swarm = createSwarm(seed ^ 0x6d6f7468);
+  const draftRng = createRng(seed);
+
+  let dust = 0;
+  let felled = 0;
+  let lineDust = 0;
+  /** Fractions of a mote, kept until they add up. */
+  let spare = 0;
+  let choices: Charm[] | null = null;
+  let due = true;
+  let rerolls = perks.has('reroll') ? 1 : 0;
+  let guardianGone = false;
+
+  const pool = () =>
+    CHARMS.filter(
+      (c) =>
+        known.has(c.id) &&
+        !loom.state.charms.includes(c.id) &&
+        (c.needs ?? []).every((k) => inPlay.has(k)) &&
+        (!c.weakest || weakestKey !== null) &&
+        (c.fromLevel ?? 1) <= level,
+    );
+
+  function deal(): Charm[] | null {
+    const left = pool();
+    const offer: Charm[] = [];
+    const size = perks.has('fourthCharm') ? 4 : 3;
+    while (offer.length < size && left.length > 0) {
+      const pick = draftRng.weighted(left, (c) => RARITY_WEIGHT[c.rarity]);
+      offer.push(pick);
+      left.splice(left.indexOf(pick), 1);
+    }
+    return offer.length > 0 ? offer : null;
+  }
+
+  function reap(moths: MothFell[], events: GameEvent[], bonus = 0) {
+    const caught = moths.reduce((n, m) => n + m.dust, 0);
+    felled += moths.length;
+    lineDust += caught;
+    dust += caught + bonus;
+    if (moths.length > 0 || bonus > 0) {
+      events.push({ type: 'felled', moths, dust: caught + bonus });
+    }
+  }
+
+  const allMet = (reqs: Requirement[]) => reqs.length > 0 && reqs.every((r) => r.met);
+
+  return {
+    loom: loom.state,
+    moths: swarm.moths,
+    get dust() {
+      return dust;
+    },
+    get rerolls() {
+      return rerolls;
+    },
+
+    lineStart(parts, text) {
+      loom.lineStart(parts, text);
+      lineDust = 0;
+      const wave = swarm.spawn(text.length, loom.state.line, loom.swarm());
+      return [{ type: 'spawn', moths: wave }];
+    },
+
+    press(reply, expected, hit) {
+      const out = loom.press(reply, expected, hit);
+      const caught = [...(out.needle ? swarm.needle() : []), ...(out.volley ? swarm.volley() : [])];
+      reap(caught, out.events);
+      const gone = swarm.beat();
+      if (gone.length > 0) out.events.push({ type: 'escaped', ids: gone });
+      return out.events;
+    },
+
+    lineEnd(score, before, after) {
+      const out = loom.lineEnd(score);
+      const events = out.events;
+      const caught = swarm.pull(out.weave);
+      const times = out.dustTimes * (perks.has('dustTenth') ? 1.1 : 1);
+      // The line's multipliers cover the dust its needles caught too.
+      const owed = (lineDust + caught.reduce((n, m) => n + m.dust, 0)) * (times - 1) + spare;
+      const bonus = Math.floor(owed);
+      spare = owed - bonus;
+      reap(caught, events, bonus);
+
+      const had = new Set(before.filter((r) => r.met).map((r) => r.id));
+      for (const requirement of after) {
+        if (requirement.met && !had.has(requirement.id)) {
+          events.push({ type: 'knot', requirement });
+        }
+      }
+      if (!guardianGone && allMet(after)) {
+        guardianGone = true;
+        events.push({ type: 'guardianLeaves' });
+      }
+      if (DRAFT_AFTER.includes(loom.state.line)) {
+        due = true;
+        choices = null;
+      }
+      return events;
+    },
+
+    draft() {
+      if (!due) return null;
+      choices ??= deal();
+      return choices && [...choices];
+    },
+
+    take(id) {
+      if (!choices?.some((c) => c.id === id) || !charmById(id)) return;
+      loom.state.charms = [...loom.state.charms, id];
+      choices = null;
+      due = false;
+    },
+
+    reroll() {
+      if (!due || !choices || rerolls === 0) return null;
+      rerolls -= 1;
+      choices = deal();
+      return choices && [...choices];
+    },
+
+    finish(passed) {
+      return {
+        dust: dust + (passed ? PASS_DUST : 0),
+        weave: loom.state.weave,
+        bestLine: loom.state.bestLine,
+        felled,
+      };
+    },
+  };
+}

@@ -30,9 +30,10 @@ export type CharmId = string;
 export type LoomHook =
   | 'letter' // a clean letter was accepted
   | 'group' // a group ended with no miss in it
-  | 'recover' // got back within two presses of a miss
+  | 'recover' // got back within two presses of the line's first missed letter in a group
   | 'line' // the line ended, before the pull
-  | 'dust'; // dust is being counted
+  | 'dust' // dust is being counted
+  | 'spawn'; // moths are arriving
 
 export interface HookContext {
   key?: Key;
@@ -45,6 +46,12 @@ export interface HookContext {
   /** Clean groups so far in this line, this one included. */
   cleanGroups?: number;
   missesInLine?: number;
+  /** Letters typed with help showing, so far in this line. */
+  helpedInLine?: number;
+  /** Letters of this group typed clean and without help. */
+  cleanKeys?: readonly Key[];
+  /** The first line of the crossing had no miss and no help. */
+  firstLineClean?: boolean;
   score?: LineScore;
   weakestKey?: Key | null;
   state: Readonly<LoomState>;
@@ -57,6 +64,8 @@ export interface HookEffect {
   times?: number;
   /** Multiplies dust. */
   dustTimes?: number;
+  /** Extra share of moths arriving: 0.3 is three more in ten. */
+  swarm?: number;
 }
 
 export interface Charm {
@@ -69,6 +78,8 @@ export interface Charm {
   flavor: string;
   /** Keys that must be in play for the charm to be offered. */
   needs?: Key[];
+  /** Only offered when the learner has a weakest key. */
+  weakest?: boolean;
   /** Only offered from this level on. */
   fromLevel?: number;
   /** Dust to unlock into the draft pool. 0 = known from the start. */
@@ -131,6 +142,10 @@ export interface Crossing {
   /** Three charms to choose from, or null when no draft is due. */
   draft(): Charm[] | null;
   take(id: CharmId): void;
+  /** Rerolls left in this crossing. */
+  readonly rerolls: number;
+  /** Swap the waiting draft for new choices. Null when no draft is due or no rerolls are left. */
+  reroll(): Charm[] | null;
   finish(passed: boolean): { dust: number; weave: number; bestLine: number; felled: number };
 }
 
