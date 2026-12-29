@@ -90,7 +90,11 @@ for (const viewport of SIZES) {
       await pause(page);
       await look(page, 'paused');
       await visit(page, /^Open the almanac$/, 'almanac-from-pause');
-      await page.keyboard.press('Escape');
+      // Menu keys are ignored for a moment after a page opens, Esc among them.
+      await expect(async () => {
+        await page.keyboard.press('Escape');
+        await expect(page.locator('.reading-over')).toHaveCount(0, { timeout: 500 });
+      }).toPass();
       await choose(page, /^Keep going$/);
       await playCrossing(page, { accuracy: 0.9 });
       // The numbers on the results screen count up for a moment.

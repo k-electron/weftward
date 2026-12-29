@@ -268,7 +268,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'Charms',
       ['market-charms', 'cross-thread'],
       p(
-        'A charm is a small rule that changes your score. From your second crossing on, you pick one of three before you start and after lines 3 and 6. A town building can add a fourth.',
+        'A charm is a small rule that changes your score. From your second crossing on, you pick one of three before you start and after lines 2 and 4. A town building can add a fourth.',
       ),
       p(
         'Charms last until the crossing ends. They never change the words, the help or what you must show.',

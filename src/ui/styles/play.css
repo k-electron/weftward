@@ -679,7 +679,8 @@
   cursor: pointer;
 }
 .draft > p {
-  max-width: 44rem;
+  /* Narrow enough to stay clear of the knots list beside it. */
+  max-width: clamp(22rem, 100vw - 37rem, 44rem);
 }
 .draft > h2 {
   font: 600 2.6em / 1.1 var(--font-title);

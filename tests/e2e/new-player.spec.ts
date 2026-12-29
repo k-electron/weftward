@@ -1,7 +1,7 @@
 import type { Profile } from '../../src/app/profile.ts';
 import {
-  leaveCrossing,
   choose,
+  leaveCrossing,
   onboard,
   onScreen,
   open,
