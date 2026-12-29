@@ -1,4 +1,5 @@
 /** How far a knot has got, in words. The play screen and the results both say it with these. */
+import type { RunLog } from '../../app/profile.ts';
 import { KEYS } from '../../core/layout.ts';
 import type { Requirement } from '../../core/types.ts';
 
@@ -10,6 +11,31 @@ const keyName = (key: string): string => (key === ' ' ? 'space' : (KEYS[key]?.la
 export function pairNames(id: string): string {
   const [a = '', b = a] = id.length === 2 ? [...id] : id.split(/[>/]/);
   return `${keyName(a)} ${id.includes('>') ? 'then' : 'with'} ${keyName(b)}`;
+}
+
+/**
+ * The knots worth showing: what is left, and what has just been done. Done before the last crossing
+ * here is old news, and a knot about slips says nothing until a key slips.
+ */
+export function openKnots<K extends Requirement>(
+  knots: readonly K[],
+  done: ReadonlySet<string>,
+): K[] {
+  return knots.filter((k) => !k.met || (k.kind !== 'unslipped' && !done.has(k.id)));
+}
+
+/**
+ * Ids of the knots that are old news: met by the end of the crossing before the latest one at
+ * `isle`. Before the first crossing there, whatever is met already (`now`) was not done here.
+ */
+export function oldKnots(
+  runs: readonly RunLog[],
+  isle: number,
+  now: readonly Requirement[] = [],
+): Set<string> {
+  const here = runs.filter((r) => r.level === isle && r.mode === 'level');
+  const before = here.length ? (here.at(-2)?.requirements ?? []) : now;
+  return new Set(before.filter((r) => r.met).map((r) => r.id));
 }
 
 /** "1 of the 8 needed". Empty where there is nothing sensible to count. */
@@ -28,7 +54,8 @@ export function knotCount(knot: Requirement): string {
 export function knotShort(knot: Requirement): string {
   const { kind, label } = knot;
   const missing = knot.missing;
-  if (missing.length === 0) return '';
+  // A slipped key's label already names it.
+  if (missing.length === 0 || kind === 'unslipped') return '';
   if (kind === 'moves') {
     return missing.length > 3
       ? `${missing.length} moves to go`

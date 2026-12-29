@@ -39,6 +39,46 @@ test('a charm can be bought, and is then owned', async ({ page, baseURL }) => {
   expect(game.dust).toBeLessThan(2000);
 });
 
+test('dust is explained before anything is bought', async ({ page, baseURL }) => {
+  const url = baseURL as string;
+  const save = playedSave((r) => r.level >= 2, 2000);
+  save.game.tips = save.game.tips.filter((id) => id !== 'tut-dust');
+  await plant(page, url, save);
+  await open(page, url);
+  await choose(page, /^Continue$/);
+  await choose(page, /^Market$/);
+
+  await expect(page.locator('.results-card')).toContainText('Spending dust');
+  // No charms are dealt yet, so none are for sale.
+  await expect(page.getByRole('tab', { name: 'Charmwright' })).toHaveCount(0);
+  await choose(page, /^Got it$/);
+  await expect(page.locator('.results-card')).toHaveCount(0);
+});
+
+test('an isle on the big map can be asked about', async ({ page, baseURL }) => {
+  const url = baseURL as string;
+  await plant(
+    page,
+    url,
+    playedSave((r) => r.level >= 2),
+  );
+  await open(page, url);
+  await choose(page, /^Continue$/);
+  const card = page.locator('.isle-card h2');
+  const here = await card.innerText();
+
+  const far = ISLES[8] as (typeof ISLES)[number];
+  await page.locator(`.map-isles [data-isle="${far.level}"]`).click();
+  await expect(card).toHaveText(far.name);
+  await expect(page.locator('.isle-card')).toContainText(`mend ${ISLES[7]?.name}, isle 8`);
+  // Looking is all it did: the way on is unchanged.
+  await expect(page.getByRole('button', { name: `Set out to ${here}` })).toBeVisible();
+
+  await page.locator('.map-isles [data-isle="1"]').click();
+  await expect(card).toHaveText(ISLES[0]?.name as string);
+  await expect(page.getByRole('button', { name: `Practise at ${ISLES[0]?.name}` })).toBeVisible();
+});
+
 test('the last level stays closed until a new sitting', async ({ page, baseURL }) => {
   const url = baseURL as string;
   const last = ISLES.at(-1) as (typeof ISLES)[number];
@@ -117,7 +157,7 @@ test('the last crossing of the phase ends it', async ({ page, baseURL }) => {
   await expect(page.locator('.results-head h1')).toHaveText('The edge of the sky holds');
   const card = page.locator('.results-card');
   if (await card.isVisible()) await choose(page, /^Got it$/);
-  await choose(page, /^Homerow$/);
+  await choose(page, /^Home$/);
   await expect(page.getByRole('heading', { name: 'Phase 1 is done' })).toBeVisible();
 
   // It can be watched again, and leaves the way it came.

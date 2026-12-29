@@ -43,26 +43,55 @@ export function looseWords(end: LooseEnd): string {
 export const replayed = (summary: RunSummary): boolean =>
   summary.mode === 'practice' && summary.isle === summary.level;
 
-/** The big words at the top of the results. A guardian has gone only if it was seen to go. */
-export function headline(summary: RunSummary, guardian: string, guardianLeft: boolean): string {
+/**
+ * The big words at the top of the results: the news. A guardian has gone only if it was seen to go,
+ * and where nothing is over, `news` says what got better or what was practised.
+ */
+export function headline(
+  summary: RunSummary,
+  guardian: string,
+  guardianLeft: boolean,
+  news: string,
+): string {
   if (summary.outcome === 'phase done') return 'The edge of the sky holds';
-  if (replayed(summary)) return 'Practice done';
-  if (summary.outcome === 'passed')
+  if (summary.outcome === 'passed' && !replayed(summary))
     return guardianLeft ? `${guardian} has gone` : 'You passed the check';
-  if (summary.outcome === 'travels on') return 'Onwards';
-  return 'Keep going';
+  if (summary.outcome === 'travels on' && !replayed(summary)) return 'Onwards';
+  return news;
+}
+
+const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
+/** "One thing left here: space". Empty when only another crossing is left: "Next" says that. */
+export function leftWords(knots: readonly Requirement[]): string {
+  const left = knots.filter((k) => !k.met);
+  if (left.every((k) => k.kind === 'runs')) return '';
+  const [first] = left;
+  if (left.length > 1 || !first) return `${COUNTS[left.length] ?? left.length} things left here`;
+  const [key] = first.missing;
+  if (first.kind === 'solid' && first.missing.length === 1 && key !== undefined)
+    return `One thing left here: ${keyName(key)}`;
+  return `One thing left here: ${first.label.charAt(0).toLowerCase()}${first.label.slice(1)}`;
 }
 
 /** A line under the headline, only where the headline needs one. */
-export function subline(summary: RunSummary, guardian: string, guardianLeft: boolean): string {
+export function subline(
+  summary: RunSummary,
+  guardian: string,
+  guardianLeft: boolean,
+  news = '',
+): string {
   if (summary.outcome === 'phase done') return 'Every key is yours. Phase 1 is complete.';
   if (replayed(summary)) return '';
   if (summary.outcome === 'travels on') return 'What is not finished yet comes with you.';
   const stays = `${guardian} stays until every key has ${BARS.total} clean presses`;
   // Filling the total: the check is passed, and this is all that is left.
   if (summary.isle !== summary.level) return `${stays}.`;
-  if (summary.outcome !== 'passed') return '';
-  return guardianLeft ? 'The isle is mended.' : `${stays}, over ${BARS.sittings} sittings or more.`;
+  if (summary.outcome !== 'passed')
+    return summary.mode === 'level' ? leftWords(summary.requirements) : '';
+  // The guardian has the headline, so what the learner did to earn it goes here.
+  if (guardianLeft) return news ? `${news}. The isle is mended.` : 'The isle is mended.';
+  return `${stays}, on ${BARS.sittings} visits or more.`;
 }
 
 /** Knots that showed loose during the crossing and were tight again at the end. */
@@ -70,7 +99,7 @@ export function retiedWords(knots: readonly Requirement[]): string {
   if (!knots.length) return '';
   const one = knots.length === 1;
   const names = one ? `“${knots[0]?.label}”` : `${knots.length} of these`;
-  return `${names} came loose for a while but did not hold to the end, so ${one ? 'it is' : 'they are'} still tied.`;
+  return `${names} did not hold to the end, so ${one ? 'it is' : 'they are'} still tied.`;
 }
 
 /** What each key's state did in a crossing, and what travelled or was tied off. */

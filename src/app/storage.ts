@@ -14,16 +14,22 @@ import { profile, setSaver } from './store.ts';
 export const storageNotice = signal<string | null>(null);
 /** 'elsewhere': another tab holds the save, so this one must not write. */
 export const tabState = signal<'ok' | 'elsewhere'>('ok');
-/** An import has replaced a save that can still be brought back. */
-export const canUndoImport = signal(false);
+/** The save an import replaced, while it can still be brought back. */
+export const undoTo = signal<Profile | null>(null);
 
 const STORE = 'docs';
 const LOCK = 'weftward-save';
-/** The save as it was before the last import. */
+/** The save as it was before importing. */
 const BEFORE = 'before-import';
+/** How many crossings the last imported save had. More than that means it has been played on. */
+const MARK = 'import-mark';
 const LEVELS = loadPhase().levels.length;
-/** The same save, held here too for when nothing can be stored. */
-let replaced: Profile | undefined;
+const NO_SAVE = 'This browser will not let us save, so progress lasts until you close the tab.';
+let importedAt = Number.POSITIVE_INFINITY;
+/** The browser would not give us the lock, so we play without it and write nothing. */
+let unlocked = false;
+/** The next write clears every stored copy first. */
+let wipe = false;
 let db: IDBPDatabase | null = null;
 let readOnly = false;
 /** What 'profile' holds in the database, when it's known to be good. The next write backs it up. */
@@ -35,14 +41,18 @@ const saver = makeSaver<Profile>(write, () => {
 });
 
 async function write(doc: Profile): Promise<void> {
-  if (!db || readOnly || tabState.value !== 'ok') return;
+  if (!db || readOnly || unlocked || tabState.value !== 'ok') return;
   // Everything is asked for in one go, then committed. Reading the old copy first would leave a
   // gap in which a reload throws the whole save away.
   const tx = db.transaction(STORE, 'readwrite');
-  const puts = [tx.store.put(doc, 'profile')];
-  if (lastStored) puts.push(tx.store.put(lastStored, 'backup'));
+  const erase = wipe;
+  const done: Promise<unknown>[] = [tx.done];
+  if (erase) done.push(tx.store.clear());
+  done.push(tx.store.put(doc, 'profile'));
+  if (lastStored && !erase) done.push(tx.store.put(lastStored, 'backup'));
   tx.commit();
-  await Promise.all([...puts, tx.done]);
+  await Promise.all(done);
+  if (erase) wipe = false;
   lastStored = doc;
 }
 
@@ -63,7 +73,10 @@ async function read(): Promise<Profile> {
         d.createObjectStore(STORE);
       },
     });
-    canUndoImport.value = (await db.getKey(STORE, BEFORE)) !== undefined;
+    const before = readSave(await db.get(STORE, BEFORE), LEVELS);
+    undoTo.value = before.ok ? before.profile : null;
+    const mark: unknown = await db.get(STORE, MARK);
+    importedAt = typeof mark === 'number' ? mark : Number.POSITIVE_INFINITY;
     const main: unknown = await db.get(STORE, 'profile');
     const backup: unknown = await db.get(STORE, 'backup');
     if (main === undefined && backup === undefined) return fresh();
@@ -89,25 +102,33 @@ async function read(): Promise<Profile> {
     return fresh();
   } catch {
     db = null;
-    storageNotice.value =
-      'This browser will not let us save, so progress lasts until you close the tab.';
+    storageNotice.value = NO_SAVE;
     return profile.value ?? fresh();
   }
 }
 
 /** Takes the lock. Resolves false if another tab has it and `steal` is not set. */
 function holdLock(steal: boolean): Promise<boolean> {
+  unlocked = false;
   if (!navigator.locks) return Promise.resolve(true);
   return new Promise((resolve) => {
+    let held = false;
     navigator.locks
       .request(LOCK, steal ? { steal: true } : { ifAvailable: true }, (lock) => {
-        resolve(lock !== null);
+        held = lock !== null;
+        resolve(held);
         return lock ? new Promise<never>(() => {}) : undefined;
       })
-      .catch(() => {
-        // Another tab took the lock from us.
-        saver.drop();
-        tabState.value = 'elsewhere';
+      .catch((error: unknown) => {
+        if (held && (error as Error).name === 'AbortError') {
+          // Another tab took the lock from us.
+          saver.drop();
+          tabState.value = 'elsewhere';
+          return;
+        }
+        // Blocked site data, say: no other tab is to blame, so play on.
+        unlocked = true;
+        resolve(true);
       });
   });
 }
@@ -116,6 +137,7 @@ export async function openStore(): Promise<void> {
   const mine = await holdLock(false);
   tabState.value = mine ? 'ok' : 'elsewhere';
   profile.value = await read();
+  if (unlocked) storageNotice.value = NO_SAVE;
   setSaver((p) => saver.save(p));
 }
 
@@ -123,6 +145,7 @@ export async function takeOver(): Promise<void> {
   await holdLock(true);
   // Read again first: the other tab may have saved since we loaded.
   profile.value = await read();
+  if (unlocked) storageNotice.value = NO_SAVE;
   tabState.value = 'ok';
 }
 
@@ -138,18 +161,22 @@ export function exportSave(): void {
 }
 
 /**
- * Swaps in another save, keeping `old` to come back to. All of it is stored or none of it is, and
- * the game only changes over once it is. False if it could not be stored.
+ * Swaps in another save. For an import, `old` is what is being replaced and `keep` says whether it
+ * is the one to come back to. All of it is stored or none of it is, and the game only changes over
+ * once it is. False if it could not be stored.
  */
-async function replaceSave(next: Profile, old?: Profile): Promise<boolean> {
+async function replaceSave(
+  next: Profile,
+  imported?: { old: Profile | undefined; keep: boolean },
+): Promise<boolean> {
   await saver.flush();
-  if (db && tabState.value === 'ok') {
+  const before = imported?.keep ? imported.old : undefined;
+  if (db && !unlocked && tabState.value === 'ok') {
     try {
       const tx = db.transaction(STORE, 'readwrite');
-      if (old) {
-        await tx.store.put(old, BEFORE);
-        await tx.store.put(old, 'backup');
-      }
+      if (before) await tx.store.put(before, BEFORE);
+      if (imported?.old) await tx.store.put(imported.old, 'backup');
+      if (imported) await tx.store.put(next.game.crossings, MARK);
       await tx.store.put(next, 'profile');
       await tx.done;
       lastStored = next;
@@ -157,14 +184,15 @@ async function replaceSave(next: Profile, old?: Profile): Promise<boolean> {
       return false;
     }
   }
-  if (old) {
-    replaced = old;
-    canUndoImport.value = true;
-  }
+  if (imported) importedAt = next.game.crossings;
+  if (before) undoTo.value = before;
   profile.value = next;
-  storageNotice.value = null;
+  if (!unlocked) storageNotice.value = null;
   return true;
 }
+
+/** A crossing has been finished since the last import. */
+const playedOn = (): boolean => (profile.value?.game.crossings ?? 0) > importedAt;
 
 /** Replaces the profile with the one in the file. Returns a message if it could not. */
 export async function importSave(file: File): Promise<string | null> {
@@ -183,49 +211,60 @@ export async function importSave(file: File): Promise<string | null> {
   }
   if (readOnly) return 'Your own save is from a newer Weftward. Reload to update first.';
   const mine = profile.value;
-  const worthKeeping = mine && (mine.onboarded || mine.runs.length > 0) ? mine : undefined;
-  if (await replaceSave(result.profile, worthKeeping)) return null;
+  const old = mine && (mine.onboarded || mine.runs.length > 0) ? mine : undefined;
+  // A second import leaves the first save set aside where it is, until a crossing is finished.
+  const keep = !undoTo.value || playedOn();
+  if (await replaceSave(result.profile, { old, keep })) return null;
   const failed = 'Your browser could not store that save, so nothing has changed.';
   storageNotice.value = failed;
   return failed;
 }
 
-async function stored(key: string): Promise<Profile | null> {
-  const raw: unknown = db ? await db.get(STORE, key) : key === BEFORE ? replaced : undefined;
-  const result = readSave(raw, LEVELS);
+async function backup(): Promise<Profile | null> {
+  const result = readSave(await db?.get(STORE, 'backup'), LEVELS);
   return result.ok ? result.profile : null;
 }
 
 async function forgetReplaced(): Promise<void> {
-  replaced = undefined;
-  canUndoImport.value = false;
+  importedAt = Number.POSITIVE_INFINITY;
+  undoTo.value = null;
   await db?.delete(STORE, BEFORE);
+  await db?.delete(STORE, MARK);
 }
 
 /** The save to fall back on if this one breaks a screen: from before an import, else the last write. */
 export async function goodCopy(): Promise<Profile | null> {
-  return (await stored(BEFORE)) ?? (await stored('backup'));
+  return (playedOn() ? null : undoTo.value) ?? (await backup());
 }
 
 /** Goes back to an earlier copy, from `goodCopy` or an import. Returns a message if it could not. */
 export async function restore(copy: Profile | null): Promise<string | null> {
   if (!copy) return 'The earlier save could not be read, so nothing has changed.';
+  const forget = !playedOn();
   // The one being set aside is kept, in case it is wanted after all.
-  if (profile.value) await db?.put(STORE, profile.value, 'damaged').catch(() => {});
+  if (profile.value && !unlocked) {
+    await db?.put(STORE, profile.value, 'damaged').catch(() => {});
+  }
   if (!(await replaceSave(copy))) return 'That could not be stored, so nothing has changed.';
-  await forgetReplaced();
+  if (forget) await forgetReplaced();
   return null;
 }
 
 /** Puts back the save an import replaced. */
-export const undoImport = async (): Promise<string | null> => restore(await stored(BEFORE));
+export async function undoImport(): Promise<string | null> {
+  const failed = await restore(undoTo.value);
+  if (!failed) await forgetReplaced();
+  return failed;
+}
 
-/** Start over. The old save stays in the backup until the next write. */
+/** Start over, and leave no copy of the old save behind. */
 export function resetSave(): void {
   const next = newProfile(Date.now(), prefs());
   profile.value = next;
+  importedAt = Number.POSITIVE_INFINITY;
+  undoTo.value = null;
+  wipe = true;
   saver.save(next);
-  forgetReplaced().catch(() => {});
 }
 
 /** Ask the browser not to clear the save when space runs low. */

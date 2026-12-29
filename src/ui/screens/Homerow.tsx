@@ -5,15 +5,17 @@ import type { Profile } from '../../app/profile.ts';
 import { audio, go, profile, stage, updateProfile } from '../../app/store.ts';
 import { pickTip } from '../../content/advisor.ts';
 import { homeIsles, ISLES, type Isle, isleFor } from '../../content/isles.ts';
+import { shows } from '../../content/shows.ts';
 import { startRun } from '../../core/index.ts';
-import type { LearnerRecord, StarGate } from '../../core/types.ts';
+import type { LearnerRecord, Requirement, StarGate } from '../../core/types.ts';
+import { CHART } from '../../render/chart.ts';
 import { phaseProgress } from '../book/analysis.ts';
 import { type Finding, findings } from '../book/findings.ts';
 import { PHASE } from '../book/phase.ts';
 import { atCheck, checkAhead, checkWords } from '../components/check.ts';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
-import { knotShort } from '../components/knotwords.ts';
+import { knotCount, knotShort, oldKnots, openKnots } from '../components/knotwords.ts';
 import { Meter } from '../components/Meter.tsx';
 import { Portrait } from '../components/Portrait.tsx';
 import { gateFor, offeredIsle, waitsForRest } from '../components/play.ts';
@@ -36,22 +38,27 @@ const stateOf = (record: LearnerRecord, level: number): State =>
 
 const starsOn = (record: LearnerRecord, level: number): number => record.stars[level] ?? 0;
 
-/** The next star gate that is still ahead, whether or not it is shut yet. */
+/** The next star gate still ahead. One already reached and open is not ahead any more. */
 function nextGate(record: LearnerRecord): StarGate | null {
-  const at = PHASE.levels.findIndex((l, i) => l.needsStars > 0 && !record.passed.includes(i + 1));
-  if (at < 0) return null;
   let have = 0;
-  for (let level = 1; level <= at; level++) have += starsOn(record, level);
-  return { level: at + 1, need: PHASE.levels[at]?.needsStars ?? 0, have };
+  for (const [at, { needsStars: need }] of PHASE.levels.entries()) {
+    const level = at + 1;
+    const open = level <= record.level && have >= need;
+    if (need > 0 && !open && !record.passed.includes(level)) return { level, need, have };
+    have += starsOn(record, level);
+  }
+  return null;
 }
 
-/** What the guardian still holds on to, by name. Practice still owed says which keys. */
-function knotsLeft(p: Profile): string[] {
+/** An isle not reached yet. One travelled on from is adrift, but can be practised. */
+const unreached = (record: LearnerRecord, level: number): boolean =>
+  stateOf(record, level) === 'adrift' && level > record.level;
+
+/** What is left of this isle's knots and what has just been done, each with how far it has got. */
+function knotsHere(p: Profile, isle: number): Requirement[] {
   const run = startRun(PHASE, { record: p.learner, now: clock.now(), seed: 1 });
-  return run
-    .requirements()
-    .filter((r) => !r.met)
-    .map((r) => (r.kind === 'total' ? `${r.label}: ${knotShort(r)}` : r.label));
+  const knots = run.requirements();
+  return openKnots(knots, oldKnots(p.runs, isle, knots));
 }
 
 function progressWords(record: LearnerRecord) {
@@ -59,11 +66,38 @@ function progressWords(record: LearnerRecord) {
   return { ...at, part: Math.floor((100 * at.practice) / at.practiceNeed) };
 }
 
+function knotWords(knot: Requirement): string {
+  // Practice still owed says which keys, not how far.
+  const more = knot.met ? '' : knot.kind === 'total' ? knotShort(knot) : knotCount(knot);
+  return more ? `${knot.label}: ${more}` : knot.label;
+}
+
+/** An isle still ahead says one thing: what opens it. */
+function LockedCard({ isle, stars }: { isle: Isle; stars: boolean }) {
+  const before = isleFor(isle.level - 1);
+  const needs = PHASE.levels[isle.level - 1]?.needsStars ?? 0;
+  return (
+    <section class="panel isle-card isle-locked" aria-live="polite">
+      <p class="eyebrow">
+        Isle {isle.level} of {ISLES.length} · Not open yet
+      </p>
+      <h2>{isle.name}</h2>
+      <p>
+        It opens when you mend {before?.name}, isle {isle.level - 1}.
+      </p>
+      {stars && needs > 0 && <p>It also needs {needs} stars.</p>}
+    </section>
+  );
+}
+
 function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
   const record = p.learner;
+  const open = shows(PHASE, record);
+  if (unreached(record, isle.level)) return <LockedCard isle={isle} stars={open.stars} />;
   const state = stateOf(record, isle.level);
   const current = state === 'current';
-  const knots = current ? knotsLeft(p) : [];
+  const knots = current ? knotsHere(p, isle.level) : [];
+  const left = knots.filter((k) => !k.met);
   /** The last isle once its check is passed: what it asked on arrival is no longer the task. */
   const owing = isle.level === ISLES.length && record.checkPassed && !record.phaseDone;
   return (
@@ -79,18 +113,28 @@ function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
           <strong>{isle.guardian.name}</strong>
           <span class="muted">{state === 'home' ? 'has gone home' : isle.guardian.title}</span>
         </p>
-        <Stars count={starsOn(record, isle.level)} />
+        {open.stars && <Stars count={starsOn(record, isle.level)} />}
       </div>
-      {current && knots.length > 0 && (
+      {current && left.length === 0 && !owing && (
+        <p class="knots-left">No knot is left to untie. Finish a crossing to mend this isle.</p>
+      )}
+      {left.length > 0 && (
         <div class="knots-left">
           <h3>
-            {knots.length} {knots.length === 1 ? 'knot' : 'knots'} to untie
+            {left.length} {left.length === 1 ? 'knot' : 'knots'} to untie
           </h3>
           <ul>
-            {knots.slice(0, 3).map((k) => (
-              <li key={k}>{k}</li>
+            {left.slice(0, 3).map((k) => (
+              <li key={k.id}>{knotWords(k)}</li>
             ))}
-            {knots.length > 3 && <li class="muted">and {knots.length - 3} more</li>}
+            {left.length > 3 && <li class="muted">and {left.length - 3} more</li>}
+            {knots
+              .filter((k) => k.met)
+              .map((k) => (
+                <li key={k.id} class="done">
+                  ✓ {k.label}
+                </li>
+              ))}
           </ul>
         </div>
       )}
@@ -124,6 +168,13 @@ export function Homerow() {
     p?.learner.phaseDone ? findings(p.learner, p.runs, 1)[0] : undefined,
   );
   const [chosen, setChosen] = useState(() => useful?.level ?? (p ? offeredIsle(p.learner) : 1));
+  /** The isle on the card: the chosen one, or one still ahead that was asked about. */
+  const [shown, setShown] = useState(chosen);
+  // Said once: the crossing that was under way when the game was closed.
+  const [cutShort] = useState(() => p?.midCrossing === true);
+  useEffect(() => {
+    if (cutShort) updateProfile((now) => ({ ...now, midCrossing: false }));
+  }, [cutShort]);
   const [said, setSaid] = useState('');
   const [seen, setSeen] = useState<number | null>(null);
   // Round the check the notices do the talking: Bobbin's "no help today" may not be true.
@@ -133,6 +184,7 @@ export function Homerow() {
           trigger: 'before',
           record: p.learner,
           game: p.game,
+          quiet: !shows(PHASE, p.learner).advisor,
           now: clock.now(),
           seed: p.game.crossings + p.game.tips.length,
         })
@@ -146,8 +198,8 @@ export function Homerow() {
     if (tip)
       updateProfile((now) => ({ ...now, game: { ...now.game, tips: [...now.game.tips, tip.id] } }));
   }, [tip]);
-  // The canvas rings the isle being looked at, else the one you're set to sail for.
-  const ringed = seen ?? chosen;
+  // The canvas rings the isle being looked at, else the one on the card.
+  const ringed = seen ?? shown;
   useEffect(() => {
     stage.value?.focusIsle(ringed);
     return () => stage.value?.focusIsle(null);
@@ -156,6 +208,7 @@ export function Homerow() {
   if (!p) return null;
   const record = p.learner;
   const isle = isleFor(chosen) ?? (ISLES[0] as Isle);
+  const open = shows(PHASE, record);
   const gate = gateFor(record);
   const resting = waitsForRest(record);
   const check = checkAhead(record);
@@ -173,15 +226,11 @@ export function Homerow() {
   const pick = (level: number) => {
     const target = isleFor(level);
     if (!target) return;
-    // An isle travelled on from is still adrift, but it has been reached and can be practised.
-    const unreached = stateOf(record, level) === 'adrift' && level > record.level;
-    if (unreached || (level === record.level && (gate || resting))) {
+    setShown(level);
+    const shut = level === record.level && (gate || resting);
+    if (unreached(record, level) || shut) {
       audio.value?.ui('deny');
-      setSaid(
-        unreached
-          ? `${target.name} is still adrift. Mend the isles before it first.`
-          : `${target.name} is not open just yet.`,
-      );
+      setSaid(shut ? `${target.name} is not open just yet.` : '');
       return;
     }
     audio.value?.ui('choose');
@@ -190,17 +239,29 @@ export function Homerow() {
     document.querySelector<HTMLElement>('.go')?.focus();
   };
 
-  const looked = isleFor(seen ?? chosen) ?? isle;
+  const looked = isleFor(seen ?? shown) ?? isle;
+  const lookedWord = unreached(record, looked.level)
+    ? 'not open yet'
+    : STATE_WORD[stateOf(record, looked.level)].toLowerCase();
 
   return (
     <main class="homerow">
       <div class="hr-side">
         <header class="hr-head">
-          <h1>Homerow</h1>
-          <Dust amount={p.game.dust} />
+          <h1>
+            Homerow <small>your home isle</small>
+          </h1>
+          {open.market && <Dust amount={p.game.dust} />}
         </header>
 
-        <IsleCard p={p} isle={isle} />
+        {cutShort && (
+          <p class="notice-line">
+            Your last crossing was cut short. Your practice {open.market && 'and dust '}
+            {open.market ? 'were' : 'was'} kept, but that crossing starts again.
+          </p>
+        )}
+
+        <IsleCard p={p} isle={isleFor(shown) ?? isle} />
 
         {check && <p class="notice-line">{checkWords(check)}</p>}
         {record.phaseDone && <PhaseDone useful={useful} />}
@@ -221,12 +282,14 @@ export function Homerow() {
         </button>
 
         <section class={`panel route ${gate ? 'route-gated' : ''}`} aria-label="The ten isles">
-          <p class="route-stars">
-            <Stars count={1} of={1} />
-            {ahead
-              ? `Isle ${ahead.level} opens at ${ahead.need} stars. You have ${ahead.have}.`
-              : `${total} of ${ISLES.length * 3} stars won.`}
-          </p>
+          {open.stars && (
+            <p class="route-stars">
+              <Stars count={1} of={1} />
+              {ahead
+                ? `Isle ${ahead.level} opens at ${ahead.need} stars. You have ${ahead.have}.`
+                : `${total} of ${ISLES.length * 3} stars won.`}
+            </p>
+          )}
           {gate && <p class="route-gate">Pick any mended isle to win more. We suggest one.</p>}
           <ol class="isles">
             {ISLES.map((i) => {
@@ -238,7 +301,9 @@ export function Homerow() {
                     type="button"
                     data-nav
                     aria-pressed={chosen === i.level}
-                    aria-label={`Isle ${i.level}, ${i.name}. ${STATE_WORD[state]}. ${stars} of 3 stars.`}
+                    aria-label={`Isle ${i.level}, ${i.name}. ${STATE_WORD[state]}.${
+                      open.stars ? ` ${stars} of 3 stars.` : ''
+                    }`}
                     onClick={() => pick(i.level)}
                     onFocus={() => setSeen(i.level)}
                     onBlur={() => setSeen(null)}
@@ -248,36 +313,48 @@ export function Homerow() {
                     <span class="isle-node">
                       <span>{i.level}</span>
                     </span>
-                    <Stars count={stars} />
+                    {open.stars && <Stars count={stars} />}
                   </button>
                 </li>
               );
             })}
           </ol>
           <p class="route-said" role="status">
-            {said || `${looked.name}: ${STATE_WORD[stateOf(record, looked.level)].toLowerCase()}`}
+            {said || `${looked.name}: ${lookedWord}`}
           </p>
-          <p class="route-progress">
-            <span>
-              {progress.solid} of 9 keys solid
-              {progress.kept > 0 && `, ${progress.kept} kept`}
-            </span>
-            <span class="route-practice">
-              Practice {progress.part}%
-              <Meter have={progress.practice} need={progress.practiceNeed} />
-            </span>
-          </p>
+          {open.total && (
+            <>
+              <p class="route-progress">
+                <span>
+                  {progress.solid} of 9 keys solid
+                  {progress.kept > 0 && `, ${progress.kept} kept`}
+                </span>
+                <span class="route-practice">
+                  Practice {progress.part}%
+                  <Meter have={progress.practice} need={progress.practiceNeed} />
+                </span>
+              </p>
+              <p class="muted small">
+                Practice is every key's clean presses, out of the {PHASE.total.presses} each needs
+                to finish the last isle.
+              </p>
+            </>
+          )}
         </section>
 
         <nav class="hr-menu" aria-label="Homerow">
-          <button type="button" class="btn" data-nav onClick={() => go({ name: 'market' })}>
-            Market
-          </button>
-          <button type="button" class="btn" data-nav onClick={() => go({ name: 'book' })}>
-            Pattern Book
-          </button>
+          {open.market && (
+            <button type="button" class="btn" data-nav onClick={() => go({ name: 'market' })}>
+              Market
+            </button>
+          )}
+          {open.book && (
+            <button type="button" class="btn" data-nav onClick={() => go({ name: 'book' })}>
+              Pattern Book
+            </button>
+          )}
           <button type="button" class="btn" data-nav onClick={() => go({ name: 'almanac' })}>
-            Almanac
+            Almanac: rule book
           </button>
           <button type="button" class="btn" data-nav onClick={() => go({ name: 'settings' })}>
             Settings
@@ -286,9 +363,28 @@ export function Homerow() {
 
         {tip && (
           <p class="bobbin-line">
-            <strong>Bobbin:</strong> {tip.text}
+            <strong>Bobbin, your brass bird:</strong> {tip.text}
           </p>
         )}
+      </div>
+      {/* The isles drawn on the canvas, for the mouse. The row of numbers is the keyboard's way. */}
+      <div class="map-isles" aria-hidden="true">
+        {ISLES.map((i, at) => {
+          const [x, y] = CHART[at] ?? [0, 0];
+          return (
+            <button
+              key={i.level}
+              type="button"
+              tabIndex={-1}
+              title={i.name}
+              data-isle={i.level}
+              style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+              onClick={() => pick(i.level)}
+              onPointerEnter={() => setSeen(i.level)}
+              onPointerLeave={() => setSeen(null)}
+            />
+          );
+        })}
       </div>
       <KeyHint back={false} />
       {warning}

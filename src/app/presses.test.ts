@@ -4,6 +4,7 @@ import { TUTORIAL } from '../content/tutorial.ts';
 import { KEYS } from '../core/layout.ts';
 import { newRecord } from '../core/learner/record.ts';
 import type { LearnerRecord } from '../core/types.ts';
+import type { CharmId } from '../game/types.ts';
 import { clock } from './clock.ts';
 import { type Session, startSession } from './crossing.ts';
 import { newProfile } from './document.ts';
@@ -40,10 +41,10 @@ function press(code: string): void {
 
 const codeOf = (char: string) => KEYS[char]?.code as string;
 
-/** A first crossing, so no charms are offered, by someone who knows every key. */
+/** A crossing on an isle before charms, by someone who knows every key. */
 function open(change: Partial<LearnerRecord> = {}, tips = TUTORIAL.map((s) => s.id)): Session {
-  const learner = { ...newRecord(), level: 5, sitting: 1, lastPressAt: clock.now() - 1000 };
-  learner.stars = { 1: 2, 2: 2, 3: 2, 4: 2 };
+  const learner = { ...newRecord(), level: 2, sitting: 1, lastPressAt: clock.now() - 1000 };
+  learner.stars = { 1: 2 };
   for (const key of Object.values(learner.keys)) {
     const known = Array(20).fill(true);
     Object.assign(key, { last: known, sittingFirst: known, solid: true, judged: 40, clean: 40 });
@@ -126,28 +127,29 @@ describe('the crossing screen', () => {
     const tips = () => profile.value?.game.tips ?? [];
     home();
     const first = view.value.text;
-    expect(view.value.explained).toMatchObject({ loom: false, pull: false, knots: false });
+    expect(view.value.explained).toMatchObject({ pull: false, knots: false });
     for (const char of first) press(codeOf(char));
     vi.advanceTimersByTime(1000);
     // Between lines: the finished line stays up under the card.
     expect(view.value).toMatchObject({ phase: 'card', text: first, cursor: first.length });
-    expect(view.value.explained.loom).toBe(true);
+    expect(view.value.explained.pull).toBe(true);
 
     // Still typing, 300 ms apart.
     for (const code of ['KeyF', 'KeyJ', 'Space']) press(code);
     expect(view.value.phase).toBe('card');
-    expect(tips()).not.toContain('tut-thread');
+    expect(tips()).not.toContain('tut-pull');
 
     vi.advanceTimersByTime(700);
     press('Space');
     expect(view.value).toMatchObject({ phase: 'typing', cursor: 0, tip: null });
     expect(view.value.text).not.toBe(first);
-    expect(tips()).toContain('tut-thread');
+    expect(tips()).toContain('tut-pull');
   });
 
   it('puts a card up before the F and J prompt, which F and J do not clear', () => {
     const { view } = open({ level: 8 }, []);
     const tips = () => profile.value?.game.tips ?? [];
+    session.take(view.value.cards?.[0]?.id as CharmId);
     vi.advanceTimersByTime(700);
     home();
     expect(view.value.phase).toBe('card');
@@ -160,11 +162,17 @@ describe('the crossing screen', () => {
   });
 
   it('shows at most two cards in a crossing', () => {
-    const session = open({}, []);
+    // Three are due: quiet misses, the score, and then loose knots.
+    const session = open({ level: 8 }, ['tut-knots', 'tut-charms']);
     const { view } = session;
+    session.take(view.value.cards?.[0]?.id as CharmId);
+    vi.advanceTimersByTime(700);
+    press('Space');
     home();
-    let shown = 0;
+    // The one before the first line.
+    let shown = 1;
     for (let line = 0; line < 6 && view.value.phase !== 'ending'; line++) {
+      if (view.value.phase === 'draft') session.take(view.value.cards?.[0]?.id as CharmId);
       for (const char of view.value.text) press(codeOf(char));
       vi.advanceTimersByTime(1000);
       if (view.value.phase !== 'card') continue;
@@ -172,6 +180,6 @@ describe('the crossing screen', () => {
       session.carryOn();
     }
     expect(shown).toBe(2);
-    expect(view.value.explained).toMatchObject({ loom: true, pull: true });
+    expect(view.value.explained).toMatchObject({ pull: true });
   });
 });

@@ -5,7 +5,6 @@
 import type { Level, Phase } from '../core/config/types.ts';
 import { PAIR_RIGHT_NEEDED } from '../core/learner/record.ts';
 import type { Key } from '../core/types.ts';
-import { CLOTH_STEP } from '../game/crossing.ts';
 import { ISLES } from './isles.ts';
 
 export type Block =
@@ -97,7 +96,7 @@ function knotsAsk(phase: Phase, level: Level, paced: boolean): string {
     asks.push(`the second half is no more than ${percent(pass.fade)} in 100 worse than the first`);
   }
   if (pass.total !== undefined) last.push(`${total.presses} clean presses on every key`);
-  if (pass.sessions !== undefined) last.push(`${pass.sessions} sittings`);
+  if (pass.sessions !== undefined) last.push(`${pass.sessions} visits`);
 
   let words = sentence(listed.format(asks));
   if (pass.noticed) words += '. A crossing with 95 in 100 right counts too';
@@ -137,7 +136,6 @@ export function almanac(phase: Phase, reached: number): Entry[] {
   const numbered = phase.levels.map((level, i) => ({ level, isle: i + 1 }));
   const where = (test: (level: Level) => boolean) =>
     numbered.filter(({ level }) => test(level)).map(({ isle }) => isle);
-  const cloth = (isle: number) => Math.round((1 + CLOTH_STEP * (isle - 1)) * 10) / 10;
   const gates = numbered.filter(({ level }) => level.needsStars > 0);
   const firstGate = gates[0];
   const paced = where((l) => l.pass.pace !== undefined);
@@ -157,7 +155,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       list(
         'Pick an isle in Homerow, the home town.',
         `A crossing is usually ${fewest} to ${most} lines. Type each line as you see it.`,
-        `The first crossing of a sitting starts with ${cold} extra lines and no help.`,
+        `The first crossing of a visit starts with ${cold} extra lines and no help.`,
         'Clean letters score. Misses cost nothing.',
         'At the end, see what the isle still needs and spend your dust.',
       ),
@@ -259,23 +257,10 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ),
     ),
     entry(
-      'cross-cloth',
-      'How a crossing works',
-      'Isle cloth',
-      ['cross-pull', 'cross-best'],
-      p(
-        `Cloth on farther isles is worth more. Each isle's cloth is worth a tenth more Weave than the one before, so isle ${phase.levels.length} is worth ${cloth(phase.levels.length)} times isle 1.`,
-      ),
-      p(
-        'After a pull, the sum shows it as Isle cloth, beside anything your charms multiply by. Weave is rounded to a whole number.',
-      ),
-      p('It only changes your score. The moths do not feel it.'),
-    ),
-    entry(
       'cross-best',
       'How a crossing works',
       'Isle best',
-      ['cross-pull', 'cross-cloth'],
+      ['cross-pull'],
       p(
         'The most Weave you have made to an isle in one crossing is kept. It shows under Weave, and turns gold once you beat it.',
       ),
@@ -299,7 +284,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'Charms',
       ['market-charms', 'cross-thread'],
       p(
-        'A charm is a small rule that changes your score. From your second crossing on, you pick one of three before you start and after lines 2 and 4. A town building can add a fourth.',
+        `A charm is a small rule that changes your score. Once you reach isle ${phase.showsFrom.charms}, you pick one of three before a crossing and after lines 2 and 4. A town building can add a fourth.`,
       ),
       p(
         'Charms last until the crossing ends. They never change the words, the help or what you must show.',
@@ -330,7 +315,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         'A knot comes loose the moment you meet it, and stays loose for the rest of that crossing. When every knot is loose, finish the crossing.',
       ),
       p(
-        'A knot marked "being checked" was already met when you set out, but typing could still undo it, so it is not ticked yet.',
+        'The list shows what is left and what you have just done. A knot you did a while ago drops off it, unless a key slips.',
       ),
       p(
         'The finish looks at them all once more. If a loose knot did not hold, the results say which.',
@@ -382,7 +367,10 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['The guardian has gone', 'Every knot is untied. You move on.'],
         ['Untied', 'That knot is done.'],
         ['Still tied', 'That knot is not done yet.'],
-        ['Keep going', 'Not shown yet. Nothing is lost.'],
+        [
+          'F and J are solid, and the like',
+          'What got better. The knots under it show what is left.',
+        ],
         ['Not enough to tell yet', 'Too few presses to say either way.'],
         ['Onwards', 'You move on and take the unfinished part with you.'],
         ['Good practice', 'A replay. It moves nothing on, but can win stars.'],
@@ -410,7 +398,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
           'Solid',
           `Reached ${bars.solid} of ${bars.of}. Stays solid unless it drops to ${bars.slipped}.`,
         ],
-        ['Kept', `${bars.solid} of the first ${bars.of} again, in a later sitting`],
+        ['Kept', `${bars.solid} of the first ${bars.of} again, on a later visit`],
       ),
       p(
         `A bad patch is normal. Scoring ${bars.slipped + 3} or ${bars.slipped + 4} one day changes nothing. A key that drops to ${bars.slipped} has slipped, and gets more practice.`,
@@ -422,7 +410,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       "Why helped letters don't count",
       ['learn-states', 'start-eyes'],
       p(
-        'Help appears if you pause or miss. A new key shows the key and finger. A key you know better waits longer and shows less. The first lines of a sitting and the last isle have none.',
+        'Help appears if you pause or miss. A new key shows the key and finger. A key you know better waits longer and shows less. The first lines of a visit start with none, and help comes if you get stuck. The last isle has none at all.',
       ),
       p(
         'A letter typed with help showing counts neither way. Copying the answer does not show you know it.',
@@ -473,16 +461,16 @@ export function almanac(phase: Phase, reached: number): Entry[] {
     entry(
       'learn-sittings',
       'How learning works',
-      'Sittings, and why days matter',
+      'Visits, and why days matter',
       ['learn-states', 'q-today'],
       p(
-        `A sitting is one go at the loom. It ends after ${phase.sittingGapHours} hours without a key press. The next one starts with a few lines and no help, to see what stayed.`,
+        `A visit is one go at the loom. It ends after ${phase.sittingGapHours} hours without a key press. The next one starts with a few lines and no help, to see what stayed. If you get stuck on a letter there, help for that letter comes.`,
       ),
       p(
-        'Practice spread over days sticks better than the same amount in one lump. A key is only Kept after it holds up in a later sitting.',
+        'Practice spread over days sticks better than the same amount in one lump. A key is only Kept after it holds up on a later visit.',
       ),
       p(
-        `Isle ${phase.levels.length} is the check. It comes first thing in a new sitting, with no help. If it is not there yet, you practise and try again in a later sitting.`,
+        `Isle ${phase.levels.length} is the check. It comes first thing on a new visit, with no help at all. If it is not there yet, you practise and try again on another visit.`,
       ),
     ),
     entry(
@@ -624,7 +612,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       "Why can't I finish today?",
       ['learn-sittings', 'learn-total'],
       p(
-        `The last check asks that each key held up in a later sitting, and that you have practised in at least ${check.pass.sessions}. Something learned an hour ago may be gone tomorrow.`,
+        `The last check asks that each key held up on a later visit, and that you have practised in at least ${check.pass.sessions}. Something learned an hour ago may be gone tomorrow.`,
       ),
     ),
     entry(
@@ -691,21 +679,20 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['Homerow', 'The town you start from'],
         ['Isle', 'One step of the course, with its own guardian'],
         ['Isle best', 'The most Weave you have made to an isle in one crossing'],
-        ['Isle cloth', 'What an isle multiplies your Weave by'],
-        ['Kept', 'A solid key that held up in a later sitting'],
+        ['Kept', 'A solid key that held up on a later visit'],
         ['Knot', 'One thing an isle asks you to show'],
         ['Loose end', 'Something unfinished that comes with you'],
         ['Loose knot', 'A knot you have met. It stays loose until the crossing ends.'],
         ['Mix-up', 'Two keys you keep swapping'],
         ['Phase', 'A stage of the course. Phase 1 is the home row.'],
         ['Pull', 'The scoring moment at the end of a line'],
-        ['Sitting', `One go at the loom, ending after ${phase.sittingGapHours} quiet hours`],
         ['Solid', `${bars.solid} of the last ${bars.of}, until it drops to ${bars.slipped}`],
         ['Star', 'Up to three per isle, won by typing. Some isles open at a star total.'],
         ['Strand', 'One key, as a thread of the sky'],
         ['Tension', 'Grows with each group typed with no miss'],
         ['Thread', 'Grows with each letter typed without a miss'],
-        ['Weave', 'Thread times Tension, then any charms and isle cloth: your score'],
+        ['Weave', 'Thread times Tension, then any charms: your score'],
+        ['Visit', `One go at the loom, ending after ${phase.sittingGapHours} quiet hours`],
         ['Weftward', 'Your flying loom-shuttle'],
       ),
     ),

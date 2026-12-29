@@ -108,7 +108,7 @@ export async function pause(page: Page): Promise<void> {
 /** Pauses and leaves for Homerow, from a line or from a draft. */
 export async function leaveCrossing(page: Page): Promise<void> {
   await pause(page);
-  await choose(page, /^Leave for Homerow$/);
+  await choose(page, /^Leave for home$/);
   await page.keyboard.press('Space');
   await onScreen(page, 'homerow');
 }
@@ -234,7 +234,7 @@ export async function setOut(page: Page): Promise<void> {
     await settle();
   }
   if ((await read(page)).screen === 'results') {
-    await choose(page, /^(Next crossing|Homerow|Choose an isle)$/);
+    await choose(page, /^(Next crossing|Home|Choose an isle)$/);
     await page.waitForFunction(
       () => (window as unknown as { __weftward: State }).__weftward.screen !== 'results',
     );

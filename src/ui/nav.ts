@@ -3,7 +3,6 @@
  *
  * Put `data-nav` on anything focusable. Give an overlay `data-nav-scope`: the last scope in the
  * page wins, so what's under it can't be reached. `data-nav-first` gets focus when a scope appears.
- * A scope marked `data-nav-idle` picks nothing until F, J or an arrow: Space alone does nothing.
  */
 import { audio, back } from '../app/store.ts';
 import { createQuietGate } from './quiet.ts';
@@ -53,8 +52,27 @@ function step(by: number): void {
   audio.value?.ui('move');
 }
 
+const TABBABLE = 'button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** Tab goes round inside an open dialog, never to what is under it. */
+function trapTab(e: KeyboardEvent): void {
+  const open = document.querySelectorAll('[aria-modal="true"]');
+  const box = open[open.length - 1];
+  if (!box) return;
+  e.preventDefault();
+  const all = [...box.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (el) => el.offsetParent !== null && !el.hasAttribute('disabled'),
+  );
+  const at = all.indexOf(document.activeElement as HTMLElement);
+  const by = e.shiftKey ? -1 : 1;
+  const next = at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length;
+  all[next]?.focus();
+}
+
 function onKey(e: KeyboardEvent): void {
-  if (off || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Tab') trapTab(e);
+  if (off) return;
   // A printed character, Space included. Arrows, Enter and Esc are never part of a line.
   if (e.key.length === 1 && typed.holds(performance.now())) {
     e.preventDefault();
@@ -86,8 +104,7 @@ function onKey(e: KeyboardEvent): void {
     return;
   }
   if (el && items().includes(el)) el.click();
-  // A scope marked `data-nav-idle` picks nothing until the player moves.
-  else if (!document.querySelector('[data-nav-idle]')) focusFirst();
+  else focusFirst();
 }
 
 export function startNav(): () => void {

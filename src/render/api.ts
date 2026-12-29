@@ -17,7 +17,8 @@ export type StageScene =
       name: 'homerow';
       town: string[];
       passed: number[];
-      stars: Record<number, number>;
+      /** Null until stars mean something to the player: none are drawn. */
+      stars: Record<number, number> | null;
       level: number;
       worn: GameSave['worn'];
       /** Phase 1 is done: every patch of the sky stays woven, whatever is still adrift. */

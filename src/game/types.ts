@@ -106,10 +106,8 @@ export type GameEvent =
       type: 'pull';
       thread: number;
       tension: number;
-      /** Everything the line is multiplied by: the charms and the cloth together. */
+      /** What the charms multiply the line by. */
       times: number;
-      /** What this isle's cloth is worth, the part of `times` no charm gave. 1 on the first. */
-      cloth?: number;
       weave: number;
       fullyClean: boolean;
     }
@@ -160,7 +158,10 @@ export interface Crossing {
     after: Requirement[],
     last?: boolean,
   ): GameEvent[];
-  /** The knots as the screen shows them: one that has come loose stays loose all crossing. */
+  /**
+   * The knots as the screen shows them: one that has come loose stays loose all crossing, unless it
+   * is about a key that has really slipped.
+   */
   readonly knots: readonly Requirement[];
   /** Three charms to choose from, or null when no draft is due. */
   draft(): Charm[] | null;

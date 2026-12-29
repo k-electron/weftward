@@ -7,6 +7,7 @@ import { pickTip } from '../content/advisor.ts';
 import { isleIntro } from '../content/intro.ts';
 import { homeIsles } from '../content/isles.ts';
 import { LAST_PAGE, nextPage } from '../content/pages.ts';
+import { shows } from '../content/shows.ts';
 import { explained, type TutorialTrigger, tutorialSteps } from '../content/tutorial.ts';
 import { confusedPairs, loadPhase, metKeys, starGate, startRun, weakKeys } from '../core/index.ts';
 import { keyFromCode } from '../core/layout.ts';
@@ -21,9 +22,10 @@ import type {
   RunSummary,
 } from '../core/types.ts';
 import { createCrossing } from '../game/crossing.ts';
-import { bankCrossing, nextToBuy } from '../game/shop.ts';
+import { bankCrossing } from '../game/shop.ts';
 import type { CharmId, GameEvent } from '../game/types.ts';
 import { LEAVE_MS, LEAVE_MS_REDUCED } from '../render/api.ts';
+import { oldKnots } from '../ui/components/knotwords.ts';
 import { guardNav, holdNav, setNavEnabled } from '../ui/nav.ts';
 import { createQuietGate } from '../ui/quiet.ts';
 import { clock } from './clock.ts';
@@ -73,6 +75,9 @@ const HAND_MOVED = 'Your hand may have moved. Feel for the bumps on F and J.';
 
 const keyName = (key: Key): string => (key === ' ' ? 'space' : key.toUpperCase());
 
+/** A line with no help that still helps someone stuck. */
+const rescues = (plan: LinePlan | null): boolean => plan?.help.ifIdle?.sinceRight === true;
+
 export function startSession(practiceLevel?: number): Session {
   const first = profile.value;
   if (!first) throw new Error('No profile loaded');
@@ -88,16 +93,22 @@ export function startSession(practiceLevel?: number): Session {
   const finalIsle = phase.levels.length;
   /** The last isle's practice is being filled: its story, told over the isle before's lines. */
   const filling = run.isle !== run.level;
+  /** What the screens speak of yet, going by how far the learner had got on setting out. */
+  const known = shows(phase, first.learner);
+  /** Coming back to an isle already left: the only time its best is worth showing. */
+  const best = first.learner.passed.includes(run.isle) ? (first.game.isleBest?.[run.isle] ?? 0) : 0;
   const crossing = createCrossing({
     level: run.isle,
     seed,
+    // Dealt from the save, so a reload at the cards shows the same ones.
+    draftSeed: first.createdAt + first.game.crossings * 1000 + run.isle,
     charmsKnown: first.game.charmsKnown,
     town: first.game.town,
     keysInPlay: metKeys(phase, run.level),
     weakestKey: weakKeys(first.learner)[0] ?? null,
     finalIsle: run.isle === finalIsle,
     practice: run.mode === 'practice' && !filling,
-    best: first.game.isleBest?.[run.isle] ?? 0,
+    best,
     lastOpening: first.game.lastOpening ?? [],
   });
 
@@ -113,6 +124,8 @@ export function startSession(practiceLevel?: number): Session {
   let shift = 0;
   let lastT: number | null = null;
   let pausedAt = 0;
+  /** When the last right letter went in, or the line began: a rescue counts from here. */
+  let rightAt = 0;
   let pulls = 0;
   let idle: ReturnType<typeof setTimeout> | undefined;
   let beat: ReturnType<typeof setTimeout> | undefined;
@@ -134,14 +147,6 @@ export function startSession(practiceLevel?: number): Session {
   /** The pairs the lines are built from just now, the same ones the engine picks. */
   const drilling = () =>
     drillsMixups ? confusedPairs(run.record()).slice(0, phase.mixupPairs) : [];
-  /** Met before a key is pressed, and able to go wrong again before the finish. */
-  const checking = new Set(
-    requirementsBefore
-      .filter((r) => r.met && !['runs', 'total', 'sessions'].includes(r.kind))
-      // A move that has been tried stays tried.
-      .filter((r) => r.id !== 'moves:tried')
-      .map((r) => r.id),
-  );
   const intro = first.runs.some((r) => r.level === run.isle) ? null : isleIntro(phase, run.isle);
 
   const view = signal<CrossingView>({
@@ -157,19 +162,20 @@ export function startSession(practiceLevel?: number): Session {
     missed: new Set(),
     wrongs: 0,
     cold: plan?.cold ?? false,
+    rescue: rescues(plan),
     help: [],
     message: null,
     thread: 0,
     tension: 1,
     weave: 0,
-    best: first.game.isleBest?.[run.isle] ?? 0,
+    best,
     dust: 0,
     pull: null,
     woven: 0,
     charms: [],
     knots: requirementsBefore,
     loosened: new Set(),
-    checking,
+    old: oldKnots(first.runs, run.isle, requirementsBefore),
     drilling: drilling(),
     leaving: false,
     cards: null,
@@ -241,6 +247,7 @@ export function startSession(practiceLevel?: number): Session {
       record: run.record(),
       isle: run.level,
       game: p.game,
+      quiet: !known.advisor,
       ...(line ? { line } : {}),
       now: clock.now(),
       seed: seed + view.value.woven,
@@ -290,11 +297,12 @@ export function startSession(practiceLevel?: number): Session {
     clearTimeout(idle);
     const wait = help.ifIdle;
     if (!wait || view.value.phase !== 'typing' || waiting) return;
+    const gone = wait.sinceRight ? performance.now() - rightAt : 0;
     idle = setTimeout(() => {
       const now: HelpCue[] = [...help.now.filter((c) => c.key !== wait.cue.key), wait.cue];
       help = { now, ifIdle: null };
       set({ help: now });
-    }, wait.afterMs);
+    }, wait.afterMs - gone);
   }
 
   // ---------------------------------------------------------------- the flow of lines
@@ -317,6 +325,7 @@ export function startSession(practiceLevel?: number): Session {
     if (!plan) return;
     clearTimeout(beat);
     waiting = false;
+    rightAt = performance.now();
     requirementsBefore = run.requirements();
     emit(crossing.lineStart(plan.parts, plan.text));
     soundBeat();
@@ -342,6 +351,7 @@ export function startSession(practiceLevel?: number): Session {
       missed: new Set(),
       wrongs: 0,
       cold: plan?.cold ?? false,
+      rescue: rescues(plan),
       drilling: drilling(),
       help: [],
       tip: null,
@@ -351,15 +361,15 @@ export function startSession(practiceLevel?: number): Session {
   }
 
   function offerDraft(): boolean {
-    // The first crossing is for the typing and the pull. Charms arrive with the second.
-    if (firstEver) return false;
+    // Charms are a new idea of their own, so they wait for a later isle.
+    if (!known.charms) return false;
     const dealt = crossing.draft();
     if (!dealt) return false;
     setNavEnabled(true);
     guardNav(600);
     clearTimeout(idle);
     set({ phase: 'draft', cards: dealt, rerolls: crossing.rerolls });
-    teach('before-crossing2');
+    teach('first-draft');
     return true;
   }
 
@@ -369,14 +379,13 @@ export function startSession(practiceLevel?: number): Session {
    */
   function lesson(): boolean {
     if (!plan) return false;
-    const { explained: known, pull, mode, loosened, checking: unsure, best } = view.value;
-    const knotsShow = known.knots && mode === 'level' && loosened.size + unsure.size > 0;
+    const { explained: told, mode, loosened } = view.value;
+    // The list shows the tick by itself; the why can wait until there is less that is new.
+    const knotsShow = known.flavour && told.knots && mode === 'level' && loosened.size > 0;
     return (
       (plan.index >= 1 && teach('crossing1-line2')) ||
-      (plan.index >= 2 && teach('crossing1-line3')) ||
-      (known.pull && (pull?.cloth ?? 1) > 1 && teach('cloth')) ||
       (knotsShow && teach('loose-knots')) ||
-      (known.pull && best > 0 && teach('isle-best'))
+      (told.pull && best > 0 && teach('isle-best'))
     );
   }
 
@@ -425,6 +434,8 @@ export function startSession(practiceLevel?: number): Session {
     banked = crossing.dust;
     updateProfile((p) => ({
       ...p,
+      // Read at Homerow if the tab is closed before the crossing is banked.
+      midCrossing: true,
       learner: run.record(),
       game: {
         ...p.game,
@@ -434,14 +445,13 @@ export function startSession(practiceLevel?: number): Session {
     }));
 
     if (pulled) {
-      const { thread, tension, times, weave, cloth = 1 } = pulled;
+      const { thread, tension, times, weave } = pulled;
       pulls += 1;
       set({
         pull: {
           thread,
           tension,
           times,
-          cloth,
           weave,
           id: pulls,
           tier: weave >= 150 ? 3 : weave >= 60 ? 2 : 1,
@@ -455,8 +465,6 @@ export function startSession(practiceLevel?: number): Session {
       dust: crossing.dust,
       knots: crossing.knots,
       loosened: new Set(knots.map((k) => k.id)),
-      // Every knot holding settles the ones that were being checked.
-      ...(allLoose ? { checking: new Set<string>() } : {}),
       help: [],
       message: null,
       tip: null,
@@ -492,6 +500,7 @@ export function startSession(practiceLevel?: number): Session {
     const expected = text[cursor] as Key;
     const key = keyFromCode(code);
     const reply = run.press({ key, t, helped: help.now.some((c) => c.key === expected) });
+    if (reply.live === 'right') rightAt = performance.now();
     const events = crossing.press(reply, expected, key);
     emit(events, reply.sound);
 
@@ -561,7 +570,7 @@ export function startSession(practiceLevel?: number): Session {
   function toLastIsle(before: LearnerRecord): void {
     const owed = startRun(phase, { record: before, now: clock.now(), seed }).requirements();
     const knots = owed.map((r) => ({ ...r, met: true, missing: [] }));
-    set({ level: finalIsle, mode: 'level', gate: null, knots, checking: new Set() });
+    set({ level: finalIsle, mode: 'level', gate: null, knots, old: new Set() });
     const worn = profile.value?.game.worn ?? opening.game.worn;
     stage.value?.setScene({
       name: 'crossing',
@@ -584,7 +593,6 @@ export function startSession(practiceLevel?: number): Session {
       set({
         dust: crossing.dust,
         leaving: true,
-        checking: new Set(),
         bark: null,
         announce: `${view.value.announce} The guardian moth leaves.`,
       });
@@ -617,6 +625,7 @@ export function startSession(practiceLevel?: number): Session {
           };
       return {
         ...now,
+        midCrossing: false,
         learner: record,
         game: found.length ? { ...game, pages: [...game.pages, ...found] } : game,
         runs: summary.lines.length ? [...now.runs, log] : now.runs,
@@ -636,7 +645,6 @@ export function startSession(practiceLevel?: number): Session {
         newIsleBest,
         retied,
         guardianLeft: departing,
-        nextToBuy: nextToBuy(profile.value?.game ?? p.game, record.passed),
       };
     }
     return summary;
@@ -676,6 +684,7 @@ export function startSession(practiceLevel?: number): Session {
   function resume(): void {
     if (view.value.phase !== 'paused') return;
     shift += performance.now() - pausedAt;
+    rightAt += performance.now() - pausedAt;
     set({ phase: resumeTo });
     setNavEnabled(resumeTo === 'draft');
     if (resumeTo === 'card') cardGate.close(performance.now());

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Profile } from '../../app/profile.ts';
 import { audio, go, profile } from '../../app/store.ts';
 import { isleFor } from '../../content/isles.ts';
+import { shows } from '../../content/shows.ts';
 import { strandFor } from '../../content/strands.ts';
 import { HOME, LEFT, RIGHT } from '../../core/layout.ts';
 import type { Key, LearnerRecord } from '../../core/types.ts';
@@ -38,7 +39,7 @@ import {
   hasEvidence,
   judgedPresses,
 } from '../book/findings.ts';
-import { introLevel, SKILL_LEVEL } from '../book/phase.ts';
+import { introLevel, PHASE, SKILL_LEVEL } from '../book/phase.ts';
 import { MarkShape } from '../components/MarkShape.tsx';
 import { Meter } from '../components/Meter.tsx';
 import { ReadingPage } from '../components/ReadingPage.tsx';
@@ -95,7 +96,7 @@ function Next({ record, list, start }: { record: LearnerRecord; list: Finding[];
           data-nav
           onClick={() => go({ name: 'homerow' })}
         >
-          Back to Homerow
+          Back home
         </button>
       </div>
     );
@@ -175,14 +176,18 @@ function KeyDetail({ p, keyId }: { p: Profile; keyId: Key }) {
                 <dd>{timeWords(p.learner, keyId)}</dd>
               </>
             )}
-            <dt>Clean presses</dt>
-            <dd>
-              {stat.total} of {BARS.total}
-              <Meter have={stat.total} need={BARS.total} />
-            </dd>
+            {shows(PHASE, p.learner).total && (
+              <>
+                <dt>Clean presses</dt>
+                <dd>
+                  {stat.total} of {BARS.total}
+                  <Meter have={stat.total} need={BARS.total} />
+                </dd>
+              </>
+            )}
           </dl>
           <div>
-            <h4>Right first time, sitting by sitting</h4>
+            <h4>Right first time, visit by visit</h4>
             <KeyTrend runs={p.runs} keyId={keyId} />
           </div>
         </>
@@ -197,6 +202,7 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
   const [asTable, setAsTable] = useState(false);
   const stats = [...HOME, ' '].map((k) => keyStat(p.learner, k));
   const wobbly = roughKeys(p.learner).map((r) => keyName(r.key));
+  const { total } = shows(PHASE, p.learner);
 
   const cap = (key: Key) => {
     const s = keyStat(p.learner, key);
@@ -218,8 +224,12 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
         <span class="cap-letter">{name}</span>
         <MarkShape mark={s.mark} />
         <span class="cap-score">{s.of ? `${s.right} of ${s.of}` : 'not yet'}</span>
-        <span class="sr-only">{s.total} clean presses</span>
-        <Meter have={s.total} need={BARS.total} />
+        {total && (
+          <>
+            <span class="sr-only">{s.total} clean presses</span>
+            <Meter have={s.total} need={BARS.total} />
+          </>
+        )}
       </button>
     );
   };
@@ -236,18 +246,24 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
             <h2 class="section-title">Your home row</h2>
             <p class="muted">
               Choose a key to look closer. The numbers say how many of its last {BARS.of} presses
-              were right first time. The bar fills towards {BARS.total} clean ones.
+              were right first time.
+              {total && ` The bar fills towards ${BARS.total} clean ones.`}
             </p>
           </header>
           <div>
             {asTable ? (
               <DataTable
-                head={['Key', 'State', `Right of last ${BARS.of}`, 'Clean presses']}
+                head={[
+                  'Key',
+                  'State',
+                  `Right of last ${BARS.of}`,
+                  ...(total ? ['Clean presses'] : []),
+                ]}
                 rows={stats.map((s) => [
                   keyName(s.key),
                   MARK_LABEL[s.mark],
                   s.of ? `${s.right} of ${s.of}` : 'not yet',
-                  s.total,
+                  ...(total ? [s.total] : []),
                 ])}
               />
             ) : (
@@ -271,7 +287,7 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
           )}
           <p class="muted small">
             Solid is {BARS.solid} of the last {BARS.of}, and a solid key stays solid until it drops
-            to {BARS.slipped}. Kept means it held up in a later sitting.
+            to {BARS.slipped}. Kept means it held up on a later visit.
           </p>
           <div class="chart-tools">
             <button
@@ -342,15 +358,8 @@ export function Book() {
       {tab === 'time' && (
         <>
           <CleanChart runs={runs} />
-          {paceOpen(learner) ? (
-            <PaceChart points={paceSeries(runs)} />
-          ) : (
-            <p class="panel quiet-note">
-              Pace is not shown yet. Clean letters come first, and pace joins at{' '}
-              {isleFor(SKILL_LEVEL.pace)?.name}, isle {SKILL_LEVEL.pace}.
-            </p>
-          )}
-          <PracticeChart record={learner} />
+          {paceOpen(learner) && <PaceChart points={paceSeries(runs)} />}
+          {shows(PHASE, learner).total && <PracticeChart record={learner} />}
         </>
       )}
       {tab === 'hands' && (

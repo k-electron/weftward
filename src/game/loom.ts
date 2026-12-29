@@ -1,8 +1,6 @@
 /**
  * Thread x Tension. One line at a time: what each press earns, which charms fire, and the pull.
  * It only listens to the core's verdicts and never judges a press itself.
- * The line's cloth is worth a little more on farther isles: that is in the Weave, not in what the
- * pull does to the moths.
  */
 import type { Key, LinePart, LineScore, PressReply } from '../core/types.ts';
 import { charmById } from './charms.ts';
@@ -25,8 +23,6 @@ export interface LoomPress {
 export interface LoomPull {
   events: GameEvent[];
   weave: number;
-  /** The same before the isle's cloth is counted: what the pull throws at the moths. */
-  damage: number;
   /** What this line's dust is multiplied by. */
   dustTimes: number;
 }
@@ -51,7 +47,7 @@ function layOut(parts: LinePart[]): Group[] {
   });
 }
 
-export function createLoom(weakestKey: Key | null, cloth = 1): Loom {
+export function createLoom(weakestKey: Key | null): Loom {
   const state: LoomState = {
     thread: 0,
     tension: 1,
@@ -222,21 +218,19 @@ export function createLoom(weakestKey: Key | null, cloth = 1): Loom {
       const ctx = context({ score });
       fire('line', ctx, events);
       const dustTimes = fire('dust', ctx, events).reduce((n, e) => n * (e.dustTimes ?? 1), 1);
-      const damage = Math.round(state.thread * state.tension * times);
-      const weave = Math.round(state.thread * state.tension * times * cloth);
+      const weave = Math.round(state.thread * state.tension * times);
       events.push({
         type: 'pull',
         thread: state.thread,
         tension: state.tension,
-        times: times * cloth,
-        cloth,
+        times,
         weave,
         fullyClean: missed.size === 0,
       });
       state.weave += weave;
       state.bestLine = Math.max(state.bestLine, weave);
       state.line += 1;
-      return { events, weave, damage, dustTimes };
+      return { events, weave, dustTimes };
     },
 
     swarm() {

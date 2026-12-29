@@ -230,8 +230,11 @@ export interface LinePlan {
 export interface HelpDirective {
   /** Show these now. Empty = show nothing. Two cues = a confused pair side by side. */
   now: HelpCue[];
-  /** If nothing is pressed for this long, show `cue`. */
-  ifIdle: { afterMs: number; cue: HelpCue } | null;
+  /**
+   * If nothing is pressed for this long, show `cue`. With `sinceRight`, the time counts from the
+   * last right letter instead, or from the start of the line: wrong presses don't restart it.
+   */
+  ifIdle: { afterMs: number; cue: HelpCue; sinceRight?: boolean } | null;
 }
 
 export interface PressReply extends LiveResult {

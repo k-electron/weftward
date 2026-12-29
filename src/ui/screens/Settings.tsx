@@ -1,7 +1,8 @@
 import { useRef, useState } from 'preact/hooks';
-import type { Settings } from '../../app/profile.ts';
-import { canUndoImport, exportSave, importSave, resetSave, undoImport } from '../../app/storage.ts';
+import type { Profile, Settings } from '../../app/profile.ts';
+import { exportSave, importSave, resetSave, undoImport, undoTo } from '../../app/storage.ts';
 import { audio, go, profile, updateProfile } from '../../app/store.ts';
+import { isleFor } from '../../content/isles.ts';
 import { SKILL_LEVEL } from '../book/phase.ts';
 import { Dialog } from '../components/Dialog.tsx';
 import { ReadingPage } from '../components/ReadingPage.tsx';
@@ -116,11 +117,22 @@ const CREDITS: readonly [string, string, string][] = [
   ['Grenze Gotisch', 'SIL Open Font License 1.1', 'https://github.com/Omnibus-Type/Grenze-Gotisch'],
 ];
 
+/** Enough about the save from before an import to know it by. */
+function describe({ learner, game }: Profile): string {
+  const isle = isleFor(learner.level)?.name ?? `isle ${learner.level}`;
+  const crossings = `${game.crossings} ${game.crossings === 1 ? 'crossing' : 'crossings'}`;
+  const date = new Date(learner.lastPressAt).toLocaleDateString('en-GB', { dateStyle: 'long' });
+  const when = learner.lastPressAt ? `, last played ${date}` : '';
+  return `your save from before importing (${isle}, ${crossings}${when})`;
+}
+
 export function SettingsScreen() {
   const [erasing, setErasing] = useState(false);
   const [undoing, setUndoing] = useState(false);
   const [said, setSaid] = useState('');
   const file = useRef<HTMLInputElement>(null);
+  const importing = useRef<HTMLButtonElement>(null);
+  const before = undoTo.value;
   useQuietScene();
   useScreenFocus();
 
@@ -157,12 +169,15 @@ export function SettingsScreen() {
           {volume('All sound', 'master')}
           {volume('Music', 'music')}
           {volume('Effects', 'sfx')}
-          <Toggle
-            name={`Soft beat at isle ${SKILL_LEVEL.beat}`}
-            note="A quiet tick on that isle"
-            on={s.softBeat !== false}
-            onChange={(v) => set('softBeat', v)}
-          />
+          {/* Nothing about a beat before the learner gets to the isle that has one. */}
+          {p.learner.level >= SKILL_LEVEL.beat && (
+            <Toggle
+              name={`Soft beat at isle ${SKILL_LEVEL.beat}`}
+              note="A quiet tick on that isle"
+              on={s.softBeat !== false}
+              onChange={(v) => set('softBeat', v)}
+            />
+          )}
           <h2 class="heading">Movement</h2>
           <Stepper
             name="Screen shake"
@@ -246,7 +261,13 @@ export function SettingsScreen() {
             >
               Export my save
             </button>
-            <button type="button" class="btn" data-nav onClick={() => file.current?.click()}>
+            <button
+              ref={importing}
+              type="button"
+              class="btn"
+              data-nav
+              onClick={() => file.current?.click()}
+            >
               Import a save
             </button>
             <input
@@ -261,7 +282,7 @@ export function SettingsScreen() {
                 setSaid((await importSave(picked)) ?? 'Imported your save.');
               }}
             />
-            {canUndoImport.value && (
+            {before && (
               <button type="button" class="btn" data-nav onClick={() => setUndoing(true)}>
                 Undo import
               </button>
@@ -270,6 +291,7 @@ export function SettingsScreen() {
               Erase everything
             </button>
           </div>
+          {before && <p class="muted">Undo import goes back to {describe(before)}.</p>}
           <p class="said" role="status">
             {said}
           </p>
@@ -308,8 +330,8 @@ export function SettingsScreen() {
       {undoing && (
         <Dialog title="Undo the import?">
           <p>
-            You go back to the save you had before. Anything you have done since the import will be
-            gone.
+            You go back to {before ? describe(before) : 'the save you had before'}. Anything you
+            have done since the import will be gone.
           </p>
           <div class="row">
             <button
@@ -327,8 +349,11 @@ export function SettingsScreen() {
               class="btn"
               data-nav
               onClick={async () => {
-                setSaid((await undoImport()) ?? 'Your old save is back.');
+                const failed = await undoImport();
+                setSaid(failed ?? 'Your old save is back.');
                 setUndoing(false);
+                // The Undo button has gone, so the keyboard would be nowhere.
+                if (!failed) setTimeout(() => importing.current?.focus());
               }}
             >
               Undo import

@@ -301,35 +301,6 @@ export function wear(save: GameSave, id: string): GameSave {
   return { ...save, worn: { ...save.worn, [finish.slot]: id } };
 }
 
-export interface NextBuy {
-  id: string;
-  name: string;
-  shelf: 'charms' | 'town' | 'shipyard';
-  cost: number;
-  /** Dust still wanted. 0 = it can be bought now. */
-  short: number;
-}
-
-/** The cheapest thing on any shelf that isn't owned or waiting for an isle, or null. */
-export function nextToBuy(save: GameSave, passed: readonly number[]): NextBuy | null {
-  const shelves = [
-    ['charms', CHARMS],
-    ['town', TOWN],
-    ['shipyard', FINISHES],
-  ] as const;
-  const open = shelves
-    .flatMap(([shelf, list]) =>
-      list.map(({ id, name, cost, ...rest }) => ({ id, name, cost, shelf, ...rest })),
-    )
-    .filter((item) => !owns(save, item.id) && item.cost > 0)
-    .filter((item) => !('afterLevel' in item) || passed.includes(item.afterLevel as number))
-    .sort((a, b) => a.cost - b.cost);
-  const [next] = open;
-  if (!next) return null;
-  const { id, name, shelf, cost } = next;
-  return { id, name, shelf, cost, short: Math.max(0, cost - save.dust) };
-}
-
 /** Isle bests out of a stored save, leaving out whatever doesn't read. For `app/document.ts`. */
 export function readIsleBest(stored: unknown): Record<number, number> {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {};

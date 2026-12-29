@@ -300,6 +300,7 @@ export function readSave(raw: unknown, levels: number): ReadResult {
       version: PROFILE_VERSION,
       createdAt: num(doc.createdAt, 0, 0, MAX_DATE),
       onboarded: doc.onboarded === true,
+      ...(doc.midCrossing === true ? { midCrossing: true } : {}),
       learner: learnerRecord(learner, level, levels),
       game: gameSave(game),
       settings: settings(doc.settings),

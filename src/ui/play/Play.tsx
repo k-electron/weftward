@@ -5,14 +5,18 @@ import { profile, stage } from '../../app/store.ts';
 import type { CrossingView, Note } from '../../app/view.ts';
 import type { Intro } from '../../content/intro.ts';
 import { isleFor } from '../../content/isles.ts';
+import { shows } from '../../content/shows.ts';
 import type { HelpCue, Key } from '../../core/types.ts';
+import { PHASE } from '../book/phase.ts';
 import { pairNames } from '../components/knotwords.ts';
+import { notices } from '../components/notices.ts';
 import { Almanac } from '../screens/Almanac.tsx';
 import { Draft } from './Draft.tsx';
 import { Hands } from './Hands.tsx';
 import { Charms, Knots, Score, Stitches } from './Hud.tsx';
 import { cueCaption, type HelpView, helpView } from './helpView.ts';
 import { TypingLine } from './TypingLine.tsx';
+import { Voice } from './Voice.tsx';
 
 const FIND_HOME: HelpCue[] = [
   { key: 'f', show: 'finger and key' },
@@ -74,16 +78,15 @@ function Lesson({ tip, onDone }: { tip: Note; onDone: () => void }) {
 function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
   /** Leaving takes a second press. */
   const [sure, setSure] = useState(false);
-  // Nothing is picked until F, J or an arrow, so someone still typing can't choose by accident.
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.focus(), []);
+  // "Keep going" is picked from the start, so Space does what the legend says. Someone still typing
+  // the line is held off by the quiet gate, and at worst goes back to it.
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  const up = notices();
   return (
     <div
-      ref={box}
       class="overlay"
       data-nav-scope
-      data-nav-idle
-      tabIndex={-1}
       role="dialog"
       aria-modal="true"
       aria-labelledby="pause-title"
@@ -92,13 +95,40 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
         <h2 id="pause-title" class="heading">
           Paused. Typing is off.
         </h2>
-        <p class="muted">The sky will wait.</p>
-        <button type="button" class="btn" data-nav data-nav-back onClick={() => run.resume()}>
+        <p class="muted pause-wait">The sky will wait.</p>
+        <button
+          ref={first}
+          type="button"
+          class="btn"
+          data-nav
+          data-nav-first
+          data-nav-back
+          onClick={() => run.resume()}
+        >
           Keep going
         </button>
         <button type="button" class="btn" data-nav onClick={onAlmanac}>
-          Open the almanac
+          Open the rule book
         </button>
+        {up.length > 0 && (
+          <button
+            type="button"
+            class="btn"
+            data-nav
+            onClick={(e) => {
+              // This button goes with them.
+              e.currentTarget.parentElement?.querySelector<HTMLElement>('[data-nav-back]')?.focus();
+              for (const n of up) n.close();
+            }}
+          >
+            {up.length > 1 ? 'Close the messages' : 'Close the message'}
+          </button>
+        )}
+        {up.some((n) => n.id === 'picture') && (
+          <button type="button" class="btn" data-nav onClick={() => location.reload()}>
+            Reload, and start this crossing again
+          </button>
+        )}
         <button
           type="button"
           class={sure ? 'btn is-armed' : 'btn'}
@@ -106,10 +136,10 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
           onClick={() => (sure ? run.leave() : setSure(true))}
           onBlur={() => setSure(false)}
         >
-          {sure ? 'Press again to leave' : 'Leave for Homerow'}
+          {sure ? 'Press again to leave' : 'Leave for home'}
         </button>
         <p class="muted small">Leaving keeps your practice, but nothing moves on.</p>
-        <p class="muted small">
+        <p class="muted small pause-keys">
           <kbd>F</kbd> <kbd>J</kbd> move &ensp; <kbd>Space</kbd> choose &ensp; <kbd>Esc</kbd> keep
           going
         </p>
@@ -155,6 +185,9 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
   const ready = v.phase === 'ready';
   const drafting = v.phase === 'draft';
   const known = v.explained;
+  // Dust is shown once there is a market to spend it at.
+  const open = profile.value ? shows(PHASE, profile.value.learner) : null;
+  const market = open?.market ?? false;
   // Before the first line, a card has the screen to itself.
   const lineUp = !ready && !drafting && !(v.phase === 'card' && v.woven === 0 && v.cursor === 0);
 
@@ -175,7 +208,7 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
             title={isle ? `${isle.guardian.name}'s knots` : 'Knots'}
             knots={v.knots}
             loosened={v.loosened}
-            checking={v.checking}
+            old={v.old}
             practice={v.mode === 'practice'}
             gate={v.gate}
             ending={v.phase === 'ending'}
@@ -192,14 +225,18 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
           <dt>Weave</dt>
           <dd>{v.weave.toLocaleString('en-GB')}</dd>
           {known.best && v.best > 0 && <Best best={v.best} weave={v.weave} />}
-          <dt>Dust</dt>
-          <dd>{v.dust.toLocaleString('en-GB')}</dd>
+          {market && (
+            <>
+              <dt>Dust</dt>
+              <dd class="purse-dust">{v.dust.toLocaleString('en-GB')}</dd>
+            </>
+          )}
         </dl>
       )}
 
       {lineUp && (
         <>
-          {known.loom && <Score view={v} />}
+          {known.pull && <Score view={v} />}
           <p class="message" role="status">
             {v.message}
           </p>
@@ -212,7 +249,13 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
             wrongs={v.wrongs}
           />
           <Help cues={v.help} wanted={v.text[v.cursor] ?? ''} />
-          {v.cold && !v.tip && <p class="cold-note">First lines: no help, to see what stayed</p>}
+          {/* It stands where help would, so it makes way for a rescue. */}
+          {v.cold && !v.tip && v.help.length === 0 && (
+            <p class="cold-note">
+              First lines: no help, to see what stayed.
+              {v.rescue && ' If you get stuck, help comes.'}
+            </p>
+          )}
         </>
       )}
       {ready && <Ready homed={v.homed} intro={v.intro} />}
@@ -220,14 +263,21 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
       {v.tip && !drafting && <Lesson tip={v.tip} onDone={run.carryOn} />}
       {!v.tip && v.bark && v.cursor === 0 && !drafting && (
         <aside class="panel corner bark">
-          <h3>Bobbin</h3>
+          <h3>Bobbin, your brass bird</h3>
           <p>{v.bark}</p>
         </aside>
       )}
       {v.phase !== 'ending' && (
-        <p class="pause-hint">
+        // Out of the keyboard's way, which has Esc: a click must not leave focus to catch a space.
+        <button
+          type="button"
+          class="pause-hint"
+          tabIndex={-1}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={run.pause}
+        >
           <kbd>Esc</kbd> pause
-        </p>
+        </button>
       )}
 
       {drafting && v.cards && (
@@ -235,6 +285,7 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
           cards={v.cards}
           rerolls={v.rerolls}
           tip={v.tip}
+          plain={!open?.flavour}
           onTake={run.take}
           onReroll={run.reroll}
           onPause={run.pause}
@@ -242,6 +293,7 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
       )}
       {v.phase === 'paused' && <Pause run={run} onAlmanac={openAlmanac} />}
 
+      <Voice view={v} lineUp={lineUp} />
       <p class="sr-only" aria-live="polite">
         {v.announce}
       </p>
@@ -252,7 +304,13 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
     <>
       {crossing}
       {reading && (
-        <div class="reading-over" data-nav-scope>
+        <div
+          class="reading-over"
+          data-nav-scope
+          role="dialog"
+          aria-modal="true"
+          aria-label="Almanac"
+        >
           <Almanac onClose={() => setReading(false)} />
         </div>
       )}

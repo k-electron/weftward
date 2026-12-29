@@ -26,9 +26,12 @@ export function Title() {
         >
           {p.onboarded ? 'Continue' : 'Begin'}
         </button>
-        <button type="button" class="btn" data-nav onClick={() => go({ name: 'almanac' })}>
-          Almanac
-        </button>
+        {/* A newcomer has nothing to look up yet. */}
+        {p.onboarded && (
+          <button type="button" class="btn" data-nav onClick={() => go({ name: 'almanac' })}>
+            Almanac: rule book
+          </button>
+        )}
         <button type="button" class="btn" data-nav onClick={() => go({ name: 'settings' })}>
           Settings
         </button>

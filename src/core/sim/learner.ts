@@ -127,6 +127,8 @@ export function createTypist(kind: Kind, seed: number): Typist {
     let cursor = 0;
     let at = 0;
     let lost = false;
+    /** Milliseconds since the last right letter. */
+    let stalled = 0;
     for (;;) {
       if (at >= text.length || (lost && rng.next() < kind.notices)) lost = false;
       if (!lost) at = cursor;
@@ -138,9 +140,10 @@ export function createTypist(kind: Kind, seed: number): Typist {
       const wait = pause(asked);
       t += wait;
       const waiting = text.charAt(cursor);
+      stalled += wait;
       const helped =
         help.now.some((cue) => cue.key === waiting) ||
-        (help.ifIdle !== null && wait > help.ifIdle.afterMs);
+        (help.ifIdle !== null && (help.ifIdle.sinceRight ? stalled : wait) > help.ifIdle.afterMs);
       // A swap makes the right key less likely until the two have been told apart enough.
       let chance = accuracy(asked);
       for (const [pair, rate] of swaps) if (pair.includes(asked)) chance -= rate;
@@ -158,6 +161,7 @@ export function createTypist(kind: Kind, seed: number): Typist {
       }
       if (reply.lineDone) return reply;
       help = reply.help;
+      if (reply.live === 'right') stalled = 0;
       cursor = reply.cursor;
       if (reply.steppedBackTo !== null) lost = false;
       else if (right) at++;

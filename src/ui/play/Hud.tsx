@@ -1,7 +1,7 @@
-/** Thread x Tension, the charms held, line stitches, dust and the guardian's knots. */
+/** Thread x Tension, the charms held, line stitches and the guardian's knots. */
 import type { CrossingView, Pull } from '../../app/view.ts';
 import type { Requirement, StarGate } from '../../core/types.ts';
-import { knotCount, knotShort } from '../components/knotwords.ts';
+import { knotCount, knotShort, openKnots } from '../components/knotwords.ts';
 import { RarityMark } from './Rarity.tsx';
 
 export function Score({ view }: { view: CrossingView }) {
@@ -27,8 +27,7 @@ export function Score({ view }: { view: CrossingView }) {
       {pull && (
         <>
           {/* Whatever else multiplied the line is in the sum, so the sum is always right. */}
-          <Factor times={pull.times / pull.cloth} name="Charms" />
-          <Factor times={pull.cloth} name="Isle cloth" />
+          <Factor times={pull.times} name="Charms" />
           {/* One piece, so a narrow window never splits "=" from its answer. */}
           <div class="score-total">
             <span class="score-op">=</span>
@@ -88,21 +87,12 @@ export function Stitches({ woven }: { woven: number }) {
   );
 }
 
-interface KnotProps {
-  r: Requirement;
-  fresh: boolean;
-  checking: boolean;
-}
-
-function Knot({ r, fresh, checking }: KnotProps) {
+function Knot({ r, fresh }: { r: Requirement; fresh: boolean }) {
   const part = r.need > 0 ? Math.max(0, Math.min(1, r.have / r.need)) : 0;
-  const state = checking ? 'checking' : r.met ? 'met' : '';
   return (
-    <li class={`${state} ${fresh ? 'fresh' : ''}`}>
+    <li class={`${r.met ? 'met' : ''} ${fresh ? 'fresh' : ''}`}>
       <svg viewBox="0 0 20 20" aria-hidden="true">
-        {checking ? (
-          <circle cx="10" cy="10" r="6.5" />
-        ) : r.met ? (
+        {r.met ? (
           <path d="M3 11l5 5l9-11" />
         ) : (
           <path d="M2 14c4 0 6-2 8-5c2-4 6-4 6-1s-4 4-6 1c-2 3-4 5-8 5M10 9c2 3 4 5 8 5" />
@@ -110,9 +100,8 @@ function Knot({ r, fresh, checking }: KnotProps) {
       </svg>
       <span class="knot-label">
         {r.label}
-        {!checking && <span class="sr-only">{r.met ? ', untied' : ', still tied'}</span>}
+        <span class="sr-only">{r.met ? ', untied' : ', still tied'}</span>
       </span>
-      {checking && <span class="knot-note">being checked</span>}
       {!r.met && r.need > 1 && (
         <span class="knot-note">
           <span class="knot-meter" aria-hidden="true">
@@ -130,7 +119,8 @@ export interface KnotsProps {
   title: string;
   knots: readonly Requirement[];
   loosened: ReadonlySet<string>;
-  checking: ReadonlySet<string>;
+  /** Knots done too long ago to list. */
+  old: ReadonlySet<string>;
   practice: boolean;
   gate: StarGate | null;
   /** The last line is in. */
@@ -139,7 +129,7 @@ export interface KnotsProps {
 }
 
 export function Knots(props: KnotsProps) {
-  const { title, knots, loosened, checking, practice, gate, ending, leaving } = props;
+  const { title, knots, loosened, old, practice, gate, ending, leaving } = props;
   if (practice) {
     return (
       <section class="guardian-knots">
@@ -154,19 +144,18 @@ export function Knots(props: KnotsProps) {
   }
   if (!knots.length) return null;
   const left = knots.filter((k) => !k.met).length;
-  let next = 'Keep going. The moths will wait.';
   // Once the last line is in, there is nothing more to ask of anyone.
-  if (!left) next = ending ? '' : 'Every knot is loose. Finish the crossing.';
+  let next = !left && !ending ? 'Every knot is loose. Finish the crossing.' : '';
   if (leaving) next = 'The guardian is leaving.';
   return (
     <section class="guardian-knots">
       <h2>{title}</h2>
       <ul>
-        {knots.map((r) => (
-          <Knot key={r.id} r={r} fresh={loosened.has(r.id)} checking={checking.has(r.id)} />
+        {openKnots(knots, old).map((r) => (
+          <Knot key={r.id} r={r} fresh={loosened.has(r.id)} />
         ))}
       </ul>
-      <p>{next}</p>
+      {next && <p>{next}</p>}
     </section>
   );
 }

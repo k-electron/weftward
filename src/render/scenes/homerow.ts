@@ -10,6 +10,7 @@ import { Container3D, Vector3 } from '@pixi/3d';
 import { Container, Graphics, Point, Sprite, Text } from 'pixi.js';
 import { FINISHES } from '../../game/shop.ts';
 import type { StageScene } from '../api.ts';
+import { CHART } from '../chart.ts';
 import { dyesFor } from '../dyes.ts';
 import { wornColors } from '../finishes.ts';
 import { createLights } from '../fx/lights.ts';
@@ -31,20 +32,6 @@ const HOME_DEPTH = 10;
 const SETTLE_S = 1.4;
 /** The shipyard's panel covers this much of the window's left, px. */
 const PANEL = 548;
-
-/** Screen spots of isles 1..10, as shares of the window: a path winding left to right. */
-const CHART: [number, number][] = [
-  [0.415, 0.36],
-  [0.47, 0.17],
-  [0.535, 0.36],
-  [0.595, 0.17],
-  [0.655, 0.36],
-  [0.715, 0.17],
-  [0.775, 0.36],
-  [0.835, 0.17],
-  [0.895, 0.36],
-  [0.955, 0.17],
-];
 
 /** The middle of each isle's patch of sky, which together cover the window. */
 const PATCH: [number, number][] = [
@@ -175,10 +162,12 @@ export function createHomerowScene(
     thread.node.alpha = isHome ? 0.55 : 0.3;
     threads.addChild(thread.node);
     const backing = shadow(marks);
-    const won = Math.max(0, Math.min(3, request.stars[level] ?? 0));
+    const won = Math.max(0, Math.min(3, request.stars?.[level] ?? 0));
     const stars = new Graphics();
     const faint = level <= request.level ? 0.7 : 0.42;
-    for (let i = 0; i < 3; i++) star(stars, (i - 1) * 17, i === 1 ? -4 : 0, 7.5, i < won, faint);
+    // No stars at all until they mean something to the player.
+    if (request.stars)
+      for (let i = 0; i < 3; i++) star(stars, (i - 1) * 17, i === 1 ? -4 : 0, 7.5, i < won, faint);
     const number = new Text({
       text: String(level),
       style: {

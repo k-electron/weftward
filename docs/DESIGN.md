@@ -45,20 +45,26 @@ Later phases go up to the Top Row, down to the Undertow, and out to capitals, nu
 - Each group typed with no miss: **+1 Tension** (it starts at 1).
 - A miss adds nothing. It takes nothing away.
 - End of the line, the **pull**: Thread x Tension = **Weave**. A band of the bare sky is woven in, and the weave sweeps up moths. Moths leave **dust**.
-- Each isle's cloth is worth a tenth more than the one before (x1 on isle 1, x1.9 on isle 10). That raises the Weave only: the moths don't feel it.
 - The best Weave from one crossing is kept for each isle.
 
 Both reset each line, so every line is a fresh hand.
 
 ### Charms
 
-Before a crossing and after lines 2 and 4, pick one of three charms (none in the first crossing). They last for the crossing and bend the scoring. Charms reward things worth practising (little fingers, the weakest key, clean groups, noticing a slip), never speed. **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Rarer and dearer charms are worth more. Dust unlocks more for the draft, and a draft skips what was just offered when it can.
+From isle 3 (`shows_from` in the level file), before a crossing and after lines 2 and 4, pick one of three charms. They last for the crossing and bend the scoring. Charms reward things worth practising (little fingers, the weakest key, clean groups, noticing a slip), never speed. **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Rarer and dearer charms are worth more. Dust unlocks more for the draft, and a draft skips what was just offered when it can.
 
 ### Spending dust, at Homerow
 
 - **Charmwright:** unlock charms into the draft.
 - **Town:** raise buildings. They appear on the isle in 3D, each with a bit of lore. A few carry economy perks (a reroll, a fourth charm).
 - **Shipyard:** sails, hulls and threads in natural-dye colours.
+
+### One new idea at a time
+
+A newcomer meets at most one new idea a crossing, and the screen answers one question: what am I getting better at, and what's left on this isle? Ideas arrive in this order: typing and Weave, then knots; dust and the Market once an isle is home; charms at isle 3; stars when the first star gate is next. Bobbin speaks from isle 2 (sooner to a learner who is stuck), the story starts at isle 3, the Pattern Book opens at isle 5, the long practice total shows at isle 6, and charm lore and rarity at isle 7. The isle numbers live in the level file, never in code.
+
+- The knots list shows what is left and what was just done. A knot that guards against slipping stays hidden while it holds.
+- The results headline says the news ("F and J are solid"), never "keep going", and never sounds like failing.
 
 ### Everything works from the home row
 
@@ -91,6 +97,7 @@ The typing line is DOM text, centred in the lower half, large, still. The canvas
 - Solid = 17 of a key's last 20 right first time, no help showing. It stays solid until it drops to 11.
 - Kept = 17 of its first 20 in a later sitting.
 - A letter typed with help showing counts neither way.
+- The first lines of a crossing show no help, so memory is what's measured. A stuck learner is rescued: after `rescue.misses` misses on a letter, or `rescue.wait` seconds with nothing right, help shows for that letter only. A miss stays a miss; a letter helped by waiting alone counts neither way. Isle 10's check never rescues.
 - 300 clean presses a key, over at least three sittings, finish the phase.
 - Help follows the key, never the level. It fades in and out in one fixed spot and never blinks.
 - We can't see fingers. Teach the right one, then trust the learner. Never claim otherwise.

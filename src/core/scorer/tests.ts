@@ -42,6 +42,7 @@ const RUN_PRESSES_NEEDED = 20;
 
 const name = (key: Key) => (key === ' ' ? 'Space' : (KEYS[key]?.label ?? key));
 const percent = (share: number) => Math.floor(share * 100 + 1e-9);
+const listed = new Intl.ListFormat('en-GB', { type: 'conjunction' });
 
 function make(
   kind: Requirement['kind'],
@@ -102,7 +103,7 @@ function solid({ pass, record, newKeys, bars }: RequirementInput): Requirement[]
   });
 }
 
-function unslipped({ pass, record, newKeys }: RequirementInput): Requirement[] {
+function unslipped({ pass, record, newKeys, bars }: RequirementInput): Requirement[] {
   if (!pass.unslipped || pass.unslipped === 'none') return [];
   const older = pass.unslipped === 'old';
   const keys = Object.entries(record.keys)
@@ -111,7 +112,14 @@ function unslipped({ pass, record, newKeys }: RequirementInput): Requirement[] {
   if (keys.length === 0) return [];
   const missing = keys.filter((key) => record.keys[key]?.slipped);
   const label = older ? 'No older key has slipped' : 'No key has slipped';
-  return [tally('unslipped', label, keys, missing, () => false)];
+  if (missing.length === 0) return [tally('unslipped', label, keys, missing, () => false)];
+  // Name what slipped and how to win it back: it is solid again at the same bar as before.
+  const names = listed.format(missing.map(name));
+  const how = `get ${bars.solid} of ${missing.length === 1 ? 'its' : 'their'} last ${bars.of} right`;
+  const worst = Math.min(...missing.map((key) => rightOf(record.keys[key]?.last ?? [])));
+  return [
+    make('unslipped', `${names} slipped: ${how}`, worst, bars.solid, { met: false, missing }),
+  ];
 }
 
 function even({ pass, record }: RequirementInput): Requirement[] {
@@ -243,7 +251,7 @@ function total({ pass, record, totalTarget }: RequirementInput): Requirement[] {
 function sessions({ pass, record }: RequirementInput): Requirement[] {
   if (pass.sessions === undefined) return [];
   const done = Math.min(record.sitting, pass.sessions);
-  const label = `Practised in ${pass.sessions} separate sittings`;
+  const label = `Practised on ${pass.sessions} separate visits`;
   return [make('sessions', label, done, pass.sessions)];
 }
 

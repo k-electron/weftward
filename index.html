@@ -7,10 +7,32 @@
     <meta name="description" content="Weftward is a game that teaches touch typing. Type the torn sky back together." />
     <title>Weftward</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!-- Shown until the game has something to show, which on a slow line takes a while. -->
+    <style>
+      html { background: #141c33; }
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        color: #efe6d2;
+        font: 18px/1.5 system-ui, sans-serif;
+      }
+      #loading b { font: 600 48px/1 serif; }
+      #loading i {
+        width: 12rem;
+        height: 10px;
+        background: repeating-linear-gradient(90deg, #c2492f 0 12px, #e6b549 12px 24px, #5a9c86 24px 36px, #3d6a8f 36px 48px);
+      }
+      #app:not(:empty):not(:has(> [aria-busy])) ~ #loading { display: none; }
+    </style>
   </head>
   <body>
     <div id="stage" aria-hidden="true"></div>
     <div id="app"></div>
+    <div id="loading"><b>Weftward</b><i></i><span>Threading the loom</span></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

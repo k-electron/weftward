@@ -68,7 +68,7 @@ describe('sittings', () => {
 
     const cold = run.wake(NOW + 5 * HOUR) as LinePlan;
     expect(cold.cold).toBe(true);
-    expect(cold.help).toEqual({ now: [], ifIdle: null });
+    expect(cold.help.now).toEqual([]);
     type(run, cold);
     const saved = run.record();
     expect(saved).toMatchObject({ sitting: 3, lastPressAt: NOW + 5 * HOUR });

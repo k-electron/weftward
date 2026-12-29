@@ -220,6 +220,15 @@ class Reader {
       case 'help':
         out.help = this.help(value, where);
         return true;
+      case 'rescue': {
+        const raw = this.map(value, where, name);
+        this.only(raw, ['misses', 'wait'], where, 'rescue setting');
+        out.rescue = {
+          misses: this.number(raw.misses, where, 'rescue misses', 1),
+          wait: this.number(raw.wait, where, 'rescue wait', 1),
+        };
+        return true;
+      }
       default:
         return false;
     }
@@ -441,12 +450,13 @@ const BLANK: Settings = {
   stepIn: 3,
   say: '',
   help: BLANK_HELP,
+  rescue: null,
   lines: [5, 10],
 };
 
-/** The defaults have to give every setting except `size`, which a level may give. */
+/** The defaults have to give every setting except `size`, which a level may give, and `rescue`. */
 const NEEDED: [keyof Layer, string][] = Object.keys(BLANK)
-  .filter((name) => name !== 'size')
+  .filter((name) => name !== 'size' && name !== 'rescue')
   .map((name) => [name as keyof Layer, name === 'stepIn' ? 'step_in' : name]);
 
 function level(reader: Reader, defaults: Block, value: unknown, number: number): Level {
@@ -492,6 +502,7 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
       'mixup_pairs',
       'behind',
       'sitting_gap_hours',
+      'shows_from',
     ],
     'phase',
   );
@@ -526,6 +537,7 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
     mixupPairs: reader.number(raw.mixup_pairs, 'phase', 'mixup_pairs', 1),
     behind: reader.number(raw.behind, 'phase', 'behind'),
     sittingGapHours: reader.number(raw.sitting_gap_hours, 'phase', 'sitting_gap_hours'),
+    showsFrom: numbers('shows_from', ['advisor', 'story', 'charms', 'book', 'total', 'flavour']),
   };
 }
 

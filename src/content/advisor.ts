@@ -20,6 +20,8 @@ export interface TipContext {
   summary?: RunSummary;
   /** The line just typed. */
   line?: LineScore;
+  /** For a newcomer, who has enough to meet: only a change of plan is explained. */
+  quiet?: boolean;
   /** Epoch ms. */
   now: number;
   seed: number;
@@ -249,14 +251,14 @@ export const TIPS: readonly Tip[] = [
     90,
     1,
     { signal: 'stuck', levels: [1, 1] },
-    'Two crossings, no pass. So the practice changes now: shorter groups.',
+    'The practice changes now, to shorter groups, so you are not just doing it again.',
   ),
   tip(
     'bob-before-stuck-keys',
     90,
     1,
     { signal: 'stuck', levels: [2, 5] },
-    'Two crossings, not yet. The practice changes now, so you are not just doing it again.',
+    'The practice changes now, so you are not just doing it again.',
   ),
   tip(
     'bob-before-stuck-moves',
@@ -403,7 +405,7 @@ export const TIPS: readonly Tip[] = [
     90,
     1,
     { signal: 'stuck', levels: [1, 5] },
-    'Two crossings without a pass. Next time the practice changes.',
+    'Next time the practice changes, to give you another way in.',
   ),
   tip(
     'bob-results-kept',
@@ -481,7 +483,7 @@ export const TIPS: readonly Tip[] = [
     35,
     8,
     { signal: 'practice' },
-    'Practice still counts toward your 300, and it can win stars.',
+    'Practice still counts, every clean letter of it.',
   ),
   tip(
     'bob-results-rest',
@@ -559,6 +561,7 @@ export function pickTip(context: TipContext): { id: string; text: string } | nul
   for (const candidate of TIPS) {
     const { levels, outcome, signal } = candidate.when;
     if (candidate.trigger !== trigger) continue;
+    if (context.quiet && signal !== 'stuck') continue;
     if (levels && (level < levels[0] || level > levels[1])) continue;
     if (outcome && summary?.outcome !== outcome) continue;
     if (candidate.cooldown > 0 && game.tips.slice(-candidate.cooldown).includes(candidate.id)) {

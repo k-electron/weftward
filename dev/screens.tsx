@@ -15,7 +15,6 @@ import {
 } from '../src/app/store.ts';
 import { ALL, HOME } from '../src/core/layout.ts';
 import type { KeyRecord, Requirement, RunSummary } from '../src/core/types.ts';
-import { nextToBuy } from '../src/game/shop.ts';
 import { startNav } from '../src/ui/nav.ts';
 import { Almanac } from '../src/ui/screens/Almanac.tsx';
 import { Book } from '../src/ui/screens/Book.tsx';
@@ -281,7 +280,6 @@ function result(who: string, p: Profile): CrossingResult | null {
     newIsleBest: !gated,
     retied: summary.requirements.filter((r) => r.id === 'unslipped' && !r.met),
     guardianLeft: summary.outcome !== 'keep going',
-    nextToBuy: nextToBuy(p.game, p.learner.passed),
   };
 }
 

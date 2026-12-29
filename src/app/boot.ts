@@ -11,6 +11,8 @@ import { audio, profile, screen, stage, updateProfile } from './store.ts';
 
 /** Set once if the keyboard does not look like QWERTY. */
 export const layoutNotice = signal(false);
+/** The graphics card gave up: the game goes on without its picture. */
+export const pictureNotice = signal(false);
 
 function watchLayout(e: KeyboardEvent): void {
   if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.length !== 1) return;
@@ -101,7 +103,9 @@ export async function boot(canvas: HTMLElement): Promise<void> {
   void document.fonts.load('1em "Atkinson Hyperlegible Mono"');
   try {
     const { createStage } = await import('../render/stage.ts');
-    stage.value = await createStage(canvas, profile.peek()?.settings ?? settings);
+    stage.value = await createStage(canvas, profile.peek()?.settings ?? settings, () => {
+      pictureNotice.value = true;
+    });
   } catch (error) {
     console.warn('The canvas could not start; playing without it.', error);
   }

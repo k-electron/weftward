@@ -10,12 +10,14 @@ export interface DraftProps {
   rerolls: number;
   /** The tutorial card about charms, the first time. */
   tip: Note | null;
+  /** Leave off the rarity and the story line, while they are one thing too many. */
+  plain?: boolean;
   onTake: (id: CharmId) => void;
   onReroll: () => void;
   onPause: () => void;
 }
 
-export function Draft({ cards, rerolls, tip, onTake, onReroll, onPause }: DraftProps) {
+export function Draft({ cards, rerolls, tip, plain, onTake, onReroll, onPause }: DraftProps) {
   useEffect(() => {
     guardNav(600);
     focusFirst();
@@ -43,10 +45,10 @@ export function Draft({ cards, rerolls, tip, onTake, onReroll, onPause }: DraftP
               data-nav
               onClick={() => onTake(c.id)}
             >
-              <RarityMark rarity={c.rarity} />
+              {!plain && <RarityMark rarity={c.rarity} />}
               <strong>{c.name}</strong>
               <span class="card-rule">{c.text}</span>
-              <em class="muted">{c.flavor}</em>
+              {!plain && <em class="muted">{c.flavor}</em>}
             </button>
           ))}
         </div>

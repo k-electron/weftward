@@ -50,6 +50,8 @@ export interface Profile {
   version: number;
   createdAt: number;
   onboarded: boolean;
+  /** A crossing is under way. Still set on opening the game, it was cut short. */
+  midCrossing?: boolean;
   learner: LearnerRecord;
   game: GameSave;
   settings: Settings;
