@@ -286,7 +286,12 @@ async function mount(
   };
 }
 
-export async function createStage(host: HTMLElement, settings: Settings): Promise<StageApi> {
+/** `gone` is called once if the picture is lost and will not come back. */
+export async function createStage(
+  host: HTMLElement,
+  settings: Settings,
+  gone: () => void = () => {},
+): Promise<StageApi> {
   const wanted: Wanted = {
     settings,
     scene: { name: 'quiet' },
@@ -298,6 +303,7 @@ export async function createStage(host: HTMLElement, settings: Settings): Promis
   let current: Mounted | null = null;
   let destroyed = false;
   let restarts = 0;
+  let shown = false;
 
   async function start(order: Backend[]): Promise<void> {
     try {
@@ -307,7 +313,10 @@ export async function createStage(host: HTMLElement, settings: Settings): Promis
       current = null;
     }
     if (destroyed) current?.destroy();
-    else refit();
+    else if (current) {
+      shown = true;
+      refit();
+    } else if (shown) gone();
   }
 
   /** Smoothing is chosen when the canvas is made, so changing it means a new canvas. */
@@ -322,8 +331,12 @@ export async function createStage(host: HTMLElement, settings: Settings): Promis
   function restart(failed: Backend): void {
     current?.destroy();
     current = null;
-    // Twice is bad luck; after that, leave the page alone.
-    if (destroyed || ++restarts > 2) return;
+    if (destroyed) return;
+    // Twice is bad luck; after that, say so and leave the page alone.
+    if (++restarts > 2) {
+      gone();
+      return;
+    }
     setTimeout(() => void start(failed === 'webgpu' ? ['webgl', 'webgpu'] : ['webgl']), 600);
   }
 

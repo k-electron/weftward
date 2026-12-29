@@ -1,9 +1,12 @@
 /** Chooses the screen. Anything that must sit over every screen lives here too. */
-import { useState } from 'preact/hooks';
-import { layoutNotice } from '../app/boot.ts';
-import { storageNotice, tabState, takeOver } from '../app/storage.ts';
+import { useEffect, useState } from 'preact/hooks';
+import { tabState, takeOver } from '../app/storage.ts';
 import { profile, screen } from '../app/store.ts';
 import { Boundary } from './components/Boundary.tsx';
+import { notices } from './components/notices.ts';
+import { TooSmall } from './components/TooSmall.tsx';
+import { useScreenFocus } from './components/useScreenFocus.ts';
+import { holdNav } from './nav.ts';
 import { Onboarding } from './onboarding/Onboarding.tsx';
 import { Play } from './play/Play.tsx';
 import { Almanac } from './screens/Almanac.tsx';
@@ -44,35 +47,39 @@ function Current() {
 }
 
 function Notices() {
-  const saving = storageNotice.value;
-  const layout = layoutNotice.value;
-  if (!saving && !layout) return null;
+  const crossing = screen.value.name === 'crossing';
   return (
+    // Always here, so that a screen reader hears what is put in it.
     <div class="notices" role="status">
-      {saving && (
-        <div class="panel notice">
-          <p>{saving}</p>
-          <button type="button" class="btn" data-nav onClick={() => (storageNotice.value = null)}>
-            OK
-          </button>
-        </div>
-      )}
-      {layout && (
-        <div class="panel notice">
+      {notices().map((n) => (
+        <div key={n.id} class="panel notice">
           <p>
-            Your keyboard may not be set out as QWERTY. Weftward goes by where a key sits, so put
-            your fingers in the usual places and follow the screen.
+            {n.text}
+            {crossing && (
+              <span class="muted">
+                {' '}
+                To close this, press <kbd>Esc</kbd> to pause.
+              </span>
+            )}
           </p>
-          <button type="button" class="btn" data-nav onClick={() => (layoutNotice.value = false)}>
+          {n.id === 'picture' && (
+            <button type="button" class="btn" data-nav onClick={() => location.reload()}>
+              Reload
+            </button>
+          )}
+          <button type="button" class="btn" data-nav onClick={n.close}>
             OK
           </button>
         </div>
-      )}
+      ))}
     </div>
   );
 }
 
 function OtherTab() {
+  // It can appear in the middle of a line, so typing that carries on must not press the button.
+  useEffect(() => holdNav(), []);
+  useScreenFocus(undefined, true);
   return (
     <main class="screen centred">
       <div class="panel stack narrow">
@@ -119,6 +126,7 @@ export function App() {
         <Current />
       </Boundary>
       <Notices />
+      <TooSmall />
     </>
   );
 }

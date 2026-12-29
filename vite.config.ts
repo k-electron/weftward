@@ -67,8 +67,25 @@ function preloadFonts(): Plugin {
   };
 }
 
+/** Puts the stylesheet after the loading screen, which then shows without waiting for it. */
+function stylesAfterLoading(): Plugin {
+  return {
+    name: 'styles-after-loading',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const links = html.match(/ *<link rel="stylesheet"[^>]*>\n/g) ?? [];
+        return links.reduce(
+          (out, link) => out.replace(link, '').replace('</body>', `${link}  </body>`),
+          html,
+        );
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [levelsAsJson(), noModelLoaders(), preloadFonts()],
+  plugins: [levelsAsJson(), noModelLoaders(), preloadFonts(), stylesAfterLoading()],
   oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } },
   build: { target: 'es2023', chunkSizeWarningLimit: 800 },
   server: { host: '127.0.0.1' },
