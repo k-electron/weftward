@@ -66,13 +66,21 @@ const home = () => {
 
 describe('the crossing screen', () => {
   it('only says to go back once the screen has taken them back', () => {
-    const { view } = open();
+    // A letter unlike the three after it, which are not doubled either: a double could be one wrong
+    // key hit twice, and then the game rightly just waits. Lines are dealt at random, so look for one.
+    const spot = (text: string) =>
+      [...text].findIndex((c, i) => {
+        const [a, b, d] = text.slice(i + 1, i + 4);
+        return d !== undefined && ![a, b, d].includes(c) && a !== b && b !== d;
+      });
+    let { view } = open();
+    while (spot(view.value.text) < 0) {
+      session.destroy();
+      ({ view } = open());
+    }
     home();
     const { text } = view.value;
-    // A letter unlike the three after it, so typing those leaves the cursor waiting on it.
-    const skip = [...text].findIndex(
-      (c, i) => i + 3 < text.length && !text.slice(i + 1, i + 4).includes(c),
-    );
+    const skip = spot(text);
     for (const char of text.slice(0, skip)) press(codeOf(char));
     for (const i of [1, 2]) {
       press(codeOf(text[skip + i] as string));
