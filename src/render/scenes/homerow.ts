@@ -111,7 +111,7 @@ export function createHomerowScene(
     threads.addChild(thread.node);
     const won = Math.max(0, Math.min(3, request.stars[level] ?? 0));
     const stars = new Graphics();
-    const faint = level <= request.level ? 0.55 : 0.28;
+    const faint = level <= request.level ? 0.7 : 0.42;
     for (let i = 0; i < 3; i++) star(stars, (i - 1) * 17, i === 1 ? -5 : 0, 7.5, i < won, faint);
     const number = new Text({
       text: String(level),
@@ -123,7 +123,7 @@ export function createHomerowScene(
       resolution: 2,
     });
     number.anchor.set(0.5);
-    number.alpha = isHome || level === request.level ? 0.9 : 0.5;
+    number.alpha = isHome || level === request.level ? 0.9 : 0.65;
     marks.addChild(stars, number);
     return {
       level,
