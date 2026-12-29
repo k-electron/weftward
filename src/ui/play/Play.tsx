@@ -205,14 +205,17 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
           />
         )}
       </div>
-      <div class="hud-middle">
+      {/* Out of the way of the guardian as it goes. */}
+      <div class={v.leaving ? 'hud-middle parting' : 'hud-middle'}>
         <Thread view={v} />
-        {v.charms.length > 0 && <Pills charms={v.charms} />}
+        {/* At the pick they are listed under the cards instead. */}
+        {v.charms.length > 0 && v.phase !== 'draft' && <Pills charms={v.charms} pull={v.pull} />}
       </div>
       {known.pull && market && (
         <dl class="hud-purse">
           <dt>Dust</dt>
-          <dd class="purse-dust">{v.dust.toLocaleString('en-GB')}</dd>
+          {/* This crossing's, not what is in the bank, so it is said as an addition. */}
+          <dd class="purse-dust">+{v.dust.toLocaleString('en-GB')}</dd>
         </dl>
       )}
 
@@ -273,6 +276,7 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
           tip={v.tip}
           plain={!open?.flavour}
           onTake={run.take}
+          onSkip={run.skip}
           onReroll={run.reroll}
           onPause={run.pause}
         />

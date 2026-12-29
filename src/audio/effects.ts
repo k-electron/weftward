@@ -21,7 +21,8 @@ export function stitch({ synth, dest, harmony }: Kit, at: number, key: string, t
     drum(synth, dest, at, midiToHz(36 + harmony.root));
     return;
   }
-  const lift = Math.min(Math.max(tension - 1, 0), 8);
+  // Tension carries through a crossing, so the strings go on brightening all the way through it.
+  const lift = Math.min(Math.max(tension - 1, 0) / 4, 8);
   const midi = keyNote(harmony, key);
   const pan = (strandIndex(key) - 3.5) * 0.1;
   synth.pluck({
@@ -90,21 +91,37 @@ export function recovered({ synth, dest, harmony }: Kit, at: number) {
 /** A charm paying out: a light tick, so that many in a row never pile up. */
 export function charm({ synth, dest }: Kit, at: number) {
   const hz = 2100 * (1 + around(0.03));
-  synth.tone({ dest, at, hz, to: hz * 0.9, gain: 0.045, decay: 0.035 });
+  synth.tone({ dest, at, hz, to: hz * 0.9, gain: 0.11, decay: 0.05 });
 }
 
-/** A charm multiplying the line: each one a knock and a string a step higher than the last. */
+/** A charm's turn in the sum: a bead on the string, each one higher than the last. */
+export function share({ synth, dest, harmony }: Kit, at: number, beat: number) {
+  const midi = scaleNote(harmony, 2 + beat * 2, 69);
+  synth.pluck({ dest, at, midi, cutoff: 4200, gain: 0.2, decay: 0.45, priority: 3 });
+  bead(synth, dest, at, 700 * (1 + beat * 0.2));
+}
+
+/** A charm multiplying the line: a knock under its string, and louder than one that adds. */
 export function times({ synth, dest, harmony }: Kit, at: number, beat: number) {
-  knock(synth, dest, at, 260 * (1 + beat * 0.25), 0.16);
+  knock(synth, dest, at, 260 * (1 + beat * 0.25), 0.18);
   const midi = scaleNote(harmony, 4 + beat * 2, 69);
-  synth.pluck({ dest, at: at + 0.01, midi, cutoff: 4200, gain: 0.2, decay: 0.55, priority: 3 });
+  synth.pluck({ dest, at: at + 0.01, midi, cutoff: 4200, gain: 0.24, decay: 0.55, priority: 3 });
+}
+
+/** The Weave lands: one blow on the hull, as heavy as the line. */
+export function slam({ synth, dest, harmony }: Kit, at: number, size: PullSize) {
+  const { level } = PULL[size];
+  const midi = 48 + harmony.root;
+  synth.tone({ dest, at, hz: 150, to: 62, gain: 0.11 * level, decay: 0.22, priority: 3 });
+  knock(synth, dest, at, 220, 0.09 * level);
+  synth.pluck({ dest, at, midi, cutoff: 2400, gain: 0.08 * level, decay: 0.8, priority: 3 });
 }
 
 /** A mark on the thread is passed: its bell, higher and brighter for each. */
 export function mark({ synth, dest, harmony }: Kit, at: number, index: number) {
   const hz = midiToHz(scaleNote(harmony, index * 2, 76));
-  bell(synth, dest, at, hz, 0.14 + index * 0.02, 1.3 + index * 0.4, (index - 1) * 0.35);
-  if (index === 2) bell(synth, dest, at + 0.14, hz * 1.5, 0.11, 1.8);
+  bell(synth, dest, at, hz, 0.24 + index * 0.02, 1.3 + index * 0.4, (index - 1) * 0.35);
+  if (index === 2) bell(synth, dest, at + 0.14, hz * 1.5, 0.18, 1.8);
 }
 
 function bead(synth: Synth, dest: AudioNode, at: number, hz: number) {
@@ -270,7 +287,10 @@ export function allLoose({ synth, dest, harmony }: Kit, at: number) {
   });
 }
 
-/** A short cadence while the guardian beats its way off and away. */
+/**
+ * A short cadence while the guardian beats its way off and away. It is the biggest moment there is,
+ * well above any pull.
+ */
 export function guardianLeaves({ synth, dest, harmony }: Kit, at: number) {
   const low = 36 + harmony.root;
   const chords = [harmony.chords[1], harmony.chords[3], harmony.chords[0]];
@@ -282,7 +302,7 @@ export function guardianLeaves({ synth, dest, harmony }: Kit, at: number) {
       cutoff: 1100,
       attack: 0.25,
       hold: i === 2 ? 0.8 : 0.3,
-      gain: 0.04,
+      gain: 0.24,
       decay: i === 2 ? 2.2 : 0.7,
       priority: 3,
     });
@@ -292,13 +312,13 @@ export function guardianLeaves({ synth, dest, harmony }: Kit, at: number) {
       dest,
       at: at + i * 0.34,
       midi: scaleNote(harmony, degree, 62),
-      cutoff: 3000,
-      gain: 0.11,
+      cutoff: 3400,
+      gain: 0.8,
       decay: i === 5 ? 1.2 : 0.8,
       priority: 3,
     });
   });
-  bell(synth, dest, at + 2.1, midiToHz(scaleNote(harmony, 0, 81)), 0.06, 2);
+  bell(synth, dest, at + 2.1, midiToHz(scaleNote(harmony, 0, 81)), 0.5, 2.6);
   // Great wings, slower and further off with each beat.
   let beat = at + 0.3;
   for (let i = 0; i < 7; i++) {
@@ -306,7 +326,7 @@ export function guardianLeaves({ synth, dest, harmony }: Kit, at: number) {
       dest,
       at: beat,
       attack: 0.09,
-      gain: 0.14 * (1 - i / 8),
+      gain: 0.5 * (1 - i / 8),
       decay: 0.16,
       pan: i * 0.11,
       filter: { type: 'lowpass', hz: 760 - i * 70 },

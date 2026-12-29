@@ -25,14 +25,14 @@ const VOLLEY = 2;
 export const IN_VIEW = 8;
 const TOP_UP = 5;
 /** A line's moths are worth their number times this: tuned in the game's simulator. */
-const DUST_SCALE = 0.76;
+const DUST_SCALE = 0.82;
 /** Places across the sky, in the order they fill, so that moths don't pile up. */
 const LANES = [1, 5, 3, 7, 0, 4, 2, 6];
 
 export interface Swarm {
   readonly moths: readonly Moth[];
   /** A new line's moths. They grow in number with its length and with each line woven. */
-  spawn(presses: number, line: number, extra: number): Moth[];
+  spawn(presses: number, line: number): Moth[];
   needle(): MothFell[];
   volley(): MothFell[];
   pull(weave: number): MothFell[];
@@ -70,8 +70,8 @@ export function createSwarm(seed: number): Swarm {
   return {
     moths,
 
-    spawn(presses, line, extra) {
-      const reckoned = Math.round(presses * (0.4 + 0.07 * line) * (1 + extra));
+    spawn(presses, line) {
+      const reckoned = Math.round(presses * (0.4 + 0.07 * line));
       const count = Math.round(reckoned / 2);
       // Fewer and bigger, so each carries more: the line's dust is what twice as many would.
       const worth = (reckoned / Math.max(1, count)) * DUST_SCALE;

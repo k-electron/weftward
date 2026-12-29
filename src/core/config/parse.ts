@@ -541,6 +541,7 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
       'advisor',
       'marks',
       'story',
+      'sum',
       'charms',
       'book',
       'total',

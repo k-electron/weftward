@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { createRng } from '../core/rng.ts';
 import { CHARMS, STARTER_CHARMS } from './charms.ts';
-import { createLoom } from './loom.ts';
-import { reply, type SimPress } from './sim.ts';
+import { createLoom, replay } from './loom.ts';
+import { makeLine, reply, type SimPress, typeText } from './sim.ts';
 import type { CharmId, GameEvent } from './types.ts';
 
 type How = 'clean' | 'helped' | 'miss' | 'slow';
@@ -9,16 +10,6 @@ type How = 'clean' | 'helped' | 'miss' | 'slow';
 const words = ['fj', 'ads', 'lk;j', 'f', 'asdfa', 'jkl'];
 const text = words.join(' ');
 const parts = words.map((w) => ({ text: w, kind: 'any' as const }));
-const score = {
-  letters: [],
-  clean: 1,
-  judged: 0,
-  offHome: 0,
-  swaps: [],
-  duration: 0,
-  wpm: 0,
-};
-
 function presses(i: number, how: How): SimPress[] {
   const expected = text[i] as string;
   const press = (more: Parameters<typeof reply>[0]): SimPress => ({
@@ -45,7 +36,7 @@ function weave(charms: CharmId[], how: (i: number, line: number) => How = () => 
     for (let i = 0; i < text.length; i++)
       for (const p of presses(i, how(i, line)))
         events.push(...loom.press(p.reply, p.expected, p.hit).events);
-    const pull = loom.lineEnd(score);
+    const pull = loom.lineEnd();
     events.push(...pull.events);
     return { weave: pull.weave, thread: loom.state.thread, tension: loom.state.tension };
   });
@@ -55,11 +46,13 @@ function weave(charms: CharmId[], how: (i: number, line: number) => How = () => 
 const all = CHARMS.map((c) => c.id);
 
 describe('the loom', () => {
-  it('gives 1 Thread a clean letter, 1 Tension a clean group, and multiplies them', () => {
+  it('gives 1 Thread a right letter, 1 Tension a clean group, and carries Tension on', () => {
     const { lines, total, loom } = weave([]);
     expect(lines[0]).toEqual({ thread: text.length, tension: 7, weave: text.length * 7 });
-    expect(total).toBe(2 * text.length * 7);
-    expect(loom.state).toMatchObject({ line: 2, bestLine: text.length * 7 });
+    // The same clean line is worth more the second time.
+    expect(lines[1]).toEqual({ thread: text.length, tension: 13, weave: text.length * 13 });
+    expect(total).toBe(text.length * 20);
+    expect(loom.state).toMatchObject({ line: 2, bestLine: text.length * 13 });
   });
 
   it('adds nothing for a miss and takes nothing away', () => {
@@ -68,7 +61,7 @@ describe('the loom', () => {
     expect(events).toContainEqual({ type: 'miss', index: 3, expected: 'a', hit: 'g' });
   });
 
-  it('treats a letter only a moved hand got wrong as neutral', () => {
+  it('pays no Thread and no Tension for a letter a moved hand got wrong, and no miss', () => {
     const line = (caps: boolean, after: Parameters<typeof reply>[0][]) => {
       const loom = createLoom(null);
       loom.lineStart([{ text: 'fj', kind: 'any' }], 'fj');
@@ -81,7 +74,7 @@ describe('the loom', () => {
     const offHome = { live: 'wrong', cursor: 0, handMoved: true } as const;
 
     for (const { loom, events } of [line(false, [offHome]), line(true, [])]) {
-      expect(loom.state).toMatchObject({ thread: 1, tension: 2 });
+      expect(loom.state).toMatchObject({ thread: 1, tension: 1 });
       expect(events).not.toContain('miss');
     }
     // A real wrong key on the same letter is a miss all the same.
@@ -110,9 +103,34 @@ describe('the loom', () => {
     expect(recovered('slow')).toHaveLength(0);
   });
 
-  it('starts every line fresh', () => {
+  it('starts Thread afresh each line, and never lets Tension drop', () => {
     const { lines } = weave([], (i, line) => (line === 0 && i === 0 ? 'miss' : 'clean'));
-    expect(lines[1]).toEqual(weave([]).lines[1]);
+    expect(lines[1]).toMatchObject({ thread: text.length, tension: 12 });
+    expect(weave([], () => 'miss').lines[1]).toMatchObject({ thread: 0, tension: 1 });
+  });
+
+  it('weaves a saved line again to the same Weave, whatever happened on it', () => {
+    const rng = createRng(3);
+    for (let seed = 0; seed < 300; seed++) {
+      const loom = createLoom('j');
+      loom.state.charms = rng.shuffle(all).slice(0, 5);
+      loom.state.tension = 1 + rng.int(20);
+      // Words are also run together into phrases, which the loom counts as one group.
+      const made = makeLine(rng, 1 + rng.int(10));
+      const [a, b, ...rest] = made.parts;
+      const phrase = a && b && { text: `${a.text} ${b.text}`, kind: 'phrase' as const };
+      const line = { text: made.text, parts: seed % 2 && phrase ? [phrase, ...rest] : made.parts };
+      loom.lineStart(line.parts, line.text);
+      if (seed % 7 === 0) loom.handMoved(rng.int(line.text.length));
+      for (const p of typeText(rng, line.text, { accuracy: 0.8, helped: 0.1, noticed: 0.5 }))
+        loom.press(p.reply, p.expected, p.hit);
+      const pull = loom.lineEnd();
+      const again = replay(pull.line, loom.state.charms, pull.line.tension, 'j');
+      expect(again.weave, `${seed}: ${line.text} ${pull.line.marks}`).toBe(pull.weave);
+      // What the charms added, taken away, leaves what the letters and words made.
+      const added = pull.steps.reduce((n, s) => n + s.thread, 0);
+      expect(added).toBe(loom.state.charmThread);
+    }
   });
 });
 
@@ -133,18 +151,16 @@ describe('charms', () => {
         expect(e.effect.thread ?? 0).toBeGreaterThanOrEqual(0);
         expect(e.effect.tension ?? 0).toBeGreaterThanOrEqual(0);
         expect(e.effect.times ?? 1).toBeGreaterThanOrEqual(1);
-        expect(e.effect.dustTimes ?? 1).toBeGreaterThanOrEqual(1);
       }
     }
   });
 
   it('stay quiet when every letter was missed or typed with help', () => {
     for (const how of ['miss', 'slow', 'helped'] as const) {
-      const fired = weave(all, () => how).events.flatMap((e) =>
-        // Pays whatever is typed, so there is nothing to earn.
-        e.type === 'charm' && e.id !== 'dust-pan' && e.id !== 'menders-knot' ? [e.id] : [],
-      );
-      expect(fired, how).toEqual([]);
+      expect(
+        weave(all, () => how).events.filter((e) => e.type === 'charm'),
+        how,
+      ).toEqual([]);
     }
   });
 
@@ -153,16 +169,8 @@ describe('charms', () => {
     const rough = (i: number): How => (i === 3 ? 'miss' : 'clean');
     const bare = weave([], rough).lines[0]?.weave as number;
     const times = (id: CharmId) => (weave([id], rough).lines[0]?.weave as number) / bare;
-    expect(times('whole-cloth')).toBeCloseTo(1.5);
-    expect(times('unbroken-bolt')).toBeCloseTo(3);
-    expect(times('fresh-morning')).toBeCloseTo(2);
-  });
-
-  it('keep the Tension of a group whose one slip was fixed at once, and only then', () => {
-    const tension = (how: (i: number) => How) => weave(['menders-knot'], how).lines[0]?.tension;
-    expect(tension((i) => (i === 3 ? 'miss' : 'clean'))).toBe(7);
-    expect(tension((i) => (i === 3 ? 'slow' : 'clean'))).toBe(6);
-    expect(tension((i) => (i === 3 || i === 4 ? 'miss' : 'clean'))).toBe(6);
+    expect(times('whole-cloth')).toBeCloseTo(1.75, 1);
+    expect(times('unbroken-bolt')).toBeCloseTo(2);
   });
 
   it('never make a miss or a wait for help worth it, alone or in pairs', () => {

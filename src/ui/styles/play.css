@@ -352,6 +352,20 @@
 .charm-tags li.fired {
   animation: fire 500ms var(--ease);
 }
+/* Its turn at the pull. */
+.charm-tags li.lit {
+  scale: 1.07;
+  border-style: solid;
+  border-color: var(--charm);
+  box-shadow: 0 0 14px var(--charm);
+  animation: fire 160ms var(--ease);
+}
+.charm-tags .share {
+  /* Its room is held from the start of the pull, so no pill moves when its turn comes. */
+  min-width: 3ch;
+  font: normal 700 1.15em / 1 var(--font-type);
+  color: var(--charm);
+}
 
 .hud-purse {
   position: absolute;
@@ -372,46 +386,45 @@
   font-weight: 700;
 }
 /*
- * One row in fixed places: each side of the sum and the answer have their room from the start, so
- * nothing moves when a number grows or the answer arrives. Multipliers run on to the right.
+ * The sum sits just over the line in one row with fixed places, so nothing moves as it is typed.
+ * The Weave lands above it. Its sizes hold at any width; only a short window draws them smaller.
  */
 .score {
-  --part: 3.6rem;
-  --op: 1rem;
-  --answer: 7rem;
-  --gap: var(--s4);
+  --big: var(--ui-scale);
   position: absolute;
   left: 50%;
   translate: -50% 0;
-  bottom: calc(100% - var(--line-y) + 80px * var(--text-scale) + var(--half));
+  bottom: calc(100% - var(--line-y) + 72px * var(--text-scale) + var(--half));
   display: flex;
-  align-items: flex-start;
-  gap: var(--gap);
-  width: calc(2 * var(--part) + 2 * var(--op) + var(--answer) + 4 * var(--gap));
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: var(--s2);
+  padding-inline: var(--s7);
   /* The same dim pool as the words, so the sum reads while the sky is being woven. */
   background: radial-gradient(closest-side, #141c33eb 60%, #141c3300);
   white-space: nowrap;
   pointer-events: none;
 }
-.score-total {
+.score-sum {
   display: flex;
-  flex: none;
-  gap: inherit;
+  align-items: flex-start;
+  gap: var(--s4);
 }
 .score-part {
+  position: relative;
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: center;
-  min-width: var(--part);
+  min-width: calc(8rem * var(--big));
   line-height: 1;
 }
 .score-part b {
-  font: 700 calc(34px * var(--ui-scale)) / 1.1 var(--font-type);
+  font: 700 calc(60px * var(--big)) / 1.05 var(--font-type);
   font-variant-numeric: tabular-nums;
 }
 .score-part span {
-  font-size: 0.74em;
+  font-size: 0.85em;
   color: var(--linen-dim);
 }
 .score-part.thread b {
@@ -420,64 +433,55 @@
 .score-part.tension b {
   color: var(--verdigris-soft);
 }
-.score-part.weave b,
-.score-part.times b {
+.score-part.weave b {
   color: var(--weld);
+}
+.score-part.times {
+  min-width: calc(6rem * var(--big));
+}
+.score-part.times span {
+  color: inherit;
 }
 .score-op {
   flex: none;
-  width: var(--op);
   text-align: center;
-  font: 700 calc(24px * var(--ui-scale)) / calc(38px * var(--ui-scale)) var(--font-type);
+  font: 700 calc(40px * var(--big)) / calc(62px * var(--big)) var(--font-type);
   color: var(--linen-dim);
 }
 .score .pop {
-  animation: pop 220ms var(--ease);
-}
-.score-part {
-  position: relative;
+  animation: pop 150ms var(--ease);
 }
 .paid {
   position: absolute;
   bottom: 100%;
-  font: normal 700 calc(26px * var(--ui-scale)) / 1 var(--font-type);
-  text-shadow: 0 1px 4px var(--indigo);
-  animation: paid 1300ms var(--ease) forwards;
+  font: normal 700 calc(44px * var(--big)) / 1 var(--font-type);
+  text-shadow: 0 1px 5px var(--indigo);
+  animation: paid-up 160ms var(--ease) backwards;
 }
-.score-factor {
-  display: flex;
-  flex: none;
-  gap: inherit;
-  animation: beat-in 260ms calc(var(--beat) * 180ms) var(--ease) backwards;
-}
-.score-factor .score-part b,
-.score-factor .score-part span {
-  color: inherit;
-}
-.score-total {
-  animation: beat-in 240ms calc(var(--beat) * 180ms) var(--ease) backwards;
+.score .weave {
+  animation: slam 220ms var(--ease) backwards;
 }
 .score.size-small .weave b {
-  font-size: calc(30px * var(--ui-scale));
+  font-size: calc(58px * var(--big));
   color: var(--linen);
 }
 .score.size-good .weave b {
-  font-size: calc(42px * var(--ui-scale));
+  font-size: calc(84px * var(--big));
 }
 .score.size-near .weave b {
-  font-size: calc(56px * var(--ui-scale));
+  font-size: calc(108px * var(--big));
   text-shadow:
     0 0 18px #e6b54999,
     0 1px 4px var(--indigo);
 }
 .score.size-best .weave b {
-  font-size: calc(68px * var(--ui-scale));
+  font-size: calc(132px * var(--big));
   text-shadow:
     0 0 24px #e6b549,
     0 1px 4px var(--indigo);
 }
 .score.size-best .weave span {
-  font-size: 1em;
+  font-size: 1.2em;
   font-weight: 700;
   color: var(--weld);
 }
@@ -488,7 +492,7 @@
   inset: -6px -16px;
   border: 2px dashed var(--weld);
   border-radius: 999px;
-  animation: ring 800ms calc(var(--beat) * 180ms) var(--ease) both;
+  animation: ring 800ms var(--ease) both;
 }
 .score.size-best .weave::before {
   content: "";
@@ -496,42 +500,21 @@
   inset: -6px -16px;
   border: 3px solid var(--weld);
   border-radius: 999px;
-  animation: ring 900ms calc(var(--beat) * 180ms + 160ms) var(--ease) both;
+  animation: ring 900ms 160ms var(--ease) both;
 }
-
-/* A narrower window: the same row, smaller. */
-@media (max-width: 1400px) {
+/* A short window: the Weave must not run up into the charms. */
+@media (max-height: 700px) {
   .score {
-    --part: 2.8rem;
-    --answer: 5rem;
-    --gap: var(--s3);
+    --big: 0.68;
+    bottom: calc(100% - var(--line-y) + 48px * var(--text-scale) + var(--half));
   }
-  .score-part b {
-    font-size: 26px;
-  }
-  .score-op {
-    font-size: 19px;
-    line-height: 30px;
-  }
-  .score.size-small .weave b {
-    font-size: 22px;
-  }
-  .score.size-good .weave b {
-    font-size: 30px;
-  }
-  .score.size-near .weave b {
-    font-size: 38px;
-  }
-  .score.size-best .weave b {
-    font-size: 46px;
-  }
-  .paid {
-    font-size: 20px;
-  }
-  /* The guardian crosses here on its way off: the sum is read, then makes room. */
-  .score.parting {
-    animation: fade-out 500ms 900ms var(--ease) forwards;
-  }
+}
+/* The guardian crosses here on its way off: the sum is read, then makes room. */
+.score.parting {
+  animation: fade-out 500ms 700ms var(--ease) forwards;
+}
+.hud-middle.parting {
+  animation: fade-out 500ms 300ms var(--ease) forwards;
 }
 
 .message {
@@ -977,6 +960,51 @@
 .card-rule {
   flex: 1;
 }
+.card-proof {
+  font-size: 0.9em;
+  color: var(--linen-dim);
+}
+.card-proof b {
+  display: block;
+  white-space: nowrap;
+  font: 700 1.2em / 1.4 var(--font-type);
+  font-variant-numeric: tabular-nums;
+  color: var(--linen);
+}
+.card-proof.up b {
+  color: var(--weld);
+}
+.card-grows {
+  font-size: 0.8em;
+  color: var(--verdigris-soft);
+}
+.draft-swaps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s3);
+}
+.swap-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  width: calc(9.6rem * var(--ui-scale));
+  padding: var(--s3) var(--s2);
+  border: 0;
+  color: var(--linen);
+  font: inherit;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+.swap-card > span:not(.card-proof) {
+  flex: 1;
+}
+.swap-card:hover,
+.swap-card:focus {
+  translate: 0 -6px;
+  background-color: var(--walnut-2);
+}
 .draft-held {
   display: flex;
   flex-wrap: wrap;
@@ -1066,27 +1094,21 @@
     background-color: var(--madder-soft);
   }
 }
-@keyframes paid {
-  0% {
-    translate: 0 8px;
+@keyframes paid-up {
+  from {
+    translate: 0 14px;
     scale: 1.5;
-  }
-  20% {
-    scale: 1;
-    translate: 0 0;
-  }
-  75% {
-    opacity: 1;
-  }
-  100% {
-    translate: 0 -12px;
     opacity: 0;
   }
 }
-@keyframes beat-in {
+@keyframes slam {
   0% {
     opacity: 0;
-    scale: 1.8;
+    scale: 2.2;
+  }
+  60% {
+    opacity: 1;
+    scale: 0.92;
   }
 }
 @keyframes hoist {
@@ -1182,29 +1204,11 @@ html[data-motion="reduced"] .ch.wrong-b::before {
     width: min(30rem, 100vw - 18rem);
   }
   .score {
+    --big: 0.6;
     bottom: calc(100% - var(--line-y) + var(--type) * 0.75 + 44px + var(--half));
   }
   .message {
     bottom: calc(100% - var(--line-y) + var(--type) * 0.75 + 12px + var(--half));
-  }
-  .score-part b {
-    font-size: 22px;
-  }
-  .score.size-small .weave b {
-    font-size: 18px;
-  }
-  .score.size-good .weave b {
-    font-size: 24px;
-  }
-  .score.size-near .weave b {
-    font-size: 30px;
-  }
-  .score.size-best .weave b {
-    font-size: 36px;
-  }
-  .score-op {
-    font-size: 16px;
-    line-height: 24px;
   }
   .typing-line {
     --size: min(var(--type), (100vw - 64px) / (var(--chars) * 0.69));

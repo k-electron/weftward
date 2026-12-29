@@ -200,7 +200,7 @@ export function createMusic(ctx: BaseAudioContext, synth: Synth, graph: Graph) {
     }
   }
 
-  const stirLevel = (): number => Math.min(1, Math.max(0, (tension - 1) / 5));
+  const stirLevel = (): number => Math.min(1, Math.max(0, (tension - 1) / 30));
 
   function setMix(): void {
     if (playing?.scene !== 'crossing') return;

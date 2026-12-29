@@ -1,7 +1,7 @@
 /** All the sound, made on the spot with Web Audio. Silent, never broken, where there is none. */
 import type { Settings } from '../app/profile.ts';
 import type { GameEvent } from '../game/types.ts';
-import type { AudioApi } from './api.ts';
+import { type AudioApi, SUM_LEAD, SUM_STEP, slamAt } from './api.ts';
 import * as fx from './effects.ts';
 import { createGraph } from './graph.ts';
 import { createMusic } from './music.ts';
@@ -89,7 +89,7 @@ export function createAudio(
     const after = now + (pulled ? 0.55 : 0);
     let fallen = 0;
     let knots = 0;
-    let beats = 0;
+    let slam = 0;
 
     for (const event of events) {
       switch (event.type) {
@@ -113,18 +113,23 @@ export function createAudio(
           if (event.clean) fx.cleanGroup(sound, now);
           break;
         case 'charm':
-          // One that multiplies the line has its beat as the sum is read out, matching the screen.
-          if (event.effect.times) fx.times(sound, now + 0.02 + beats++ * 0.18, beats - 1);
-          else if (now - lastCharm >= CHARM_GAP) {
+          // Those that fire as the line ends have their say at the pull.
+          if (!pulled && now - lastCharm >= CHARM_GAP) {
             lastCharm = now;
             fx.charm(sound, now);
           }
           break;
         case 'pull':
           fx.pull(sound, now, event.size);
+          // Each charm a step higher, then the Weave lands: the same beats as the screen.
+          event.steps.forEach((step, i) => {
+            const at = now + SUM_LEAD + SUM_STEP * i;
+            if (step.times !== 1) fx.times(sound, at, i);
+            else fx.share(sound, at, i);
+          });
+          slam = slamAt(event.steps.length);
+          fx.slam(sound, now + slam, event.size);
           graph.duck(now, 1.8, 0.5);
-          tension = 1;
-          music.setTension(tension);
           break;
         case 'felled':
           fallen += event.moths.length;
@@ -136,13 +141,14 @@ export function createAudio(
         case 'allLoose':
           fx.allLoose(sound, after + 0.55 + knots * 0.4);
           break;
+        // After the pull has had its say, so that the bell is heard.
         case 'mark':
-          fx.mark(sound, after + 0.25 + event.index * 0.16, event.index);
+          fx.mark(sound, now + slam + 0.75 + event.index * 0.2, event.index);
           break;
         case 'guardianLeaves': {
           const start = after + 0.9;
           fx.guardianLeaves(sound, start);
-          graph.duck(start, 4, 0.3);
+          graph.duck(start, 4.5, 0.15);
           break;
         }
       }

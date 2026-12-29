@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { barFor, filledBy, pullSize } from './pull.ts';
+import { barFor, counted, pullSize } from './pull.ts';
 
 describe('the size of a pull', () => {
-  it('goes by the best line made with as many charms, and keeps new best for the record', () => {
-    const sizes = [10, 60, 99, 101].map((weave) => pullSize(weave, 400, 100));
-    expect(sizes).toEqual(['small', 'good', 'near', 'near']);
-    expect(pullSize(401, 400, 100)).toBe('best');
+  it('goes by the best line made with as many charms, and says new best only twice', () => {
+    const sizes = [10, 60, 99, 101].map((worth) => pullSize(worth, 100, 0));
+    expect(sizes).toEqual(['small', 'good', 'near', 'best']);
+    expect(pullSize(101, 100, 2)).toBe('near');
     // Nothing to go by yet.
     expect(pullSize(40, 0, 0)).toBe('good');
   });
@@ -16,8 +16,8 @@ describe('the size of a pull', () => {
     expect([barFor(lines, 5, 2), barFor(lines, 3, 1), barFor({}, 4, 1)]).toEqual([30, 0, 0]);
   });
 
-  it('counts only the best lines, so a longer crossing reaches no further', () => {
-    expect(filledBy([10, 40, 30], 2)).toBe(70);
-    expect(filledBy([10, 40, 30, 5, 5], 2)).toBe(70);
+  it('counts only the first lines, so a longer crossing reaches no further', () => {
+    expect(counted([10, 40, 30], 2)).toEqual([10, 40]);
+    expect(counted([10, 40, 30, 500, 500], 2)).toEqual([10, 40]);
   });
 });

@@ -2,40 +2,44 @@
 import type { Intro } from '../content/intro.ts';
 import type { Explained } from '../content/tutorial.ts';
 import type { HelpCue, LinePart, Requirement, RunSummary, StarGate } from '../core/types.ts';
-import type { Charm, Marks, PullSize } from '../game/types.ts';
+import type { Charm, CharmId, Marks, PullSize, PullStep } from '../game/types.ts';
 
 /** 'card': a tutorial card is up, between lines, and waits to be read. */
 export type Phase = 'draft' | 'card' | 'ready' | 'typing' | 'paused' | 'ending';
 
-/** A charm that multiplied the line, named as it does. */
-export interface Factor {
-  name: string;
-  times: number;
-  colour: string;
-}
+/** One held charm's beat in the sum. */
+export type Beat = PullStep & { colour: string };
 
 export interface Pull {
+  /** Before any charm added to them. */
   thread: number;
   tension: number;
-  factors: readonly Factor[];
+  /** The charms that added to the line, in the order the sum reads them out. */
+  beats: readonly Beat[];
+  /** How many have had their turn. One more than there are, and the Weave is in. */
+  at: number;
   weave: number;
   /** How loudly to celebrate. */
   size: PullSize;
   id: number;
 }
 
-/** What charms have just added to one side of the sum. Quick ones run together. */
-export interface Pay {
-  amount: number;
-  colour: string;
-  /** Goes up with each addition, to show it afresh. */
-  seq: number;
-  at: number;
+export type HeldCharm = Charm & { fired: number; colour: string };
+
+/** What the last line would have woven as held, and with the change. */
+export interface Would {
+  from: number;
+  to: number;
 }
 
-export type Pays = Partial<Record<'thread' | 'tension', Pay>>;
-
-export type HeldCharm = Charm & { fired: number; colour: string };
+/** A charm on offer. */
+export interface Offer {
+  charm: Charm;
+  /** With no room left, this is the best of the swaps. */
+  would: Would | null;
+  /** With no room left, each held charm it could take the place of. */
+  swaps: readonly { id: CharmId; would: Would | null }[];
+}
 
 export interface Note {
   title: string;
@@ -61,6 +65,7 @@ export interface CrossingView {
   help: readonly HelpCue[];
   /** What the level says to this line, or a nudge after a slip. */
   message: string | null;
+  /** This line so far, leaving out what charms add: they have their say at the pull. */
   thread: number;
   tension: number;
   dust: number;
@@ -72,7 +77,6 @@ export interface CrossingView {
   early: boolean;
   /** The Weave marks on the thread, where there are any. */
   marks: Readonly<Marks> | null;
-  pays: Pays;
   charms: readonly HeldCharm[];
   knots: readonly Requirement[];
   loosened: ReadonlySet<string>;
@@ -82,7 +86,7 @@ export interface CrossingView {
   drilling: readonly string[];
   /** The guardian is on its way off. */
   leaving: boolean;
-  cards: readonly Charm[] | null;
+  cards: readonly Offer[] | null;
   rerolls: number;
   homed: { f: boolean; j: boolean };
   /** A tutorial card: on its own between lines, or words for the first draft. */

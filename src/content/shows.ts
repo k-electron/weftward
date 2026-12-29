@@ -3,7 +3,8 @@ import type { Phase } from '../core/config/types.ts';
 import type { LearnerRecord } from '../core/types.ts';
 import { homeIsles } from './isles.ts';
 
-export function shows(phase: Phase, record: LearnerRecord) {
+/** `crossings` is how many have been finished: charms go by that, whatever the isle. */
+export function shows(phase: Phase, record: LearnerRecord, crossings = 0) {
   const firstGate = phase.levels.findIndex((l) => l.needsStars > 0) + 1;
   return {
     /** Dust and the Market: once there is an isle home. */
@@ -16,7 +17,7 @@ export function shows(phase: Phase, record: LearnerRecord) {
     book: record.level >= phase.showsFrom.book,
     /** Charm lore, rarity and the finer points of knots. */
     flavour: record.level >= phase.showsFrom.flavour,
-    charms: record.level >= phase.showsFrom.charms,
+    charms: crossings >= phase.showsFrom.charms,
     /** From the isle before the first star gate. */
     stars: record.level >= firstGate - 1,
     /** The long practice count. */

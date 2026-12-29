@@ -150,9 +150,12 @@ export interface PhaseSettings {
   /** A key is behind when its clean presses are under this share of the average. */
   behind: number;
   sittingGapHours: number;
-  /** The isle the learner has to reach before the screens first speak of each of these. */
+  /**
+   * When the screens first speak of each of these: the isle the learner has to reach, except for
+   * `sum` (Thread x Tension) and `charms`, which count finished crossings.
+   */
   showsFrom: Record<
-    'advisor' | 'marks' | 'story' | 'charms' | 'book' | 'total' | 'flavour',
+    'advisor' | 'marks' | 'story' | 'sum' | 'charms' | 'book' | 'total' | 'flavour',
     number
   >;
 }

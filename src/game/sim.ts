@@ -7,16 +7,8 @@ import type { Key, LinePart, LineScore, PressReply, Requirement } from '../core/
 import { CHARMS } from './charms.ts';
 import { createCrossing } from './crossing.ts';
 import { createLoom } from './loom.ts';
-import {
-  bankCrossing,
-  buyCharm,
-  buyFinish,
-  buyTown,
-  FINISHES,
-  latestFor,
-  newGameSave,
-  TOWN,
-} from './shop.ts';
+import { barFor } from './pull.ts';
+import { bankCrossing, buyCharm, buyFinish, buyTown, FINISHES, newGameSave, TOWN } from './shop.ts';
 import type { CharmId, Crossing, GameSave } from './types.ts';
 
 /** Typical line length (spaces not counted) and lines a crossing, by level. */
@@ -25,8 +17,10 @@ const LINES = [7, 8, 8, 8, 8, 8, 8, 8, 6, 8];
 /** About 22 crossings for Phase 1. */
 export const PHASE = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 9, 10, 10];
 
-/** The fewest lines a crossing takes, for the thread's marks. */
+/** The fewest lines a crossing takes, for the thread's marks and stored bests. */
 const FEWEST = 5;
+/** Crossings in a made-up visit, after which the learner rests. */
+export const VISIT = 4;
 
 export function keysFor(level: number): Key[] {
   return [...['f', 'j'], ...(level > 1 ? ['d', 'k'] : []), ...(level > 2 ? ['s', 'l'] : [])]
@@ -137,16 +131,22 @@ export function typeLine(
 
 export type Drafter = 'random' | 'thoughtful';
 
-/** What the held charms weave on the same made-up lines. */
-function worth(charms: CharmId[], level: number, weakestKey: Key, typist: Typist): number {
+/** What the held charms weave over one made-up crossing, the same one every time. */
+export function worth(
+  charms: readonly CharmId[],
+  level: number,
+  weakestKey: Key | null,
+  typist: Typist,
+  lines = 7,
+): number {
   const rng = createRng(99);
   const loom = createLoom(weakestKey);
-  loom.state.charms = charms;
-  for (let i = 0; i < 12; i++) {
+  loom.state.charms = [...charms];
+  for (let i = 0; i < lines; i++) {
     const line = makeLine(rng, level);
     loom.lineStart(line.parts, line.text);
     for (const p of typeText(rng, line.text, typist)) loom.press(p.reply, p.expected, p.hit);
-    loom.lineEnd(NO_SCORE);
+    loom.lineEnd();
   }
   return loom.state.weave;
 }
@@ -161,6 +161,8 @@ export interface CrossingRun {
   /** Marks passed on the thread. */
   marks: number;
   rate: number | null;
+  /** Held at the end, to carry to the next crossing of the visit. */
+  charms: CharmId[];
 }
 
 export function runCrossing(opts: {
@@ -171,8 +173,10 @@ export function runCrossing(opts: {
   passed?: boolean;
   /** Whether charms are dealt yet. */
   charms?: boolean;
+  /** Held from earlier crossings of this visit. */
+  held?: readonly CharmId[];
 }): CrossingRun {
-  const { level, seed, save, drafter, passed = false, charms = true } = opts;
+  const { level, seed, save, drafter, passed = false, charms = true, held = [] } = opts;
   const rng = createRng(seed * 7 + 1);
   const keys = keysFor(level);
   const weakestKey = rng.pick(keys.filter((k) => k !== ' '));
@@ -185,25 +189,36 @@ export function runCrossing(opts: {
     keysInPlay: keys,
     weakestKey,
     fewest: FEWEST,
-    bestLine: save.isleLine?.[level] ?? 0,
-    ...(save.isleHeld ? { held: save.isleHeld } : {}),
-    rate: latestFor(save.isleRate, level),
+    held,
+    pick: charms,
+    ...(save.isleHeld ? { bests: save.isleHeld } : {}),
+    rateFor: (n) => barFor(save.isleMarks ?? {}, level, n),
   });
+  const offer = crossing.draft();
+  if (offer) {
+    const full = crossing.full;
+    const now = crossing.loom.charms;
+    const options = offer.flatMap((c): { id: CharmId; drop?: CharmId; set: CharmId[] }[] =>
+      full
+        ? now.map((drop) => ({ id: c.id, drop, set: now.map((h) => (h === drop ? c.id : h)) }))
+        : [{ id: c.id, set: [...now, c.id] }],
+    );
+    if (drafter === 'random') {
+      const pick = rng.pick(options);
+      crossing.take(pick.id, pick.drop);
+    } else {
+      const value = (set: readonly CharmId[]) => worth(set, level, weakestKey, typist);
+      const best = options
+        .map((o) => ({ ...o, v: value(o.set) }))
+        .reduce((a, b) => (b.v > a.v ? b : a));
+      if (full && value(now) >= best.v) crossing.skip();
+      else crossing.take(best.id, best.drop);
+    }
+  }
   const lines: number[] = [];
   let spawned = 0;
   const count = LINES[level - 1] as number;
   for (let n = 0; n < count; n++) {
-    const offer = charms ? crossing.draft() : null;
-    if (offer) {
-      const held = crossing.loom.charms;
-      const value = (id: CharmId) => worth([...held, id], level, weakestKey, typist);
-      const pick =
-        drafter === 'random'
-          ? rng.pick(offer)
-          : offer.map((c) => ({ c, v: value(c.id) })).reduce((best, x) => (x.v > best.v ? x : best))
-              .c;
-      crossing.take(pick.id);
-    }
     const before = crossing.loom.weave;
     const line = makeLine(rng, level);
     const events = typeLine(crossing, line, typeText(rng, line.text, typist), [
@@ -226,6 +241,7 @@ export function runCrossing(opts: {
     felled: result.felled,
     marks: crossing.marks?.passed ?? 0,
     rate: result.rate,
+    charms: crossing.loom.charms,
   };
 }
 
@@ -256,22 +272,33 @@ export interface PhaseRow extends CrossingRun {
 export function runPhases(
   seed: number,
   drafter: Drafter,
-  /** The first isle charms are dealt on, as the level file has it. */
-  charmsFrom: number,
+  /** Finished crossings before charms are dealt, as the level file has it. */
+  charmsAfter: number,
   crossings = PHASE.length * 2,
 ): PhaseRow[] {
   let save = newGameSave();
   const passed: number[] = [];
+  let held: CharmId[] = [];
   return Array.from({ length: crossings }, (_, i) => {
     const level = PHASE[i] ?? 10;
     const passes = i < PHASE.length && PHASE[i + 1] !== level;
-    // Once charms have turned up they stay, on replays of earlier isles too.
-    const charms = (PHASE[Math.min(i, PHASE.length - 1)] as number) >= charmsFrom;
-    const run = runCrossing({ level, seed: seed + i, save, drafter, passed: passes, charms });
+    const charms = i >= charmsAfter;
+    if (i % VISIT === 0) held = [];
+    const run = runCrossing({
+      level,
+      seed: seed + i,
+      save,
+      drafter,
+      passed: passes,
+      charms,
+      held,
+    });
+    held = run.charms;
     if (passes) passed.push(level);
     save = bankCrossing(save, {
       level,
       rate: run.rate,
+      held: run.charms.length,
       heldBest: run.heldBest,
       dust: run.dust,
       weave: run.weave,

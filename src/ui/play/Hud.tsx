@@ -1,94 +1,121 @@
 /** Thread x Tension, the charms held, the thread along the top and the guardian's knots. */
-import type { CrossingView, Factor, Pay, Pull } from '../../app/view.ts';
+import type { Beat, CrossingView, Pull } from '../../app/view.ts';
 import type { Requirement, StarGate } from '../../core/types.ts';
 import type { Charm } from '../../game/types.ts';
 import { knotCount, knotShort, openKnots } from '../components/knotwords.ts';
 
+const number = (n: number) => n.toLocaleString('en-GB');
+/** Without a trail of noughts: ×1.75, ×2, ×3.5. */
+const factor = (n: number) => String(Math.round(n * 100) / 100);
+
+/** A charm's share of the sum, as it is said by the number and on its pill. */
+export const shareOf = (b: Beat): string =>
+  [b.thread && `+${b.thread}`, b.tension && `+${b.tension}`, b.times !== 1 && `×${factor(b.times)}`]
+    .filter(Boolean)
+    .join(' ');
+
+/**
+ * The sum. While a line is typed it is Thread x Tension, with no charms in it. At the pull each
+ * charm adds its share in turn, and then the Weave lands above. Every number shown is a true one.
+ */
 export function Score({ view }: { view: CrossingView }) {
-  // Weave joins the sum once it has been explained.
-  const pull: Pull | null = view.explained.pull ? view.pull : null;
-  const thread = view.pull?.thread ?? view.thread;
-  const tension = view.pull?.tension ?? view.tension;
-  const { pays } = view;
+  // Weave joins the screen once it has been explained, and what makes it a crossing later.
+  const pull = view.explained.pull ? view.pull : null;
+  const landed = pull !== null && pull.at > pull.beats.length;
+  const had = pull ? pull.beats.slice(0, pull.at) : [];
+  const beat = pull && !landed ? had.at(-1) : undefined;
+  const sum = view.explained.sum;
+  const thread = pull ? pull.thread + had.reduce((n, b) => n + b.thread, 0) : view.thread;
+  const tension = pull ? pull.tension + had.reduce((n, b) => n + b.tension, 0) : view.tension;
+  const times = had.reduce((n, b) => n * b.times, 1);
+  const by = had.filter((b) => b.times !== 1).at(-1);
   return (
-    <div class={`score ${pull ? `pulled size-${pull.size}` : ''} ${view.leaving ? 'parting' : ''}`}>
-      <div class="score-part thread">
-        <b key={thread} class="pop">
-          {thread}
-        </b>
-        <span>Thread</span>
-        {pays.thread && <Paid key={pays.thread.seq} pay={pays.thread} />}
-      </div>
-      <span class="score-op">×</span>
-      <div class="score-part tension">
-        <b key={tension} class="pop">
-          {tension}
-        </b>
-        <span>Tension</span>
-        {pays.tension && <Paid key={pays.tension.seq} pay={pays.tension} />}
-      </div>
-      {pull && (
-        <>
-          {/* Each charm that multiplies the line has its turn, so the sum is always right. */}
-          {pull.factors.map((f, i) => (
-            <Times key={`${pull.id}-${f.name}`} factor={f} beat={i} />
-          ))}
-          <div class="score-total" key={pull.id} style={{ '--beat': pull.factors.length }}>
-            <span class="score-op">=</span>
-            <div class="score-part weave">
-              {/* The sum is only ever shown finished: a number counting up would read as wrong. */}
-              <b>{pull.weave}</b>
-              <span>{pull.size === 'best' ? 'New best!' : 'Weave'}</span>
-            </div>
+    <div
+      class={`score ${landed ? `pulled size-${pull.size}` : ''} ${view.leaving ? 'parting' : ''}`}
+    >
+      {sum && (
+        <div class="score-sum">
+          <div class="score-part thread">
+            <b key={thread} class="pop">
+              {number(thread)}
+            </b>
+            <span>Thread</span>
+            {beat && beat.thread > 0 && <Paid key={pull?.at} beat={beat} amount={beat.thread} />}
           </div>
-        </>
+          <span class="score-op">×</span>
+          <div class="score-part tension">
+            <b key={tension} class="pop">
+              {number(tension)}
+            </b>
+            <span>Tension</span>
+            {beat && beat.tension > 0 && <Paid key={pull?.at} beat={beat} amount={beat.tension} />}
+          </div>
+          {by && (
+            <>
+              <span class="score-op">×</span>
+              <div class="score-part times" style={{ color: by.colour }}>
+                <b key={times} class="pop">
+                  {factor(times)}
+                </b>
+                <span>{view.charms.find((c) => c.id === by.id)?.name}</span>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {landed && (
+        <div class="score-part weave" key={pull.id}>
+          {/* The answer is only ever shown finished: a number counting up would read as wrong. */}
+          <b>{number(pull.weave)}</b>
+          <span>{pull.size === 'best' ? 'New best!' : 'Weave'}</span>
+        </div>
       )}
     </div>
   );
 }
 
-/** What charms have just added, floating up from the number they added it to. */
-function Paid({ pay }: { pay: Pay }) {
+/** What the charm whose turn it is adds, floating up from the number it adds it to. */
+function Paid({ beat, amount }: { beat: Beat; amount: number }) {
   return (
-    <em class="paid" style={{ color: pay.colour }} aria-hidden="true">
-      +{pay.amount}
+    <em class="paid" style={{ color: beat.colour }} aria-hidden="true">
+      +{amount}
     </em>
   );
 }
 
-/** One more number in the sum, under the name of the charm that brought it. */
-function Times({ factor, beat }: { factor: Factor; beat: number }) {
-  return (
-    <div class="score-factor" style={{ '--beat': beat, color: factor.colour }}>
-      <span class="score-op">×</span>
-      <div class="score-part times">
-        <b>{Math.round(factor.times * 100) / 100}</b>
-        <span>{factor.name}</span>
-      </div>
-    </div>
-  );
-}
-
-/** A charm as a pill: its colour, and its rule in a few characters. */
+/**
+ * A charm as a pill: its colour, and its rule in a few characters. At the pull each lights in turn
+ * and keeps what it added.
+ */
 export function Pills({
   charms,
+  pull = null,
 }: {
   charms: readonly (Charm & { fired?: number; colour: string })[];
+  pull?: Pull | null;
 }) {
+  const had = pull ? pull.beats.slice(0, pull.at) : [];
+  const turn = pull && pull.at <= pull.beats.length ? had.at(-1)?.id : undefined;
   return (
     <ul class="charm-tags" aria-label="Charms held">
-      {charms.map((c) => (
-        <li
-          key={`${c.id}-${c.fired}`}
-          class={c.fired ? 'fired' : ''}
-          style={{ '--charm': c.colour }}
-          title={`${c.name}. ${c.text}`}
-        >
-          <i aria-hidden="true" />
-          <span class="sr-only">{`${c.name}: `}</span>
-          <span class="charm-short">{c.short}</span>
-        </li>
-      ))}
+      {charms.map((c) => {
+        const share = had.find((b) => b.id === c.id);
+        return (
+          <li
+            key={share ? c.id : `${c.id}-${c.fired}`}
+            class={turn === c.id ? 'lit' : share ? 'paid-up' : c.fired ? 'fired' : ''}
+            style={{ '--charm': c.colour }}
+            title={`${c.name}. ${c.text}`}
+          >
+            <i aria-hidden="true" />
+            <span class="sr-only">{`${c.name}: `}</span>
+            <span class="charm-short">{c.short}</span>
+            {pull?.beats.some((b) => b.id === c.id) && (
+              <em class="share">{share ? shareOf(share) : ''}</em>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

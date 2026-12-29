@@ -56,6 +56,7 @@ const pull = (weave: number) =>
     times: 1,
     weave,
     fullyClean: true,
+    steps: [],
     size: 'good',
   });
 const setTension = (next: number) => {

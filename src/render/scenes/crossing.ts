@@ -221,6 +221,13 @@ export function createCrossingScene(
     perch.x = isle.x + berth.perch[0] * isleRadius;
     perch.y = Math.max(span * 1.05 + 6, isle.y - berth.perch[1] * isleRadius);
     perch.y += Math.sin(time * 0.9) * 3 * u * drift;
+    // A moth that rides high stays clear of the thread, pennants and charms at the top middle.
+    // These are that block's sizes in the stylesheet, in its own rem.
+    const rem = 17 * (w >= 2300 && h >= 1300 ? 1.45 : w >= 1700 && h >= 900 ? 1.18 : 1);
+    if (perch.y - span < 9 * rem) {
+      const hudHalf = Math.min(15 * rem, Math.max(12 * rem, (w - 36 * rem) / 2));
+      perch.x = Math.max(perch.x, Math.min(w / 2 + hudHalf + rem + span, w - span));
+    }
 
     let open = 0.62;
     let flap = Math.sin(swarmClock * 1.7) * 0.07 + flinch * 0.14;

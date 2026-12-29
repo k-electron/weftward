@@ -4,6 +4,7 @@ import type { Phase } from '../core/config/types.ts';
 export type TutorialTrigger =
   | 'onboarding'
   | 'crossing1-line2'
+  | 'second-crossing'
   | 'first-results'
   | 'first-stars'
   | 'first-gate'
@@ -62,10 +63,16 @@ export const TUTORIAL: readonly TutorialStep[] = [
     text: 'Press a wrong key and the line stays put until you press the right one. There is no backspace to worry about.',
   },
   {
-    id: 'tut-pull',
+    id: 'tut-weave',
     trigger: 'crossing1-line2',
     title: 'Weave, your score',
-    text: 'Each line makes Weave: Thread, your right letters, times Tension, which goes up for each word with no miss. A miss takes nothing away. The moths it sweeps up cannot hurt you.',
+    text: 'Each line you finish makes Weave. Right letters and clean words make more. A miss takes nothing away.',
+  },
+  {
+    id: 'tut-sum',
+    trigger: 'second-crossing',
+    title: 'Thread times Tension',
+    text: "Weave is Thread, this line's right letters, times Tension. Each clean word adds 1 Tension, and it keeps growing until the crossing ends.",
   },
   {
     id: 'tut-knots',
@@ -86,10 +93,10 @@ export const TUTORIAL: readonly TutorialStep[] = [
     text: 'This isle opens at a star total. Replay whichever isles you like to win more. A strong one can make up for another.',
   },
   {
-    id: 'tut-charms',
+    id: 'tut-voyage',
     trigger: 'first-draft',
     title: 'Charms',
-    text: 'A charm is a little rule that changes your score for this crossing only. Pick one of three. It never changes what you type. Press F or J to move, space to choose.',
+    text: 'A charm adds to your score. Pick one each crossing. They stay until you rest, so your set grows. Next visit starts a new one.',
   },
   {
     id: 'tut-dust',
@@ -137,7 +144,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-marks',
     trigger: 'marks',
     title: 'Three marks',
-    text: 'The gold thread at the top fills with your Weave. Pass a mark and a bell rings. They come from your own best, and nothing depends on them.',
+    text: 'The gold thread at the top fills with the Weave of your first lines. Pass a mark and a bell rings. Nothing depends on them.',
   },
 ];
 
@@ -164,8 +171,10 @@ export function tutorialSteps(
 
 /** What the play screen keeps to itself until the card that explains it has been shown. */
 export const explained = (seen: readonly string[]) => ({
-  /** The score: Thread, Tension and Weave. */
-  pull: seen.includes('tut-pull'),
+  /** The score, Weave. (`tut-pull` was an older save's card for it.) */
+  pull: seen.includes('tut-weave') || seen.includes('tut-pull'),
+  /** What makes it: Thread and Tension. */
+  sum: seen.includes('tut-sum'),
   knots: seen.includes('tut-knots'),
   /** The three marks on the thread. */
   marks: seen.includes('tut-marks'),

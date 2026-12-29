@@ -3,9 +3,10 @@ import { PAGES } from '../content/pages.ts';
 import { ALL } from '../core/layout.ts';
 import { DEFAULT_BARS, newRecord } from '../core/learner/record.ts';
 import type { KeyRecord, LearnerRecord, LooseEnd, Verdicts } from '../core/types.ts';
-import { CHARMS, RETIRED } from '../game/charms.ts';
-import { FINISHES, newGameSave, readByHeld, readByIsle, TOWN } from '../game/shop.ts';
-import type { GameSave } from '../game/types.ts';
+import { CHARMS, NOW_FREE, RETIRED } from '../game/charms.ts';
+import { MAX_HELD } from '../game/crossing.ts';
+import { FINISHES, freshVoyage, newGameSave, readByHeld, readByIsle, TOWN } from '../game/shop.ts';
+import type { GameSave, LineRecord, Voyage } from '../game/types.ts';
 import { PROFILE_VERSION, type Profile, type RunLog, type Settings } from './profile.ts';
 
 export interface Prefs {
@@ -55,7 +56,7 @@ const MIGRATIONS: Record<number, (doc: Obj) => Obj> = {};
 const MAX_DATE = 8.64e15;
 /** Moves, mix-ups and noticing keep their last ten tries. */
 const SKILL_WINDOW = 10;
-const MOST = { id: 60, runs: 5000, tips: 5000, read: 500, loose: 200, label: 200 };
+const MOST = { id: 60, runs: 5000, tips: 5000, read: 500, loose: 200, label: 200, line: 400 };
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -162,6 +163,42 @@ function learnerRecord(v: Obj, level: number, levels: number): LearnerRecord {
   };
 }
 
+/** A line that doesn't read is left out: it only shows what a charm would have done. */
+function lineRecord(v: unknown): LineRecord | null {
+  if (!isObj(v) || !Array.isArray(v.parts)) return null;
+  const { marks, tension } = v;
+  const parts = v.parts.filter(isObj).filter((p) => {
+    const { text, kind } = p;
+    return (
+      typeof text === 'string' &&
+      typeof kind === 'string' &&
+      text.length <= MOST.line &&
+      [...text].every((c) => c === ' ' || isKey(c))
+    );
+  }) as unknown as LineRecord['parts'];
+  const length = parts.map((p) => p.text).join(' ').length;
+  const reads =
+    parts.length === v.parts.length &&
+    typeof marks === 'string' &&
+    length <= MOST.line &&
+    marks.length === length &&
+    /^[chmvCH]*$/.test(marks) &&
+    isCount(tension) &&
+    tension >= 1;
+  return reads ? { parts, marks, tension } : null;
+}
+
+function voyage(v: unknown): Voyage {
+  if (!isObj(v)) return freshVoyage(0);
+  const charms = unique(items(v.charms, isId).filter((id) => CHARMS.some((c) => c.id === id)));
+  return {
+    sitting: whole(v.sitting),
+    charms: charms.slice(0, MAX_HELD),
+    picked: isCount(v.picked) ? Math.floor(v.picked) : null,
+    last: lineRecord(v.last),
+  };
+}
+
 function gameSave(v: Obj): GameSave {
   const fresh = newGameSave();
   /** The ids we still have something for, and whatever everyone starts with. */
@@ -183,8 +220,13 @@ function gameSave(v: Obj): GameSave {
   if (tips.length > MOST.tips) {
     tips = [...unique(tips.slice(0, -MOST.tips)), ...tips.slice(-MOST.tips)];
   }
-  // A charm no longer sold comes off the list, and its price goes back.
-  const refund = unique(items(v.charmsKnown, isId)).reduce((n, id) => n + (RETIRED[id] ?? 0), 0);
+  // A charm no longer sold comes off the list, and its price goes back. So does the price of one
+  // that everyone now has, once: a save with no voyage is from before then.
+  const freed = isObj(v.voyage) ? {} : NOW_FREE;
+  const refund = unique(items(v.charmsKnown, isId)).reduce(
+    (n, id) => n + (RETIRED[id] ?? freed[id] ?? 0),
+    0,
+  );
   const untold = whole(v.refund) + refund;
   return {
     dust: whole(v.dust) + refund,
@@ -197,7 +239,9 @@ function gameSave(v: Obj): GameSave {
     crossings: whole(v.crossings),
     isleLine: readByIsle(v.isleLine),
     isleRate: readByIsle(v.isleRate),
+    isleMarks: readByHeld(v.isleMarks),
     isleHeld: readByHeld(v.isleHeld),
+    voyage: voyage(v.voyage),
     lastOpening: known(v.lastOpening, CHARMS),
     pages: known(v.pages, PAGES),
     read: unique(items(v.read, isId)).slice(0, MOST.read),

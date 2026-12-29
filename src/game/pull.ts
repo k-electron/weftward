@@ -8,19 +8,24 @@ import type { ByHeld, Marks, PullSize } from './types.ts';
 const GOOD = 0.45;
 const NEAR = 0.98;
 
+/** The most times one crossing says "New best!". */
+export const BESTS_A_CROSSING = 2;
+
 /**
- * `record` is the best line on this isle outright: only beating it is a new best. `bar` is the best
- * made holding as many charms as now, which is what a line can fairly be judged against. 0 where
- * there is nothing to compare with.
+ * `worth` is the line's own Weave, woven again as if Tension had started at 1, so that late lines
+ * aren't always big. `bar` is the best such line holding as many charms (0 with nothing to compare),
+ * and `said` how many new bests this crossing has had.
  */
-export function pullSize(weave: number, record: number, bar: number): PullSize {
-  if (record > 0 && weave > record) return 'best';
+export function pullSize(worth: number, bar: number, said: number): PullSize {
   if (bar <= 0) return 'good';
-  if (weave >= bar * NEAR) return 'near';
-  return weave >= bar * GOOD ? 'good' : 'small';
+  if (worth > bar && said < BESTS_A_CROSSING) return 'best';
+  if (worth >= bar * NEAR) return 'near';
+  return worth >= bar * GOOD ? 'good' : 'small';
 }
 
-/** The best line with `held` charms on this isle, else with fewer, else on an earlier one. */
+/**
+ * The number for `held` charms on this isle, else for fewer, else on an earlier isle. 0 with none.
+ */
 export function barFor(lines: ByHeld, isle: number, held: number): number {
   for (let at = isle; at > 0; at--) {
     for (let n = held; n >= 0; n--) {
@@ -36,7 +41,7 @@ const SHARES = [0.55, 0.8, 1];
 /** Dust for passing each mark. */
 export const MARK_DUST: readonly number[] = [3, 4, 6];
 
-/** `rate` is the best Weave a line so far; `lines` the fewest this crossing can take. */
+/** `rate` is the best Weave a line with as many charms; `lines` the fewest the crossing can take. */
 export function marksFor(rate: number, lines: number): Marks {
   const whole = rate * lines;
   return {
@@ -47,12 +52,11 @@ export function marksFor(rate: number, lines: number): Marks {
 }
 
 /**
- * The Weave the marks go by: the best lines of the crossing, as many as its fewest. So it only
- * grows, a crossing that ends early loses nothing, and a long one is no easier.
+ * The lines of a crossing that marks and stored bests count: the first ones, as many as its fewest.
+ * So a longer crossing pays no more.
  */
-export function filledBy(lineWeaves: readonly number[], lines: number): number {
-  return [...lineWeaves]
-    .sort((a, b) => b - a)
-    .slice(0, lines)
-    .reduce((sum, weave) => sum + weave, 0);
+export function counted(lineWeaves: readonly number[], lines: number): number[] {
+  return lines > 0 ? lineWeaves.slice(0, lines) : [...lineWeaves];
 }
+
+export const sum = (list: readonly number[]): number => list.reduce((n, x) => n + x, 0);
