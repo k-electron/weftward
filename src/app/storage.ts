@@ -26,6 +26,8 @@ const LEVELS = loadPhase().levels.length;
 let replaced: Profile | undefined;
 let db: IDBPDatabase | null = null;
 let readOnly = false;
+/** What 'profile' holds in the database, when it's known to be good. The next write backs it up. */
+let lastStored: Profile | undefined;
 
 const saver = makeSaver<Profile>(write, () => {
   storageNotice.value =
@@ -34,12 +36,14 @@ const saver = makeSaver<Profile>(write, () => {
 
 async function write(doc: Profile): Promise<void> {
   if (!db || readOnly || tabState.value !== 'ok') return;
+  // Everything is asked for in one go, then committed. Reading the old copy first would leave a
+  // gap in which a reload throws the whole save away.
   const tx = db.transaction(STORE, 'readwrite');
-  const previous = await tx.store.get('profile');
-  if (previous !== undefined && readSave(previous, LEVELS).ok)
-    await tx.store.put(previous, 'backup');
-  await tx.store.put(doc, 'profile');
-  await tx.done;
+  const puts = [tx.store.put(doc, 'profile')];
+  if (lastStored) puts.push(tx.store.put(lastStored, 'backup'));
+  tx.commit();
+  await Promise.all([...puts, tx.done]);
+  lastStored = doc;
 }
 
 function prefs(): Prefs {
@@ -52,6 +56,7 @@ function prefs(): Prefs {
 async function read(): Promise<Profile> {
   const fresh = () => newProfile(Date.now(), prefs());
   readOnly = false;
+  lastStored = undefined;
   try {
     db ??= await openDB(LOCK, 1, {
       upgrade: (d) => {
@@ -64,7 +69,10 @@ async function read(): Promise<Profile> {
     if (main === undefined && backup === undefined) return fresh();
 
     const first = readSave(main, LEVELS);
-    if (first.ok) return first.profile;
+    if (first.ok) {
+      lastStored = first.profile;
+      return first.profile;
+    }
     if (first.reason === 'newer') {
       readOnly = true;
       storageNotice.value =
@@ -144,6 +152,7 @@ async function replaceSave(next: Profile, old?: Profile): Promise<boolean> {
       }
       await tx.store.put(next, 'profile');
       await tx.done;
+      lastStored = next;
     } catch {
       return false;
     }
