@@ -8,6 +8,7 @@ import { Onboarding } from './onboarding/Onboarding.tsx';
 import { Play } from './play/Play.tsx';
 import { Almanac } from './screens/Almanac.tsx';
 import { Book } from './screens/Book.tsx';
+import { Finale } from './screens/Finale.tsx';
 import { Homerow } from './screens/Homerow.tsx';
 import { Market } from './screens/Market.tsx';
 import { Results } from './screens/Results.tsx';
@@ -31,6 +32,8 @@ function Current() {
       );
     case 'results':
       return <Results />;
+    case 'finale':
+      return <Finale {...(at.again ? { again: true } : {})} />;
     case 'book':
       return <Book />;
     case 'almanac':

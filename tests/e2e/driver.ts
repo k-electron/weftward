@@ -224,6 +224,11 @@ export async function setOut(page: Page): Promise<void> {
   const { screen } = await read(page);
   if (screen === 'crossing') return;
   if (screen === 'title') await spaceTo(page, 'homerow');
+  // The end of the phase: a player presses through it to the results.
+  for (let i = 0; i < 30 && (await read(page)).screen === 'finale'; i++) {
+    await page.keyboard.press('Space');
+    await settle();
+  }
   if ((await read(page)).screen === 'results') {
     await choose(page, /^(Next crossing|Homerow|Choose an isle)$/);
     await page.waitForFunction(

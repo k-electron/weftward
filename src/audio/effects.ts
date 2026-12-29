@@ -296,7 +296,59 @@ export function guardianLeaves({ synth, dest, harmony }: Kit, at: number) {
   }
 }
 
-export function uiSound({ synth, dest, harmony }: Kit, at: number, sound: UiSound) {
+/**
+ * The finished sky: a string for each isle as its patch is woven, over chords that grow, then bells
+ * as the whole of it lights. Timed to the canvas.
+ */
+function finale({ synth, dest, harmony }: Kit, at: number) {
+  const low = 36 + harmony.root;
+  const chords: [after: number, chord: number, hold: number, gain: number][] = [
+    [0, 0, 1.2, 0.02],
+    [2.2, 1, 0.8, 0.028],
+    [3.8, 3, 0.6, 0.035],
+    [5.4, 0, 2.2, 0.05],
+  ];
+  for (const [after, chord, hold, gain] of chords) {
+    synth.pad({
+      dest,
+      at: at + after,
+      midis: (harmony.chords[chord] ?? []).map((step) => low + 12 + step),
+      cutoff: 1000 + after * 120,
+      attack: 1,
+      hold,
+      gain,
+      decay: after > 5 ? 3 : 1.4,
+      priority: 3,
+    });
+  }
+  for (let isle = 0; isle < 10; isle++) {
+    synth.pluck({
+      dest,
+      at: at + 0.4 + isle * 0.46,
+      midi: scaleNote(harmony, isle, 55),
+      pan: (isle - 4.5) * 0.12,
+      cutoff: 2000 + isle * 180,
+      gain: 0.08 + isle * 0.005,
+      decay: 1.3,
+      priority: 3,
+    });
+  }
+  [5, 7, 9, 10].forEach((degree, i) => {
+    const hz = midiToHz(scaleNote(harmony, degree, 67));
+    bell(synth, dest, at + 5.5 + i * 0.22, hz, 0.05, 2.4, (i - 1.5) * 0.35);
+  });
+  synth.noise({
+    dest,
+    at: at + 4.6,
+    attack: 1.2,
+    gain: 0.035,
+    decay: 1.6,
+    filter: { type: 'bandpass', hz: 900, to: 5200, q: 0.9 },
+  });
+}
+
+export function uiSound(kit: Kit, at: number, sound: UiSound) {
+  const { synth, dest, harmony } = kit;
   const string = (degree: number, after: number, gain: number) =>
     synth.pluck({
       dest,
@@ -307,6 +359,9 @@ export function uiSound({ synth, dest, harmony }: Kit, at: number, sound: UiSoun
       decay: 0.45,
     });
   switch (sound) {
+    case 'finale':
+      finale(kit, at);
+      break;
     case 'move':
       bead(synth, dest, at, 760 * (1 + around(0.04)));
       break;

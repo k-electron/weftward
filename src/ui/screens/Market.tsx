@@ -10,7 +10,7 @@ import { keyName } from '../book/analysis.ts';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
 import { MoreBelow } from '../components/MoreBelow.tsx';
-import { MothMark } from '../components/MothMark.tsx';
+import { Portrait } from '../components/Portrait.tsx';
 import { Tabs } from '../components/Tabs.tsx';
 import { useHomeScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
@@ -315,7 +315,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
                             : deny(`Nobody has seen it yet. It waits at isle ${isle.level}.`)
                         }
                       >
-                        <MothMark rank={g.rank} met={met} left={gone} />
+                        <Portrait level={isle.level} rank={g.rank} met={met} left={gone} />
                         <span class="rogue-name">{met ? g.name : 'Not met yet'}</span>
                         <span class="muted">{met ? g.title : `Waits at isle ${isle.level}`}</span>
                         {met && (

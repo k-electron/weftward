@@ -137,10 +137,13 @@ async function mount(
   let activeAt = 0;
   let scene: Scene | null = null;
 
+  const framing = { finale: 0 };
+
   const env: Env = {
     renderer: app.renderer,
     sky,
     textures,
+    framing,
     settings: () => wanted.settings,
     anchor: (index) => wanted.anchor(index),
     kick(px) {
@@ -179,6 +182,8 @@ async function mount(
 
   function show(): void {
     const changed = scene !== null;
+    const { name } = wanted.scene;
+    if (name === 'crossing' || name === 'title') framing.finale = 0;
     scene?.destroy();
     scene = null;
     sky.reset();

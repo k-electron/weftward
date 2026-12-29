@@ -88,9 +88,12 @@ export const PAGES: readonly Page[] = [
     id: 'page-look-up',
     title: 'A new page, in fresh ink',
     last: true,
-    text: 'The edge holds. Ten isles, ten names, nine strands pulling true. I was not waiting for you, and I will not pretend. You are only the one who came and kept looking. That turns out to be the better thing to be. Now tip your head back. Above Homerow there is a whole row of sky that nobody has said aloud in years. E is up there, which I am told is very popular. So, I hope, is she. Bring the cushion.',
+    text: 'The edge holds. Ten isles, ten names, nine strands pulling true. I was not waiting for you, and I will not pretend. You are only the one who came and watched what you wove. That turns out to be the better thing to be. You typed all nine home keys with nothing on the screen to help. If your eyes stayed up here, that is typing without looking. It is one row. The rest of the keyboard is still ahead of you, under sky nobody has said aloud in years. E is up there, which I am told is very popular. So, I hope, is Maudry. Bring the cushion.',
   },
 ];
+
+/** The one that ends Phase 1. */
+export const LAST_PAGE = PAGES.find((p) => p.last) as Page;
 
 /** The page the next crossing turns up, or null when there's nothing to find yet. */
 export function nextPage(found: readonly string[], phaseDone: boolean): Page | null {

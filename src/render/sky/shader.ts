@@ -34,6 +34,7 @@ struct Sky {
   uDim: f32,
   uLight: f32,
   uWhole: f32,
+  uRich: f32,
 }
 
 @group(0) @binding(0) var<uniform> sky: Sky;
@@ -121,7 +122,7 @@ fn dyeAt(i: f32, j: f32, x: f32, y: f32, s: f32, a: vec3<f32>, b: vec3<f32>, tin
   let h = y / sky.uRes.y;
   let night = vec3<f32>(0.09, 0.11, 0.23);
   let low = mix(a, night, 0.2);
-  var col = mix(mix(night, a, 0.36), low, smoothstep(0.05, 0.85, h + (noise(vec2<f32>(j * 0.17, 2.0)) - 0.5) * 0.35));
+  var col = mix(mix(night, a, 0.36 + 0.3 * sky.uRich), low, smoothstep(0.05, 0.85, h + (noise(vec2<f32>(j * 0.17, 2.0)) - 0.5) * 0.35));
   let swirl = fbm(vec2<f32>(i * 0.055 + sin(j * 0.11) * 0.9, j * 0.15));
   if (swirl > 0.6) { col = mix(col, mix(a, b, 0.4), 0.45); }
   if (swirl > 0.7) { col = mix(col, b, 0.4); }
@@ -272,7 +273,10 @@ fn clothAt(p: vec2<f32>, s: f32, loose: bool) -> vec3<f32> {
     // The fell: the newest rows catch the light.
     cloth = cloth * (1.0 + 0.2 * (1.0 - smoothstep(0.0, 34.0 * s, abs(p.y - sky.uFell))));
   }
-  if (mode == 2 && p.y < sky.uFell - 30.0 * s) { cloth = cloth * 0.74; }
+  if (mode == 2 && p.y < sky.uFell - 30.0 * s) { cloth = cloth * mix(0.74, 1.0, sky.uRich); }
+  // The finished sky, for the finale: fuller colour and more light.
+  let grey = dot(cloth, vec3<f32>(0.2126, 0.7152, 0.0722));
+  cloth = max(vec3<f32>(0.0), mix(vec3<f32>(grey), cloth, 1.0 + 0.35 * sky.uRich)) * (1.0 + 0.16 * sky.uRich);
   if (seam > 0.0) {
     let dash = step(0.42, fract((p.x * 0.7 + p.y) / (15.0 * s)));
     let thread = mix(vec3<f32>(0.82, 0.77, 0.66), vec3<f32>(0.95, 0.76, 0.34), gilt);
@@ -404,6 +408,7 @@ uniform float uTime;
 uniform float uDim;
 uniform float uLight;
 uniform float uWhole;
+uniform float uRich;
 
 float hash(vec2 p) {
   vec2 q = fract(p * vec2(0.1031, 0.1137));
@@ -471,7 +476,7 @@ vec3 dyeAt(float i, float j, float x, float y, float s, vec3 a, vec3 b, float ti
   float h = y / uRes.y;
   vec3 night = vec3(0.09, 0.11, 0.23);
   vec3 low = mix(a, night, 0.2);
-  vec3 col = mix(mix(night, a, 0.36), low, smoothstep(0.05, 0.85, h + (noise(vec2(j * 0.17, 2.0)) - 0.5) * 0.35));
+  vec3 col = mix(mix(night, a, 0.36 + 0.3 * uRich), low, smoothstep(0.05, 0.85, h + (noise(vec2(j * 0.17, 2.0)) - 0.5) * 0.35));
   float swirl = fbm(vec2(i * 0.055 + sin(j * 0.11) * 0.9, j * 0.15));
   if (swirl > 0.6) col = mix(col, mix(a, b, 0.4), 0.45);
   if (swirl > 0.7) col = mix(col, b, 0.4);
@@ -605,7 +610,10 @@ vec3 clothAt(vec2 p, float s, bool loose) {
     cloth *= 1.12 - 0.34 * depth;
     cloth *= 1.0 + 0.2 * (1.0 - smoothstep(0.0, 34.0 * s, abs(p.y - uFell)));
   }
-  if (mode == 2 && p.y < uFell - 30.0 * s) cloth *= 0.74;
+  if (mode == 2 && p.y < uFell - 30.0 * s) cloth *= mix(0.74, 1.0, uRich);
+  // The finished sky, for the finale: fuller colour and more light.
+  float grey = dot(cloth, vec3(0.2126, 0.7152, 0.0722));
+  cloth = max(vec3(0.0), mix(vec3(grey), cloth, 1.0 + 0.35 * uRich)) * (1.0 + 0.16 * uRich);
   if (seam > 0.0) {
     float dash = step(0.42, fract((p.x * 0.7 + p.y) / (15.0 * s)));
     vec3 thread = mix(vec3(0.82, 0.77, 0.66), vec3(0.95, 0.76, 0.34), gilt);

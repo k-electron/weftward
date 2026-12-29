@@ -17,6 +17,7 @@ export function useHomeScene(): void {
       stars: p.learner.stars,
       level: p.learner.level,
       worn: p.game.worn,
+      whole: p.learner.phaseDone,
     });
   }, [s, p?.game.town, p?.game.worn, p?.learner]);
 }

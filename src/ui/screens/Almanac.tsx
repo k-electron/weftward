@@ -1,11 +1,13 @@
 /** The handbook, and the pages of the story found so far. */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { audio, profile, updateProfile } from '../../app/store.ts';
+import { audio, go, profile, screen, updateProfile } from '../../app/store.ts';
 import { almanac, type Block, type Entry, SECTIONS } from '../../content/almanac.ts';
-import { PAGES } from '../../content/pages.ts';
+import { isleFor } from '../../content/isles.ts';
+import { LAST_PAGE, PAGES } from '../../content/pages.ts';
 import { PHASE } from '../book/phase.ts';
 import { HomeKeys } from '../components/HomeKeys.tsx';
 import { MoreBelow } from '../components/MoreBelow.tsx';
+import { Portrait } from '../components/Portrait.tsx';
 import { ReadingPage } from '../components/ReadingPage.tsx';
 import { useQuietScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
@@ -108,6 +110,15 @@ export function Almanac({ entry: asked, onClose }: { entry?: string; onClose?: (
   useScreenFocus();
 
   const open = all.find((e) => e.id === openId) ?? first;
+  const moth = isleFor(Number(open.id.replace(/^guardian-/, '')));
+  // Not over a crossing, which would be left behind.
+  const rewatch = open.id === LAST_PAGE.id && !onClose && profile.value?.learner.phaseDone;
+  const watchAgain = () => {
+    audio.value?.ui('choose');
+    // Coming back should find this page still open.
+    screen.value = { name: 'almanac', entry: open.id };
+    go({ name: 'finale', again: true });
+  };
 
   useEffect(() => {
     article.current?.scrollTo({ top: 0 });
@@ -244,9 +255,25 @@ export function Almanac({ entry: asked, onClose }: { entry?: string; onClose?: (
           <article class="panel entry" ref={article}>
             <p class="eyebrow">{sectionOf(open)}</p>
             <h2 class="heading">{open.title}</h2>
+            {moth && (
+              <Portrait
+                key={moth.level}
+                level={moth.level}
+                rank={moth.guardian.rank}
+                met
+                left={profile.value?.learner.passed.includes(moth.level) ?? false}
+              />
+            )}
             {open.body.map((block, i) => (
               <Body key={`${open.id}-${i}`} block={block} />
             ))}
+            {rewatch && (
+              <p>
+                <button type="button" class="btn" data-nav onClick={watchAgain}>
+                  Watch the sky mend again
+                </button>
+              </p>
+            )}
             {open.seeAlso.length > 0 && (
               <div class="see-also">
                 <h3>See also</h3>

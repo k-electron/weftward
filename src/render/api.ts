@@ -20,7 +20,12 @@ export type StageScene =
       stars: Record<number, number>;
       level: number;
       worn: GameSave['worn'];
-      /** Phase 1 is done: the ten patches light one after another (FINALE_MS), then hold. */
+      /** Phase 1 is done: every patch of the sky stays woven, whatever is still adrift. */
+      whole?: boolean;
+      /**
+       * Play the finale: the ten patches light one after another (FINALE_MS), then hold, with the
+       * town in the middle. The next 'homerow' scene without it eases back to the usual framing.
+       */
       finale?: boolean;
     }
   /** A crossing to one isle. `mended` 0..1 is how much sky was already woven when it started. */

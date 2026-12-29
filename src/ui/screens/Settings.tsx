@@ -275,6 +275,21 @@ export function SettingsScreen() {
           </p>
         </section>
 
+        {p.learner.phaseDone && (
+          <section class="panel">
+            <h2 class="heading">The finished sky</h2>
+            <p class="muted">The end of Phase 1, and the last page of the story.</p>
+            <button
+              type="button"
+              class="btn"
+              data-nav
+              onClick={() => go({ name: 'finale', again: true })}
+            >
+              Watch the sky mend again
+            </button>
+          </section>
+        )}
+
         <section class="panel">
           <h2 class="heading">Made with</h2>
           <p class="muted">Weftward is open source under the MIT licence. Thank you to:</p>

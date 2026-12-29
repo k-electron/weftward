@@ -2,7 +2,7 @@
  * Homerow: the home isle with everything built on it, the Weftward at her mooring, and the ten
  * isles hanging on threads. Each isle that is home has its own patch of sky woven in its dyes, so
  * with all ten the sky is whole; the rest are adrift over bare warp. The interface covers the left
- * third, so the subject sits right of centre.
+ * third, so the subject sits right of centre, except in the finale, when there is no interface.
  *
  * Also here: the finale when Phase 1 is done, and the shipyard's close look at the Weftward.
  */
@@ -27,6 +27,8 @@ import type { Env, Scene } from './scene.ts';
 
 const FAR_DEPTH = 16;
 const HOME_DEPTH = 10;
+/** How long the view takes to move back over after the finale, s. */
+const SETTLE_S = 1.4;
 /** The shipyard's panel covers this much of the window's left, px. */
 const PANEL = 548;
 
@@ -57,6 +59,13 @@ const PATCH: [number, number][] = [
   [0.915, 0.47],
   [0.965, 0.1],
 ];
+
+/** The same two, spread over the whole window for the finale. */
+const WIDE_CHART: [number, number][] = CHART.map((_, i) => [
+  0.055 + i * 0.099,
+  i % 2 ? 0.16 : 0.34,
+]);
+const WIDE_PATCH: [number, number][] = PATCH.map((_, i) => [0.05 + i * 0.1, i % 2 ? 0.08 : 0.48]);
 
 function star(g: Graphics, x: number, y: number, r: number, won: boolean, alpha: number): void {
   const points: number[] = [];
@@ -99,6 +108,8 @@ export function createHomerowScene(
   const rand = rng(31);
   const passed = new Set(request.passed);
   const finale = request.finale === true;
+  /** 1 while framed for the finale, easing to 0 once it is over. */
+  let wide = finale ? 1 : easeInOut(env.framing.finale);
 
   const node = new Container();
   const threads = new Container();
@@ -209,7 +220,7 @@ export function createHomerowScene(
   halo.stroke({ color: DYE.weld, width: 2.4, cap: 'round' });
   marks.addChildAt(halo, 0);
 
-  const lights = finale ? createLights(textures, town.lamps.length) : null;
+  const lights = wide > 0 ? createLights(textures, town.lamps.length) : null;
   if (lights) node.addChild(lights.node);
   const windows = town.lamps.map(() => new Point());
   const point = new Vector3();
@@ -219,6 +230,7 @@ export function createHomerowScene(
   const pan = { x: 0, y: 0 };
   let glow = 0;
   let age = 0;
+  let drawn = performance.now();
   let shipyard = false;
   /** 0 at the mooring .. 1 close up in the shipyard. */
   let ship = 0;
@@ -228,19 +240,22 @@ export function createHomerowScene(
   /** How woven and how lit each patch is, and the gold of its joins. */
   function patches(still: boolean): void {
     const { w, h } = frame;
-    let gilt = 0;
+    let gilt = wide;
+    let rich = wide;
     if (finale) {
+      rich = still ? ramp(age, 0.4, 2.4) : ramp(age, 5.4, 7);
       gilt = still ? 1 : ramp(age, 5.4, 6.6);
       // With nothing moving, the whole quilt fades in; after that it is simply woven.
       if (still) sky.u.uWhole = age < 2.4 ? ramp(age, 0.4, 2.4) : 0;
     }
+    sky.u.uRich = rich;
     if (Math.abs(gilt - gilded) > 0.01 || (gilt !== gilded && (gilt === 0 || gilt === 1))) {
       gilded = gilt;
       for (const [i, isle] of isles.entries()) sky.patchDye(i, isle.dyes, gilt);
     }
     for (const [i, isle] of isles.entries()) {
-      let woven = isle.isHome ? 1 : 0;
-      let light = 0;
+      let woven = isle.isHome || request.whole ? 1 : 0;
+      let light = 0.16 * wide;
       if (finale && still) woven = age < 2.4 ? 0 : 1;
       else if (finale) {
         const start = 0.4 + i * 0.46;
@@ -250,8 +265,9 @@ export function createHomerowScene(
         light = Math.max(flash, 0.16 * ramp(age, 5.4, 7));
       }
       const [x, y] = PATCH[i] as [number, number];
-      sky.u.uPatch[i * 4] = x * w + pan.x;
-      sky.u.uPatch[i * 4 + 1] = y * h + pan.y;
+      const [wx, wy] = WIDE_PATCH[i] as [number, number];
+      sky.u.uPatch[i * 4] = lerp(x, wx, wide) * w + pan.x;
+      sky.u.uPatch[i * 4 + 1] = lerp(y, wy, wide) * h + pan.y;
       sky.u.uPatch[i * 4 + 2] = light;
       sky.u.uPatch[i * 4 + 3] = woven;
     }
@@ -281,13 +297,22 @@ export function createHomerowScene(
       const { w, h, u } = frame;
       const still = env.settings().reduceMotion;
       const drift = still ? 0 : 1;
-      age += dt;
+      // By the clock, not by `dt`: the page opens on the clock, and a slow machine must have woven
+      // the sky by then. No one frame counts for long, so a hidden tab skips nothing.
+      const now = performance.now();
+      age += Math.min(now - drawn, 1000) / 1000;
+      drawn = now;
       placed ||= dt > 0;
       const want = shipyard ? 1 : 0;
       ship = still ? want : damp(ship, want, 7, dt);
       if (Math.abs(ship - want) < 0.002) ship = want;
       const away = easeInOut(ship);
-      const looking = shipyard ? null : focused;
+      if (finale) env.framing.finale = 1;
+      else {
+        env.framing.finale = still ? 0 : Math.max(0, env.framing.finale - dt / SETTLE_S);
+        wide = easeInOut(env.framing.finale);
+      }
+      const looking = shipyard || finale ? null : focused;
       const current = isles[(looking ?? request.level) - 1];
       const aim = looking !== null ? isles[looking - 1] : undefined;
       // The view leans a little towards whatever is being looked at.
@@ -300,7 +325,7 @@ export function createHomerowScene(
 
       // Everything but the boat steps out of the way of the shipyard.
       const radius = Math.min(w * 0.265, h * 0.45);
-      const hx = w * 0.668 + pan.x * 0.5;
+      const hx = w * lerp(0.668, 0.5, wide) + pan.x * 0.5;
       const hy = h * 0.69 + pan.y * 0.5 + Math.sin(time * 0.45) * 4 * u * drift;
       home.position.copyFrom(world.at(hx, hy + away * h * 0.85, HOME_DEPTH, frame));
       home.scale.set(radius * worldPerPx(HOME_DEPTH, h));
@@ -359,8 +384,9 @@ export function createHomerowScene(
         const loose = isle.isHome ? 0.25 : 1;
         const bob = Math.sin(time * (0.5 + 0.05 * i) + isle.phase) * 7 * u * loose * drift;
         const sway = Math.sin(time * 0.31 + isle.phase * 2) * 5 * u * loose * drift;
-        isle.x = isle.spot[0] * w + sway + pan.x;
-        isle.y = isle.spot[1] * h + bob + pan.y - away * h * 0.8;
+        const [wx, wy] = WIDE_CHART[i] as [number, number];
+        isle.x = lerp(isle.spot[0], wx, wide) * w + sway + pan.x;
+        isle.y = lerp(isle.spot[1], wy, wide) * h + bob + pan.y - away * h * 0.8;
         // In the finale each swells as its patch is woven.
         const swell =
           finale && !still ? Math.sin(Math.PI * ramp(age, 0.4 + i * 0.46, 1.6 + i * 0.46)) : 0;
@@ -379,7 +405,7 @@ export function createHomerowScene(
         isle.behind.alpha = 0.85 * fade;
         isle.thread.node.alpha = (isle.isHome ? 0.55 : 0.3) * fade;
         isle.thread.lay(
-          isle.x + (isle.x - w * 0.68) * 0.05,
+          isle.x + (isle.x - w * lerp(0.68, 0.5, wide)) * 0.05,
           -10,
           isle.x - sway,
           isle.y * 0.5,
@@ -402,7 +428,7 @@ export function createHomerowScene(
         halo.position.set(current.x, current.y + 2 * u);
         halo.scale.set((0.55 + u * 0.45) * (looking !== null ? 1.15 : 1));
         halo.rotation = still ? 0 : time * 0.25;
-        halo.alpha = looking !== null ? 1 : 0.6;
+        halo.alpha = (looking !== null ? 1 : 0.6) * (1 - wide);
       }
       glow = damp(glow, looking !== null ? 1 : 0.55, 4, still ? 1 : dt);
       if (shipyard) {
@@ -415,7 +441,7 @@ export function createHomerowScene(
         sky.u.uGlow[0] = current.x;
         sky.u.uGlow[1] = current.y;
         sky.u.uGlow[2] = 150 * u;
-        sky.u.uGlow[3] = finale ? 0 : glow;
+        sky.u.uGlow[3] = glow * (1 - wide);
       }
 
       if (lights) {
@@ -424,8 +450,9 @@ export function createHomerowScene(
           point.set(lamp[0], lamp[1], lamp[2]).applyMatrix4(world3d);
           world.view.worldToScreen(point, windows[i] as Point);
         }
-        lights.update(age, time, frame, !still, windows);
-        lights.node.alpha = fade;
+        // After the finale they are shown as it left them, fading as the view moves over.
+        lights.update(finale ? age : 60, time, frame, finale && !still, windows);
+        lights.node.alpha = fade * wide;
       }
     },
 

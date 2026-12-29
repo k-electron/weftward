@@ -11,6 +11,11 @@ export interface Env {
   sky: Sky;
   textures: Textures;
   settings(): Readonly<Settings>;
+  /**
+   * How far Homerow is framed for the finale, 1 all the way .. 0 as usual. It outlives the scene,
+   * so the view can ease back after the screens in between.
+   */
+  framing: { finale: number };
   anchor(index: number): { x: number; y: number } | null;
   /** Shake the canvas, px at full strength. The stage applies the player's setting. */
   kick(px: number): void;

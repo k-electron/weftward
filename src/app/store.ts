@@ -16,6 +16,8 @@ export type Screen =
   /** `practiceLevel` replays an older isle. */
   | { name: 'crossing'; practiceLevel?: number }
   | { name: 'results' }
+  /** The end of Phase 1. `again` is a second viewing. */
+  | { name: 'finale'; again?: boolean }
   | { name: 'book' }
   | { name: 'almanac'; entry?: string }
   | { name: 'settings' };
@@ -37,7 +39,7 @@ export function go(next: Screen): void {
 }
 
 /** Screens that are only ever gone forward into. */
-const ONE_WAY: ReadonlySet<Screen['name']> = new Set(['onboarding', 'crossing']);
+const ONE_WAY: ReadonlySet<Screen['name']> = new Set(['onboarding', 'crossing', 'finale']);
 
 /**
  * Back to where the player came from. Title and Homerow are as far back as it goes: false there,

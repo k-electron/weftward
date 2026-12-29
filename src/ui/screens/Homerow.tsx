@@ -8,12 +8,13 @@ import { ISLES, type Isle, isleFor } from '../../content/isles.ts';
 import { startRun } from '../../core/index.ts';
 import type { LearnerRecord, StarGate } from '../../core/types.ts';
 import { phaseProgress } from '../book/analysis.ts';
+import { type Finding, findings } from '../book/findings.ts';
 import { PHASE } from '../book/phase.ts';
 import { atCheck, checkAhead, checkWords } from '../components/check.ts';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
 import { Meter } from '../components/Meter.tsx';
-import { MothMark } from '../components/MothMark.tsx';
+import { Portrait } from '../components/Portrait.tsx';
 import { gateFor, offeredIsle, waitsForRest } from '../components/play.ts';
 import { Stars } from '../components/Stars.tsx';
 import { useCheckGuard } from '../components/useCheckGuard.tsx';
@@ -70,7 +71,7 @@ function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
       <h2>{isle.name}</h2>
       <p>{isle.skill}</p>
       <div class="guardian">
-        <MothMark rank={isle.guardian.rank} met left={state === 'home'} />
+        <Portrait level={isle.level} rank={isle.guardian.rank} met left={state === 'home'} />
         <p>
           <strong>{isle.guardian.name}</strong>
           <span class="muted">{state === 'home' ? 'has gone home' : isle.guardian.title}</span>
@@ -94,14 +95,37 @@ function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
   );
 }
 
+/** Where the road ends for now: that it is finished, and what is still worth doing. */
+function PhaseDone({ useful }: { useful: Finding | undefined }) {
+  return (
+    <section class="panel phase-done" aria-labelledby="phase-done-title">
+      <h2 id="phase-done-title">Phase 1 is done</h2>
+      <p>Nothing else is needed. The other rows are not in Weftward yet.</p>
+      <p>
+        {useful ? (
+          <>
+            To keep your hand in, the Pattern Book suggests: <strong>{useful.title}</strong>, at{' '}
+            {isleFor(useful.level)?.name}.
+          </>
+        ) : (
+          'To keep your hand in, practise on any isle you like.'
+        )}
+      </p>
+    </section>
+  );
+}
+
 export function Homerow() {
   const p = profile.value;
-  const [chosen, setChosen] = useState(() => (p ? offeredIsle(p.learner) : 1));
+  const [useful] = useState(() =>
+    p?.learner.phaseDone ? findings(p.learner, p.runs, 1)[0] : undefined,
+  );
+  const [chosen, setChosen] = useState(() => useful?.level ?? (p ? offeredIsle(p.learner) : 1));
   const [said, setSaid] = useState('');
   const [seen, setSeen] = useState<number | null>(null);
   // With the check ahead its notice does the talking: Bobbin's "no help today" may not be true yet.
   const [tip] = useState(() =>
-    p && !atCheck(p.learner)
+    p && !atCheck(p.learner) && !p.learner.phaseDone
       ? pickTip({
           trigger: 'before',
           record: p.learner,
@@ -146,11 +170,12 @@ export function Homerow() {
   const pick = (level: number) => {
     const target = isleFor(level);
     if (!target) return;
-    const state = stateOf(record, level);
-    if (state === 'adrift' || (level === record.level && (gate || resting))) {
+    // An isle travelled on from is still adrift, but it has been reached and can be practised.
+    const unreached = stateOf(record, level) === 'adrift' && level > record.level;
+    if (unreached || (level === record.level && (gate || resting))) {
       audio.value?.ui('deny');
       setSaid(
-        state === 'adrift'
+        unreached
           ? `${target.name} is still adrift. Mend the isles before it first.`
           : `${target.name} is not open just yet.`,
       );
@@ -175,9 +200,7 @@ export function Homerow() {
         <IsleCard p={p} isle={isle} />
 
         {check && <p class="notice-line">{checkWords(check)}</p>}
-        {record.phaseDone && (
-          <p class="notice-line">Phase 1 is done. Keep your keys warm on any isle you like.</p>
-        )}
+        {record.phaseDone && <PhaseDone useful={useful} />}
         {record.checkPassed && !record.phaseDone && (
           <p class="notice-line">
             You passed the check. A little more practice on each key finishes the phase.

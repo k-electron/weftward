@@ -317,9 +317,44 @@
   font-size: 0.9em;
   line-height: 1.3;
 }
-.guardian .moth {
-  width: 52px;
+.guardian .portrait {
+  width: 76px;
+}
+/* One box for the picture and the mark that stands in for it, so nothing moves when it comes. */
+.portrait {
+  display: flex;
   flex: none;
+  aspect-ratio: 3 / 2;
+}
+.portrait > * {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.portrait.unmet img {
+  filter: brightness(0) drop-shadow(0 0 1px #efe6d2a0);
+}
+.entry .portrait {
+  width: 210px;
+  margin-inline: auto;
+}
+.phase-done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s3) var(--s5);
+  font-size: 0.95em;
+  line-height: 1.4;
+}
+.phase-done h2 {
+  font: 600 1.5em / 1.1 var(--font-title);
+  color: var(--weld);
+}
+/* Not room for both: the button and the map already name the isle. */
+@media (max-height: 850px) {
+  .hr-side:has(.phase-done) .isle-card {
+    display: none;
+  }
 }
 .knots-left {
   padding-top: var(--s2);
@@ -625,8 +660,8 @@
   text-align: center;
   cursor: pointer;
 }
-.rogue .moth {
-  width: 88px;
+.rogue .portrait {
+  width: 116px;
 }
 .rogue-name {
   font-size: 1.1em;
@@ -665,6 +700,36 @@
 }
 .moth.unmet .feeler {
   stroke: #efe6d255;
+}
+
+/* ------------------------------------------------------------------ finale */
+
+.finale {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: var(--s4) var(--s4) 4vh;
+}
+.finale-on {
+  background: var(--walnut);
+}
+.last-page {
+  display: flex;
+  width: min(640px, 100%);
+  max-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s3);
+  overflow-y: auto;
+  padding: var(--s5) var(--s6);
+  text-align: center;
+}
+.last-page p:not(.eyebrow) {
+  font-size: 1.1rem;
+  line-height: 1.6;
+  text-wrap: pretty;
 }
 
 /* ------------------------------------------------------------------ results */
@@ -1630,8 +1695,11 @@
   .isle-card h2 {
     font-size: 1.5em;
   }
-  .hr-side .guardian .moth {
-    width: 36px;
+  .hr-side .guardian .portrait {
+    width: 54px;
+  }
+  .phase-done {
+    padding: var(--s2) var(--s4);
   }
   .hr-side .knots-left {
     display: none;

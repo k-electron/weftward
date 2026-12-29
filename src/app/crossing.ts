@@ -5,7 +5,7 @@
 import { type Signal, signal } from '@preact/signals';
 import { pickTip } from '../content/advisor.ts';
 import { isleIntro } from '../content/intro.ts';
-import { nextPage } from '../content/pages.ts';
+import { LAST_PAGE, nextPage } from '../content/pages.ts';
 import { explained, type TutorialTrigger, tutorialSteps } from '../content/tutorial.ts';
 import { confusedPairs, loadPhase, metKeys, starGate, startRun, weakKeys } from '../core/index.ts';
 import { keyFromCode } from '../core/layout.ts';
@@ -16,6 +16,7 @@ import type {
   LinePlan,
   LineScore,
   Requirement,
+  RunSummary,
 } from '../core/types.ts';
 import { createCrossing } from '../game/crossing.ts';
 import { bankCrossing, nextToBuy } from '../game/shop.ts';
@@ -460,11 +461,11 @@ export function startSession(practiceLevel?: number): Session {
     if (!plan) {
       set({ phase: 'ending' });
       // Banked now, so a reload while the sky closes loses nothing. Only the move on waits.
-      bank();
+      const ending = bank();
       askToPersist();
       const still = profile.value?.settings.reduceMotion;
       const farewell = (still ? LEAVE_MS_REDUCED : LEAVE_MS) + MENDED_MS;
-      beat = setTimeout(finish, departing ? farewell : END_MS);
+      beat = setTimeout(() => finish(ending.outcome), departing ? farewell : END_MS);
       return;
     }
     // Leave the finished line up for a moment so the last letter is seen to land.
@@ -547,7 +548,7 @@ export function startSession(practiceLevel?: number): Session {
 
   // ---------------------------------------------------------------- ending
 
-  function bank(): ReturnType<typeof run.finish>['summary'] {
+  function bank(): RunSummary {
     const { record, summary } = run.finish();
     const result = crossing.finish(summary);
     departing = result.events.some((e) => e.type === 'guardianLeaves');
@@ -570,7 +571,12 @@ export function startSession(practiceLevel?: number): Session {
       weave: result.weave,
       dust: result.dust,
     });
-    const page = complete ? nextPage(p.game.pages, record.phaseDone) : null;
+    // The crossing that ends the phase turns up the last page too, read at the finale.
+    const last = summary.outcome === 'phase done' ? LAST_PAGE.id : null;
+    const page = complete
+      ? nextPage(last ? [...p.game.pages, last] : p.game.pages, record.phaseDone)
+      : null;
+    const found = [page?.id, last].filter((id) => id != null);
     const owed = result.dust - banked;
     banked = result.dust;
     updateProfile((now) => {
@@ -585,7 +591,7 @@ export function startSession(practiceLevel?: number): Session {
       return {
         ...now,
         learner: record,
-        game: page ? { ...game, pages: [...game.pages, page.id] } : game,
+        game: found.length ? { ...game, pages: [...game.pages, ...found] } : game,
         runs: summary.lines.length ? [...now.runs, log] : now.runs,
       };
     });
@@ -609,11 +615,11 @@ export function startSession(practiceLevel?: number): Session {
     return summary;
   }
 
-  function finish(): void {
+  function finish(outcome: RunSummary['outcome']): void {
     if (ended) return;
     destroy();
     guardNav(800);
-    go({ name: 'results' });
+    go({ name: outcome === 'phase done' ? 'finale' : 'results' });
   }
 
   function leave(): void {

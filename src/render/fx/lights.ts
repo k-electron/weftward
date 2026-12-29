@@ -58,12 +58,12 @@ export function createLights(textures: Textures, windows: number): Lights {
   /** Where guardian `i` is after `s` 0..1 of its flight. */
   function place(i: number, s: number, f: Frame, out: { x: number; y: number }): void {
     const k = i / (COUNT - 1);
-    // A crown across the top of the sky, clear of the panel on the left.
-    const endX = f.w * lerp(0.4, 0.975, k);
+    // A crown across the whole top of the sky.
+    const endX = f.w * lerp(0.035, 0.965, k);
     const endY = f.h * (0.075 - Math.sin(k * Math.PI) * 0.045);
-    const fromX = f.w * (0.22 + k * 0.1);
+    const fromX = f.w * (0.44 + k * 0.12);
     const fromY = f.h * 1.08;
-    const midX = f.w * lerp(0.5, 1.08, k);
+    const midX = f.w * lerp(-0.04, 1.04, k);
     const midY = f.h * (TEXT_LINE - 0.16);
     const e = easeInOut(s);
     const u = 1 - e;

@@ -44,6 +44,8 @@ export interface Sky {
     uPatch: Float32Array;
     /** how far the whole sky has faded in at once, 0..1 */
     uWhole: number;
+    /** 0..1: fuller colour and more light, for the finished sky of the finale. */
+    uRich: number;
     uFell: number;
     uMode: number;
     uTime: number;
@@ -86,6 +88,7 @@ export function createSky(renderer: Renderer): Sky {
     uDim: { value: 1, type: 'f32' },
     uLight: { value: 1, type: 'f32' },
     uWhole: { value: 0, type: 'f32' },
+    uRich: { value: 0, type: 'f32' },
   });
   const geometry = new Geometry({
     attributes: {
@@ -137,6 +140,7 @@ export function createSky(renderer: Renderer): Sky {
     patchA: vec(4 * PATCHES),
     patchB: vec(4 * PATCHES),
     whole: 0,
+    rich: 0,
     fell: 0,
     mode: 0,
     time: 0,
@@ -184,6 +188,7 @@ export function createSky(renderer: Renderer): Sky {
       u.uLight !== drawn.light ||
       Math.abs(u.uDim - drawn.dim) > 0.002 ||
       Math.abs(u.uWhole - drawn.whole) > 0.004 ||
+      Math.abs(u.uRich - drawn.rich) > 0.004 ||
       moved(u.uTear, drawn.tear, 0.5) ||
       moved(u.uDyeA, drawn.dyeA, 0) ||
       moved(u.uDyeB, drawn.dyeB, 0) ||
@@ -238,6 +243,7 @@ export function createSky(renderer: Renderer): Sky {
       drawn.patchA.set(u.uPatchA);
       drawn.patchB.set(u.uPatchB);
       drawn.whole = u.uWhole;
+      drawn.rich = u.uRich;
       drawn.mode = u.uMode;
       drawn.light = u.uLight;
       drawn.dim = u.uDim;
@@ -283,6 +289,7 @@ export function createSky(renderer: Renderer): Sky {
       u.uGlow.fill(0);
       u.uPatch.fill(0);
       u.uWhole = 0;
+      u.uRich = 0;
       writeDye(u.uDyeA, 0, PLAIN_DYES.main, 0);
       writeDye(u.uDyeB, 0, PLAIN_DYES.second, 0);
       u.uFell = u.uRes[1] as number;
