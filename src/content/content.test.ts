@@ -238,6 +238,15 @@ describe('pickTip', () => {
     expect(tip?.text ?? '').not.toContain('swapping');
   });
 
+  it('talks about the isle being crossed, not the one reached', () => {
+    const waiting = record({ level: 10, failedRuns: 2 });
+    for (let seed = 0; seed < 12; seed++) {
+      const tip = pickTip(context({ record: waiting, isle: 4, seed }));
+      expect(tip?.text ?? '').not.toMatch(/No help today|practice changes/);
+    }
+    expect(pickTip(context({ record: record({ level: 10 }) }))?.text).toMatch(/No help today/);
+  });
+
   it('says the practice changes after two failed runs', () => {
     const tip = pickTip(context({ record: record({ level: 3, failedRuns: 2 }) }));
     expect(tip?.text).toMatch(/practice changes/);

@@ -13,6 +13,8 @@ export type TipTrigger = 'before' | 'line' | 'results' | 'market' | 'return';
 export interface TipContext {
   trigger: TipTrigger;
   record: LearnerRecord;
+  /** The isle being crossed. In practice it isn't the one the learner has reached. */
+  isle?: number;
   game: Pick<GameSave, 'tips' | 'dust'>;
   /** The crossing just ended. */
   summary?: RunSummary;
@@ -65,7 +67,9 @@ const SIGNALS = {
     return gate && gate.need - gate.have <= 2 ? gateSlots(record, gate) : null;
   },
   'gate-closed': ({ record, summary }) => (summary?.gate ? gateSlots(record, summary.gate) : null),
-  stuck: ({ record }) => (record.failedRuns >= 2 ? {} : null),
+  // Failed runs belong to the isle reached, so they say nothing about practice elsewhere.
+  stuck: ({ record, isle = record.level }) =>
+    record.failedRuns >= 2 && isle === record.level ? {} : null,
   away: ({ record, now }) =>
     record.lastPressAt > 0 && now - record.lastPressAt >= DAY ? {} : null,
   'long-sitting': ({ record, now }) =>
@@ -548,7 +552,7 @@ export function pickTip(context: TipContext): { id: string; text: string } | nul
   if (trigger === 'line' && game.tips.slice(-LINE_GAP).some((id) => id.startsWith('bob-line-'))) {
     return null;
   }
-  const level = summary?.level ?? record.level;
+  const level = summary?.level ?? context.isle ?? record.level;
   let best: { tip: Tip; slots: Slots }[] = [];
   for (const candidate of TIPS) {
     const { levels, outcome, signal } = candidate.when;

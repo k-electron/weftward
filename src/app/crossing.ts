@@ -232,6 +232,7 @@ export function startSession(practiceLevel?: number): Session {
     const tip = pickTip({
       trigger,
       record: run.record(),
+      isle: run.level,
       game: p.game,
       ...(line ? { line } : {}),
       now: clock.now(),
