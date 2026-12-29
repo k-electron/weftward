@@ -53,7 +53,7 @@ const number = (n: number): string => n.toLocaleString('en-GB');
 /** The first tutorial card that is due after this crossing, if any. */
 function dueCard(p: Profile, summary: RunSummary, taught: boolean): TutorialStep | null {
   // One new idea a crossing. The first of all has Weave on the way and the knots here.
-  if (taught && p.game.crossings > 1) return null;
+  const full = taught && p.game.crossings > 1;
   const due: [boolean, TutorialTrigger][] = [
     [summary.mode === 'level', 'first-results'],
     [shows(PHASE, p.learner).stars, 'first-stars'],
@@ -62,6 +62,8 @@ function dueCard(p: Profile, summary: RunSummary, taught: boolean): TutorialStep
     [summary.carried.length > 0, 'first-loose-end'],
   ];
   for (const [now, trigger] of due) {
+    // The Pattern Book shows what is weak, and a quick learner meets something new every crossing.
+    if (full && trigger !== 'first-book') continue;
     const step = now ? tutorialSteps(PHASE, trigger, p.game.tips)[0] : undefined;
     if (step) return step;
   }

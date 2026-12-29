@@ -31,7 +31,7 @@ export function shows(phase: Phase, record: LearnerRecord, crossings = 0) {
 /** The Pattern Book opens to someone who has finished a few crossings. */
 export const bookOpen = (phase: Phase, crossings: number): boolean => crossings >= phase.bookAfter;
 
-/** Its button appears once its card has offered it, which may wait for a quiet crossing. */
+/** Its button appears once its card has offered it. */
 export const bookShown = (phase: Phase, game: GameSave): boolean =>
   bookOpen(phase, game.crossings) && game.tips.includes('tut-book');
 
