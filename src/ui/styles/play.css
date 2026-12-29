@@ -175,9 +175,6 @@
 .guardian-knots li.fresh {
   animation: loosen 1.4s var(--ease);
 }
-.guardian-knots li.checking svg {
-  stroke-dasharray: 3 3.8;
-}
 .knot-note {
   grid-column: 2;
   display: flex;
@@ -590,6 +587,13 @@
 .lesson .btn {
   margin-top: var(--s2);
 }
+@media (max-height: 720px) {
+  .lesson {
+    top: calc(var(--line-y) + 36px * var(--text-scale));
+    padding-block: var(--s2) var(--s3);
+    line-height: 1.4;
+  }
+}
 
 .hands .keycap {
   fill: var(--walnut);
@@ -702,6 +706,12 @@
   margin-bottom: var(--s1);
 }
 .pause-hint {
+  border: 0;
+  background: none;
+  padding: var(--s1);
+  font-family: var(--font-ui);
+  cursor: pointer;
+  pointer-events: auto;
   position: absolute;
   left: var(--s5);
   bottom: var(--s4);

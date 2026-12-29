@@ -8,6 +8,7 @@ import { applyLine, keyState, weakerWays } from '../learner/record.ts';
 import { createLineScorer } from '../scorer/line.ts';
 import { isOffHome, runShare, wordsPerMinute } from '../scorer/measures.ts';
 import type {
+  HelpCue,
   LearnerRecord,
   LinePlan,
   LineScore,
@@ -96,6 +97,10 @@ interface Current {
   scorer: LineScorer;
   /** Letters that have had a wrong press. */
   spoiled: Set<number>;
+  /** Wrong tries at each letter, for the rescue. */
+  tries: Map<number, number>;
+  /** Letters the rescue has been seen to help with. Their help stays up. */
+  rescued: Set<number>;
   usual: number;
   done: boolean;
 }
@@ -185,6 +190,22 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     return unmet.length === 0;
   }
 
+  /** What help to give with the letter at `at`, the level's own or the rescue of a cold line. */
+  function helpAt(
+    line: Pick<Current, 'settings' | 'tries' | 'rescued' | 'usual'>,
+    text: string,
+    at: number,
+  ) {
+    const key = text[at] as string;
+    const { help: rules, rescue } = line.settings;
+    if (!rescue) return help.directive(key, rules, working, line.usual);
+    const cue: HelpCue = { key, show: 'finger and key' };
+    if (line.rescued.has(at) || (line.tries.get(at) ?? 0) >= rescue.misses) {
+      return { now: [cue], ifIdle: null };
+    }
+    return { now: [], ifIdle: { afterMs: rescue.wait * 1000, cue, sinceRight: true } };
+  }
+
   function write(): Current {
     const index = lines.length;
     const isCold = coldLeft > 0;
@@ -216,6 +237,12 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     reasons.push(...why, ...ordered);
     if (!line.goalMet) reasons.push(`The goal “${order.goal}” gave way`);
 
+    const helping = {
+      settings,
+      usual,
+      tries: new Map<number, number>(),
+      rescued: new Set<number>(),
+    };
     return {
       plan: {
         text: line.text,
@@ -228,13 +255,12 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
           say: settings.say,
         },
         cold: isCold,
-        help: help.directive(line.text[0] as string, settings.help, working, usual),
+        help: helpAt(helping, line.text, 0),
         why: reasons,
       },
-      settings,
+      ...helping,
       scorer: createLineScorer(line.text, { stepIn: settings.stepIn }),
       spoiled: new Set(),
-      usual,
       done: false,
     };
   }
@@ -285,6 +311,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     };
     if (line.done) return quiet;
     firstPressAt ??= p.t;
+    if (p.helped && line.settings.rescue) line.rescued.add(at);
 
     let cleanLetter = false;
     if (reply.live === 'right' && p.key === expected) {
@@ -295,6 +322,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
         help.miss(expected, p.key, !line.spoiled.has(at), rules, working);
       }
       line.spoiled.add(at);
+      line.tries.set(at, (line.tries.get(at) ?? 0) + 1);
       // Letters typed on in the wrong place are typed again after the screen steps in.
       for (let i = reply.steppedBackTo ?? at; i < at; i++) line.spoiled.add(i);
     }
@@ -305,10 +333,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
       cleanLetter,
     };
     if (reply.lineDone) answer.score = endLine(line, p.t);
-    else {
-      const next = text[reply.cursor] as string;
-      answer.help = help.directive(next, rules, working, line.usual);
-    }
+    else answer.help = helpAt(line, text, reply.cursor);
     return answer;
   }
 

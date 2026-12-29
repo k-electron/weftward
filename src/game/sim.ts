@@ -153,8 +153,10 @@ export function runCrossing(opts: {
   save: GameSave;
   drafter: Drafter;
   passed?: boolean;
+  /** Whether charms are dealt yet. */
+  charms?: boolean;
 }): CrossingRun {
-  const { level, seed, save, drafter, passed = false } = opts;
+  const { level, seed, save, drafter, passed = false, charms = true } = opts;
   const rng = createRng(seed * 7 + 1);
   const keys = keysFor(level);
   const weakestKey = rng.pick(keys.filter((k) => k !== ' '));
@@ -171,7 +173,7 @@ export function runCrossing(opts: {
   let spawned = 0;
   const count = LINES[level - 1] as number;
   for (let n = 0; n < count; n++) {
-    const offer = crossing.draft();
+    const offer = charms ? crossing.draft() : null;
     if (offer) {
       const held = crossing.loom.charms;
       const value = (id: CharmId) => worth([...held, id], level, weakestKey, typist);
@@ -225,6 +227,8 @@ export interface PhaseRow extends CrossingRun {
 export function runPhases(
   seed: number,
   drafter: Drafter,
+  /** The first isle charms are dealt on, as the level file has it. */
+  charmsFrom: number,
   crossings = PHASE.length * 2,
 ): PhaseRow[] {
   let save = newGameSave();
@@ -232,7 +236,9 @@ export function runPhases(
   return Array.from({ length: crossings }, (_, i) => {
     const level = PHASE[i] ?? 10;
     const passes = i < PHASE.length && PHASE[i + 1] !== level;
-    const run = runCrossing({ level, seed: seed + i, save, drafter, passed: passes });
+    // Once charms have turned up they stay, on replays of earlier isles too.
+    const charms = (PHASE[Math.min(i, PHASE.length - 1)] as number) >= charmsFrom;
+    const run = runCrossing({ level, seed: seed + i, save, drafter, passed: passes, charms });
     if (passes) passed.push(level);
     save = bankCrossing(save, {
       dust: run.dust,

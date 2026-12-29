@@ -1,6 +1,6 @@
 /** Every screen at a small and a large desktop size. Pictures are kept for a person to look over. */
 import type { Page } from '@playwright/test';
-import { choose, onboard, open, pause, playCrossing, setOut } from './driver.ts';
+import { choose, onboard, onScreen, open, pause, playCrossing, setOut } from './driver.ts';
 import { expect, test } from './fixtures.ts';
 import { plant, playedSave } from './seed.ts';
 
@@ -63,7 +63,7 @@ for (const viewport of SIZES) {
       await plant(
         page,
         url,
-        playedSave((r) => r.level >= 4, 500),
+        playedSave((r) => r.level >= 6, 500),
       );
       await open(page, url);
       await visit(page, /^Settings$/, 'settings');
@@ -71,7 +71,9 @@ for (const viewport of SIZES) {
       expect(await page.locator('.veil').boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
       await choose(page, /^Keep my progress$/);
       await page.keyboard.press('Escape');
-      await visit(page, /^Almanac$/, 'almanac');
+      // The title takes the focus a frame after it appears: moving before then would be undone.
+      await expect(page.getByRole('button', { name: 'Continue' })).toBeFocused();
+      await visit(page, /^Almanac/, 'almanac');
       await page.keyboard.press('Escape');
       await visit(page, /^Continue$/, 'homerow');
       await visit(page, /^Market$/, 'market-charms');
@@ -89,7 +91,7 @@ for (const viewport of SIZES) {
       await look(page, 'crossing');
       await pause(page);
       await look(page, 'paused');
-      await visit(page, /^Open the almanac$/, 'almanac-from-pause');
+      await visit(page, /^Open the rule book$/, 'almanac-from-pause');
       // Menu keys are ignored for a moment after a page opens, Esc among them.
       await expect(async () => {
         await page.keyboard.press('Escape');
@@ -100,6 +102,14 @@ for (const viewport of SIZES) {
       // The numbers on the results screen count up for a moment.
       await page.waitForTimeout(1500);
       await look(page, 'results');
+
+      // What is opened from the results goes back to them.
+      const headline = await page.locator('.results-head h1').innerText();
+      await choose(page, /^Pattern Book$/);
+      await onScreen(page, 'book');
+      await page.keyboard.press('Escape');
+      await onScreen(page, 'results');
+      await expect(page.locator('.results-head h1')).toHaveText(headline);
     });
   });
 }

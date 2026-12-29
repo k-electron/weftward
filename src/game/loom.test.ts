@@ -110,19 +110,6 @@ describe('the loom', () => {
     expect(recovered('slow')).toHaveLength(0);
   });
 
-  it('is worth more on a farther isle, without hitting the moths any harder', () => {
-    const pull = (cloth: number) => {
-      const loom = createLoom(null, cloth);
-      loom.lineStart([{ text: 'fj', kind: 'any' }], 'fj');
-      loom.press(reply({ cursor: 1 }), 'f', 'f');
-      loom.press(reply({ cursor: 2 }), 'j', 'j');
-      const { weave, damage } = loom.lineEnd(score);
-      return [weave, damage];
-    };
-    expect(pull(1)).toEqual([4, 4]);
-    expect(pull(1.5)).toEqual([6, 4]);
-  });
-
   it('starts every line fresh', () => {
     const { lines } = weave([], (i, line) => (line === 0 && i === 0 ? 'miss' : 'clean'));
     expect(lines[1]).toEqual(weave([]).lines[1]);

@@ -54,10 +54,47 @@ describe('a run', () => {
     const run = start(learner(3), tomorrow);
     const plan = run.nextLine() as LinePlan;
     expect(plan.cold).toBe(true);
-    expect(plan.help).toEqual({ now: [], ifIdle: null });
+    expect(plan.help.now).toEqual([]);
     expect(plan.text).toMatch(/^[fjdk ]+$/);
     const reply = run.press({ key: 'x', t: 0, helped: false });
-    expect(reply.help).toEqual({ now: [], ifIdle: null });
+    expect(reply.help.now).toEqual([]);
+  });
+
+  it('rescues someone stuck on a cold line, for the waiting letter only', () => {
+    const run = start(learner(3), tomorrow);
+    const plan = run.nextLine() as LinePlan;
+    const [first, second] = plan.text;
+    const cue = { key: first, show: 'finger and key' };
+    expect(plan.help.ifIdle).toEqual({ afterMs: 8000, cue, sinceRight: true });
+    const miss = (t: number, helped = false) => run.press({ key: 'x', t, helped });
+    expect(miss(0).help.now).toEqual([]);
+    expect(miss(1).help.now).toEqual([]);
+    expect(miss(2).help.now).toEqual([cue]);
+    const next = run.press({ key: first as string, t: 3, helped: true });
+    expect(next.help.now).toEqual([]);
+    // Waiting brought help for the second letter, and a wrong press doesn't take it away.
+    expect(miss(9000, true).help.now).toEqual([{ key: second, show: 'finger and key' }]);
+    run.press({ key: second as string, t: 9001, helped: true });
+    for (const [i, key] of [...plan.text].entries()) {
+      if (i > 1) run.press({ key, t: 10_000 + i * 400, helped: false });
+    }
+  });
+
+  it('counts a missed letter as missed, and one rescued by waiting neither way', () => {
+    const run = start(learner(3), tomorrow);
+    const plan = run.nextLine() as LinePlan;
+    const letters = [...plan.text];
+    run.press({ key: 'x', t: 0, helped: false });
+    const replies = letters.map((key, i) => run.press({ key, t: 400 + i * 400, helped: i < 2 }));
+    const score = replies.at(-1)?.score;
+    expect(score?.letters[0]?.verdict).toBe('missed');
+    expect(score?.letters[1]?.verdict).toBe('helped');
+  });
+
+  it('gives no rescue on the last isle, where the check is', () => {
+    const last = phase.levels.length;
+    const plan = start(learner(last), tomorrow).nextLine() as LinePlan;
+    expect(plan.help).toEqual({ now: [], ifIdle: null });
   });
 
   it('does not count a letter typed with help showing', () => {

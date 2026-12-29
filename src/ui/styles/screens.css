@@ -291,6 +291,9 @@
 .hr-head h1 {
   font: 600 2.6em / 1 var(--font-title);
 }
+.hr-head h1 small {
+  font: 400 0.36em / 1 var(--font-ui);
+}
 .hr-head .dust {
   padding: var(--s1) var(--s3);
   border-radius: var(--radius);
@@ -495,6 +498,21 @@
 .isles button[aria-pressed="true"] {
   background: #e6b54933;
   box-shadow: inset 0 0 0 1.5px var(--weld);
+}
+/* Unseen targets over the isles the canvas draws, each with its number under it. */
+.map-isles button {
+  position: absolute;
+  width: 6%;
+  height: 17%;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  translate: -50% -32%;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.knots-left li.done {
+  color: var(--verdigris-soft);
 }
 .route-said {
   min-height: 1.4em;
@@ -766,24 +784,13 @@
   font: 600 clamp(2rem, 6vh, 3.2rem) / 1.1 var(--font-title);
   text-wrap: balance;
 }
-.results-story {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--s2) var(--s3);
-  margin: 0;
-  text-align: left;
-}
-.results-story dt {
-  color: var(--woad-soft);
-  font-size: 0.85em;
+.results-left {
+  font-size: 1.15em;
   font-weight: 700;
 }
-.results-story dd {
-  margin: 0;
-  font-size: 1.12em;
-  line-height: 1.4;
-  text-wrap: pretty;
+.results-next {
+  font-size: 1.05em;
+  text-wrap: balance;
 }
 .results-note {
   padding: var(--s2) var(--s3);
@@ -829,16 +836,8 @@
   font-style: normal;
   font-weight: 700;
 }
-.tally-dust .meter {
-  width: min(11rem, 100%);
-  margin: 3px auto 0;
-}
 .results-knots {
   text-align: left;
-}
-.results-knots h2 {
-  margin-bottom: var(--s1);
-  font-size: 1em;
 }
 .results-retied {
   margin-bottom: var(--s1);
@@ -1701,7 +1700,9 @@
   .phase-done {
     padding: var(--s2) var(--s4);
   }
-  .hr-side .knots-left {
+  /* Once the practice count has joined the route, the knots need Bobbin's room. */
+  .hr-side:has(.route-progress):has(.knots-left) .bobbin-line,
+  .hr-side:has(.route-progress):has(.knots-left) .isle-card .guardian {
     display: none;
   }
   .hr-side .route {
@@ -1732,12 +1733,6 @@
   .results-head h1 {
     font-size: 1.7rem;
   }
-  .results-story {
-    row-gap: 2px;
-  }
-  .results-story dd {
-    font-size: 1.05em;
-  }
   .results-note {
     padding-block: var(--s1);
     line-height: 1.35;
@@ -1753,7 +1748,6 @@
   .tally strong {
     font-size: 1.35em;
   }
-  .results-knots h2,
   .results-retied {
     margin-bottom: 0;
     line-height: 1.35;

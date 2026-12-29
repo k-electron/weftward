@@ -27,9 +27,9 @@ export interface CrossingOptions {
 
 /** A draft waits before the first line, and again once this many lines are woven. */
 export const DRAFT_AFTER: readonly number[] = [0, 2, 4];
-/** Each isle's cloth is worth this much more Weave than the one before. */
-export const CLOTH_STEP = 0.1;
 
+/** Knots about keys, which only come undone when a key really slips. */
+const SLIPS: ReadonlySet<Requirement['kind']> = new Set(['solid', 'unslipped']);
 const RARITY_WEIGHT: Record<Rarity, number> = { common: 10, fine: 7, rare: 3, storied: 1.5 };
 
 export function createCrossing(opts: CrossingOptions): Crossing {
@@ -40,7 +40,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
   const known = new Set([...STARTER_CHARMS, ...opts.charmsKnown]);
   const inPlay = new Set([...keysInPlay, ' ']);
 
-  const loom = createLoom(weakestKey, 1 + CLOTH_STEP * (level - 1));
+  const loom = createLoom(weakestKey);
   // Its own stream, so that rerolling never changes which moths come.
   const swarm = createSwarm(seed ^ 0x6d6f7468);
   const draftRng = createRng(seed);
@@ -112,8 +112,9 @@ export function createCrossing(opts: CrossingOptions): Crossing {
       return rerolls;
     },
     get knots() {
+      // A key that has slipped is never shown as held.
       return knots.map((r) =>
-        loose.has(r.id) && !r.met
+        loose.has(r.id) && !r.met && !SLIPS.has(r.kind)
           ? { ...r, have: r.need, met: true, notEnough: false, missing: [] }
           : r,
       );
@@ -142,7 +143,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     lineEnd(score, before, after, last = false) {
       const out = loom.lineEnd(score);
       const events = out.events;
-      const caught = swarm.pull(out.damage);
+      const caught = swarm.pull(out.weave);
       const dustTimes = out.dustTimes * times();
       // The line's multipliers cover the dust its needles caught too.
       const owed = (lineDust + caught.reduce((n, m) => n + m.dust, 0)) * (dustTimes - 1) + spare;

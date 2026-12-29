@@ -51,6 +51,14 @@ export interface PassRules {
   sessions?: number;
 }
 
+/** When a line without help shows it after all, for the letter that is waiting. */
+export interface Rescue {
+  /** Wrong tries at the letter. */
+  misses: number;
+  /** Seconds since the last right letter. */
+  wait: number;
+}
+
 /** The settings one line is written and shown with. */
 export interface Settings {
   keys: KeyChoice;
@@ -70,6 +78,7 @@ export interface Settings {
   stepIn: number;
   say: string;
   help: Help;
+  rescue: Rescue | null;
   /** Fewest and most lines in a run, not counting a cold start. */
   lines: [number, number];
 }
@@ -136,6 +145,8 @@ export interface PhaseSettings {
   /** A key is behind when its clean presses are under this share of the average. */
   behind: number;
   sittingGapHours: number;
+  /** The isle the learner has to reach before the screens first speak of each of these. */
+  showsFrom: Record<'advisor' | 'story' | 'charms' | 'book' | 'total' | 'flavour', number>;
 }
 
 export interface Phase extends PhaseSettings {

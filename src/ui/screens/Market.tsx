@@ -3,10 +3,14 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { audio, back, go, profile, type Screen, stage, updateProfile } from '../../app/store.ts';
 import { homeIsles, ISLES } from '../../content/isles.ts';
+import { shows } from '../../content/shows.ts';
+import { tutorialSteps } from '../../content/tutorial.ts';
 import { CHARMS } from '../../game/charms.ts';
 import { buyCharm, buyFinish, buyTown, FINISHES, TOWN, wear } from '../../game/shop.ts';
 import type { Charm, Finish, GameSave, TownPiece } from '../../game/types.ts';
 import { keyName } from '../book/analysis.ts';
+import { PHASE } from '../book/phase.ts';
+import { Dialog } from '../components/Dialog.tsx';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
 import { MoreBelow } from '../components/MoreBelow.tsx';
@@ -27,10 +31,12 @@ const TABS = [
 
 const INTRO: Record<Tab, string> = {
   charms:
-    'A charm is a small rule that changes your score. New ones join the three you pick from on a crossing. Common, fine, rare and storied say how seldom one turns up.',
-  town: 'Buildings go up on your isle. A few help with dust or charms.',
+    'A charm is a small rule that changes your score. New ones join the three you pick from on a crossing.',
+  town: 'Buildings go up on your isle. A few help with dust.',
   shipyard: 'Dye for your sail, hull and thread.',
 };
+
+const RARITIES = 'Common, fine, rare and storied say how seldom one turns up.';
 
 const isleName = (level: number): string => ISLES.find((i) => i.level === level)?.name ?? '';
 
@@ -85,7 +91,17 @@ function Row({ name, text, stock, armed, onPress, onLook, children, tag }: RowPr
 }
 
 export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
-  const [tab, setTab] = useState<Tab>(first);
+  // The Charmwright opens with the first charms: before that its wares mean nothing.
+  const [open] = useState(() => (profile.value ? shows(PHASE, profile.value.learner) : null));
+  const charms = open?.charms ?? false;
+  // A building that only does something for charms waits for them too.
+  const town = TOWN.filter((t) => charms || !t.perk || t.perk === 'dustTenth');
+  const tabs = charms ? TABS : TABS.filter((t) => t.id !== 'charms');
+  const [tab, setTab] = useState<Tab>(!charms && first === 'charms' ? 'town' : first);
+  // How dust works is said before anything can be bought with it.
+  const [card, setCard] = useState(
+    () => tutorialSteps('first-market', profile.value?.game.tips ?? [])[0] ?? null,
+  );
   const [armed, setArmed] = useState<string | null>(null);
   const [said, setSaid] = useState('');
   // Order is fixed for the visit: a row that moved on buying would take the focus with it.
@@ -99,7 +115,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
   /** The finish being looked at, shown on the boat before it is bought. */
   const [preview, setPreview] = useState<string | null>(null);
   useHomeScene();
-  useScreenFocus();
+  useScreenFocus(card === null);
   const canvas = stage.value;
   useEffect(() => {
     canvas?.shipyard?.(tab === 'shipyard' ? { preview } : null);
@@ -191,7 +207,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
             stock={stock}
             armed={armed === c.id}
             onPress={() => press(c.id, c.name, stock, (g) => buyCharm(g, c.id))}
-            tag={<RarityMark rarity={c.rarity} />}
+            tag={open?.flavour && <RarityMark rarity={c.rarity} />}
           >
             {missing.length > 0 && (
               <span class="ware-note">
@@ -220,9 +236,10 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
           <h1 class="heading">Market</h1>
           <Dust amount={game.dust} />
         </header>
-        <Tabs tabs={TABS} now={tab} onPick={pick} label="Market stalls" />
+        <Tabs tabs={tabs} now={tab} onPick={pick} label="Market stalls" />
         <p class="market-intro">
-          {INTRO[tab]} <strong>Nothing here makes typing easier.</strong>
+          {INTRO[tab]} {tab === 'charms' && open?.flavour && `${RARITIES} `}
+          <strong>Nothing here makes typing easier.</strong>
         </p>
         <p class="market-said" role="status">
           {said}
@@ -238,7 +255,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
           )}
           {tab === 'town' && (
             <ul class="wares">
-              {TOWN.map((t) => {
+              {town.map((t) => {
                 const stock = townStock(t);
                 return (
                   <Row
@@ -250,7 +267,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
                     armed={armed === t.id}
                     onPress={() => press(t.id, t.name, stock, (g) => buyTown(g, t.id, passed))}
                   >
-                    <span class="ware-lore">{t.lore}</span>
+                    {open?.flavour && <span class="ware-lore">{t.lore}</span>}
                   </Row>
                 );
               })}
@@ -278,7 +295,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
                             )
                           }
                           onLook={(on) => setPreview(on ? f.id : null)}
-                          tag={<RarityMark rarity={f.rarity} />}
+                          tag={open?.flavour && <RarityMark rarity={f.rarity} />}
                         >
                           <span class="swatches" aria-hidden="true">
                             {f.colors.map((c) => (
@@ -332,6 +349,28 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
         <MoreBelow />
       </section>
       <KeyHint />
+      {card && (
+        <Dialog title={card.title} class="results-card">
+          <p>{card.text}</p>
+          <button
+            type="button"
+            class="btn btn-primary"
+            data-nav
+            data-nav-first
+            data-nav-back
+            onClick={() => {
+              audio.value?.ui('choose');
+              updateProfile((now) => ({
+                ...now,
+                game: { ...now.game, tips: [...now.game.tips, card.id] },
+              }));
+              setCard(null);
+            }}
+          >
+            Got it
+          </button>
+        </Dialog>
+      )}
     </main>
   );
 }

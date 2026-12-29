@@ -96,7 +96,6 @@ describe('content', () => {
       'tut-fingers': 'q-fingers',
       'tut-eyes': 'start-eyes',
       'tut-waits': 'start-slips',
-      'tut-thread': 'cross-thread',
       'tut-pull': 'cross-pull',
       'tut-knots': 'cross-knots',
       'tut-stars': 'cross-stars',
@@ -108,7 +107,6 @@ describe('content', () => {
       'tut-silent': 'start-slips',
       'tut-pace': 'learn-no-timer',
       'tut-check': 'learn-sittings',
-      'tut-cloth': 'cross-cloth',
       'tut-loose-knot': 'cross-loose-knots',
       'tut-best': 'cross-best',
     };

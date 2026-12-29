@@ -62,7 +62,7 @@ export function KeyTrend({ runs, keyId }: { runs: readonly RunLog[]; keyId: Key 
   const data = keyTrend(runs, keyId);
   const name = keyName(keyId);
   if (data.length < 2)
-    return <p class="muted">The trend starts once you have typed {name} in two sittings.</p>;
+    return <p class="muted">The trend starts once you have typed {name} on two visits.</p>;
   const values = data.map((d) => share(d.clean, d.judged));
   const floor = shareFloor(values);
   const { w, h, left, right, top, bottom } = TREND;
@@ -73,8 +73,8 @@ export function KeyTrend({ runs, keyId }: { runs: readonly RunLog[]; keyId: Key 
       class="trend"
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label={`${name} by sitting: ${data
-        .map((d, i) => `sitting ${d.sitting} ${percent(values[i] ?? 0)}`)
+      aria-label={`${name} by visit: ${data
+        .map((d, i) => `visit ${d.sitting} ${percent(values[i] ?? 0)}`)
         .join(', ')}`}
     >
       {[floor, 1].map((v) => (
@@ -88,14 +88,14 @@ export function KeyTrend({ runs, keyId }: { runs: readonly RunLog[]; keyId: Key 
       <polyline class="line" points={values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
       {values.map((v, i) => (
         <circle key={data[i]?.sitting} class="dot" cx={x(i)} cy={y(v)} r={4}>
-          <title>{`Sitting ${data[i]?.sitting}: ${percent(v)}`}</title>
+          <title>{`Visit ${data[i]?.sitting}: ${percent(v)}`}</title>
         </circle>
       ))}
       <text class="axis" x={left} y={h - 4}>
-        Sitting {data[0]?.sitting}
+        Visit {data[0]?.sitting}
       </text>
       <text class="axis" x={w - right} y={h - 4} text-anchor="end">
-        Sitting {data.at(-1)?.sitting}
+        Visit {data.at(-1)?.sitting}
       </text>
     </svg>
   );
@@ -386,7 +386,7 @@ function Sittings({ points, x }: { points: readonly CrossingPoint[]; x: (i: numb
             )}
             {room && (
               <text class="axis" x={at + 4} y={LINE.top - 12}>
-                Sitting {p.sitting}
+                Visit {p.sitting}
               </text>
             )}
           </g>
@@ -409,7 +409,7 @@ function pointMarks(
     w: band,
     h: LINE.h - LINE.top - LINE.bottom,
     value: value(p),
-    label: `Crossing ${i + 1}, ${isle(p.level)}${p.practice ? ' (practice)' : ''}, sitting ${p.sitting}`,
+    label: `Crossing ${i + 1}, ${isle(p.level)}${p.practice ? ' (practice)' : ''}, visit ${p.sitting}`,
   }));
 }
 
@@ -433,7 +433,7 @@ export function CleanChart({ runs }: { runs: readonly RunLog[] }) {
           : 'No dot yet. A crossing gets one when most of it is typed without help.')
       }
       table={{
-        head: ['Crossing', 'Isle', 'Sitting', 'Clean', 'Kind'],
+        head: ['Crossing', 'Isle', 'Visit', 'Clean', 'Kind'],
         rows: points.map((p, i) => [
           i + 1,
           isle(p.level),
@@ -446,7 +446,7 @@ export function CleanChart({ runs }: { runs: readonly RunLog[] }) {
         <>
           <span>● Crossing</span>
           <span>○ Practice</span>
-          <span>Dashed line: a new sitting</span>
+          <span>Dashed line: a new visit</span>
         </>
       }
     >

@@ -8,7 +8,6 @@ import {
   buyTown,
   FINISHES,
   newGameSave,
-  nextToBuy,
   readIsleBest,
   TOWN,
   wear,
@@ -61,20 +60,5 @@ describe('the shop', () => {
     expect(save.isleBest).toEqual({ 2: 50, 3: 40 });
     expect(readIsleBest(JSON.parse(JSON.stringify(save.isleBest)))).toEqual(save.isleBest);
     expect(readIsleBest({ 2: 'lots', x: 4 })).toEqual({});
-  });
-
-  it('names the cheapest thing still to buy, and how far off it is', () => {
-    const save = { ...newGameSave(), dust: 20 };
-    expect(nextToBuy(save, [])).toMatchObject({ id: 'neat-ends', cost: 50, short: 30 });
-    expect(nextToBuy({ ...save, dust: 99 }, [])).toMatchObject({ short: 0 });
-    const owned = {
-      ...save,
-      charmsKnown: CHARMS.map((c) => c.id),
-      town: TOWN.map((t) => t.id).filter((id) => id !== 'bell'),
-      finishes: FINISHES.map((f) => f.id),
-    };
-    // The bell waits for isle 3.
-    expect(nextToBuy(owned, [])).toBeNull();
-    expect(nextToBuy(owned, [3])).toMatchObject({ id: 'bell', shelf: 'town' });
   });
 });

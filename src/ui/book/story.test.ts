@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { RunLog } from '../../app/profile.ts';
 import { newRecord } from '../../core/index.ts';
 import type { LetterVerdict, Requirement, RunSummary } from '../../core/types.ts';
-import { headline } from '../components/words.ts';
+import { headline, subline } from '../components/words.ts';
 import { better, nextUp } from './story.ts';
 
 const letters = (key: string, clean: number, missed = 0, helped = 0): LetterVerdict[] =>
@@ -60,7 +60,7 @@ describe('what got better', () => {
       [],
     );
     expect(said.improved).toBe(true);
-    expect(said.text).toContain('F and J are now solid');
+    expect(said.text).toBe('F and J are solid');
   });
 
   it('claims nothing when nothing did: it says what was practised', () => {
@@ -69,19 +69,19 @@ describe('what got better', () => {
     });
     expect(better(worse, [run('f', 11, 1)])).toEqual({
       improved: false,
-      text: 'You practised F and J.',
+      text: 'You practised F and J',
     });
   });
 
   it('owns up to having nothing to judge when help showed throughout', () => {
     expect(better(summary(letters(' ', 0, 0, 9)), []).text).toBe(
-      'You practised space with help showing, so nothing is judged yet.',
+      'You practised space, with help showing',
     );
   });
 
   it('does not sum up a crossing off the few letters typed without help', () => {
     expect(better(summary(letters('f', 3, 0, 30)), []).text).toBe(
-      'You practised F, mostly with help showing.',
+      'You practised F, mostly with help showing',
     );
   });
 
@@ -89,7 +89,7 @@ describe('what got better', () => {
     const said = better(summary(letters('d', 11, 1)), [run('d', 8, 8), run('d', 1, 0)]);
     expect(said).toEqual({
       improved: true,
-      text: 'D was right first time more often than before: 92%, up from 50%.',
+      text: 'D went from 50% to 92% right',
     });
   });
 });
@@ -111,7 +111,13 @@ describe('what to work on next', () => {
 describe('the headline', () => {
   it('only says a guardian has gone when it was seen to go', () => {
     const passed = summary([], { outcome: 'passed' });
-    expect(headline(passed, 'Hush', false)).toBe('You passed the check');
-    expect(headline(passed, 'Hush', true)).toBe('Hush has gone');
+    expect(headline(passed, 'Hush', false, '')).toBe('You passed the check');
+    expect(headline(passed, 'Hush', true, '')).toBe('Hush has gone');
+  });
+
+  it('says the news where nothing is over, and what is left under it', () => {
+    const at = summary([], { requirements: [tied(' ')] });
+    expect(headline(at, 'Hush', false, 'F and J are solid')).toBe('F and J are solid');
+    expect(subline(at, 'Hush', false)).toBe('One thing left here: space');
   });
 });

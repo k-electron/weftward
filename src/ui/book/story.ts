@@ -1,4 +1,4 @@
-/** The two sentences at the top of the results: what got better, and what to work on next. Pure. */
+/** The news at the top of the results, and what to work on next. Pure. */
 import type { RunLog } from '../../app/profile.ts';
 import { isleFor } from '../../content/isles.ts';
 import { strandFor } from '../../content/strands.ts';
@@ -7,7 +7,7 @@ import type { Key, LearnerRecord, LetterVerdict, RunSummary } from '../../core/t
 import { list, sentence } from '../components/words.ts';
 import { keyName, percent, roughKey, toldApart } from './analysis.ts';
 import { findings } from './findings.ts';
-import { BARS, introLevel, PHASE } from './phase.ts';
+import { introLevel, PHASE } from './phase.ts';
 
 export interface Better {
   /** False when nothing got better: the text then only says what was practised. */
@@ -83,24 +83,19 @@ function practised(summary: RunSummary): string {
   const what = keys.length === ALL.length ? 'all nine keys' : names(keys);
   const judged = [...shares.values()].reduce((n, s) => n + s.of, 0);
   const right = [...shares.values()].reduce((n, s) => n + s.right, 0);
-  if (!judged) return `You practised ${what} with help showing, so nothing is judged yet.`;
+  if (!judged) return `You practised ${what}, with help showing`;
   const all = judged + [...shares.values()].reduce((n, s) => n + s.helped, 0);
-  if (judged < PHASE.stars.judged * all) return `You practised ${what}, mostly with help showing.`;
-  if (right === judged)
-    return `You practised ${what}. Every letter you typed without help was right first time.`;
-  return `You practised ${what}.`;
+  if (judged < PHASE.stars.judged * all) return `You practised ${what}, mostly with help showing`;
+  if (right === judged) return `${sentence(what)}: every letter without help was right`;
+  return `You practised ${what}`;
 }
 
 /** `before` holds the crossings that came before this one, oldest first. */
 export function better(summary: RunSummary, before: readonly RunLog[]): Better {
   const yes = (text: string): Better => ({ improved: true, text: sentence(text) });
+  const are = (keys: readonly Key[]) => `${names(keys)} ${keys.length === 1 ? 'is' : 'are'}`;
   const kept = inOrder(summary.newlyKept);
-  if (kept.length) {
-    const one = kept.length === 1;
-    return yes(
-      `${names(kept)} ${one ? 'is' : 'are'} now kept: ${one ? 'it' : 'they'} held up after a rest.`,
-    );
-  }
+  if (kept.length) return yes(`${names(kept)} held up after a rest`);
   const moved = (to: 'solid' | 'settling') =>
     inOrder(
       summary.changes
@@ -109,31 +104,22 @@ export function better(summary: RunSummary, before: readonly RunLog[]): Better {
         .map((c) => c.key),
     );
   const solid = moved('solid');
-  if (solid.length)
-    return yes(
-      `${names(solid)} ${solid.length === 1 ? 'is' : 'are'} now solid: right first time at least ${BARS.solid} of the last ${BARS.of}.`,
-    );
+  if (solid.length) return yes(`${are(solid)} solid`);
   const settling = moved('settling');
-  if (settling.length)
-    return yes(
-      `${names(settling)} ${settling.length === 1 ? 'is' : 'are'} settling: right first time at least ${BARS.settling} of the last ${BARS.of}.`,
-    );
+  if (settling.length) return yes(`${are(settling)} getting steady`);
   const up = risen(summary, before);
   const [first] = up;
   if (first && up.length === 1)
     return yes(
-      `${keyName(first.key)} was right first time more often than before: ${percent(first.now)}, up from ${percent(first.was)}.`,
+      `${keyName(first.key)} went from ${percent(first.was)} to ${percent(first.now)} right`,
     );
-  if (up.length)
-    return yes(`${names(up.map((u) => u.key))} were right first time more often than before.`);
+  if (up.length) return yes(`${are(up.map((u) => u.key))} getting cleaner`);
   const last = before.findLast((r) => r.level === summary.isle && toldApart(r));
   const told = [...keyShares(summary).values()];
   const judged = told.reduce((n, s) => n + s.of, 0);
   const all = told.reduce((n, s) => n + s.of + s.helped, 0);
   if (last && judged >= PHASE.stars.judged * all && summary.clean - last.clean >= SHARE_RISE)
-    return yes(
-      `More letters were right first time than last time on this isle: ${percent(summary.clean)}, up from ${percent(last.clean)}.`,
-    );
+    return yes(`More letters right first time than last time here`);
   return { improved: false, text: practised(summary) };
 }
 

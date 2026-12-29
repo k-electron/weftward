@@ -3,7 +3,6 @@
  *
  * Put `data-nav` on anything focusable. Give an overlay `data-nav-scope`: the last scope in the
  * page wins, so what's under it can't be reached. `data-nav-first` gets focus when a scope appears.
- * A scope marked `data-nav-idle` picks nothing until F, J or an arrow: Space alone does nothing.
  */
 import { audio, back } from '../app/store.ts';
 import { createQuietGate } from './quiet.ts';
@@ -86,8 +85,7 @@ function onKey(e: KeyboardEvent): void {
     return;
   }
   if (el && items().includes(el)) el.click();
-  // A scope marked `data-nav-idle` picks nothing until the player moves.
-  else if (!document.querySelector('[data-nav-idle]')) focusFirst();
+  else focusFirst();
 }
 
 export function startNav(): () => void {

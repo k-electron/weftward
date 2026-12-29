@@ -28,7 +28,7 @@ function Broken({ onLeave }: { onLeave: () => void }) {
         <h1 class="heading">Something went wrong</h1>
         <p>This screen could not be shown. You can carry on from here.</p>
         <button type="button" class="btn btn-primary" data-nav data-nav-first onClick={onLeave}>
-          Go to Homerow
+          Go home
         </button>
         <button type="button" class="btn" data-nav onClick={exportSave}>
           Export my save

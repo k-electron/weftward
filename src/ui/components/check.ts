@@ -39,11 +39,11 @@ export function whenWords(at: number, now: number): string {
 }
 
 const rest = `after at least ${PHASE.sittingGapHours} hours without playing`;
-const spoils = 'Any practice first, even a warm-up, moves it to the next sitting';
+const spoils = 'Any practice first, even a warm-up, moves it to your next visit';
 
 export function checkWords(check: Check, now = clock.now()): string {
   if (check.open) return `${check.isle}’s check is open now, with no help. ${spoils}, ${rest}.`;
-  return `${check.isle}’s check comes first thing in a new sitting, ${rest}. ${spoils}. Stop now and it opens at ${whenWords(check.opensAt, now)}.`;
+  return `${check.isle}’s check comes first thing on a new visit, ${rest}. ${spoils}. Stop now and it opens at ${whenWords(check.opensAt, now)}.`;
 }
 
 export const spoilWords = `${spoils}, ${rest}.`;

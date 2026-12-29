@@ -157,12 +157,15 @@ export function SettingsScreen() {
           {volume('All sound', 'master')}
           {volume('Music', 'music')}
           {volume('Effects', 'sfx')}
-          <Toggle
-            name={`Soft beat at isle ${SKILL_LEVEL.beat}`}
-            note="A quiet tick on that isle"
-            on={s.softBeat !== false}
-            onChange={(v) => set('softBeat', v)}
-          />
+          {/* Nothing about a beat before the learner gets to the isle that has one. */}
+          {p.learner.level >= SKILL_LEVEL.beat && (
+            <Toggle
+              name={`Soft beat at isle ${SKILL_LEVEL.beat}`}
+              note="A quiet tick on that isle"
+              on={s.softBeat !== false}
+              onChange={(v) => set('softBeat', v)}
+            />
+          )}
           <h2 class="heading">Movement</h2>
           <Stepper
             name="Screen shake"

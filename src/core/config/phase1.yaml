@@ -12,6 +12,9 @@ phase:
   mixup_pairs: 3 # the worst mix-ups still to sort, worked on together
   behind: 0.85
   sitting_gap_hours: 4
+  # The isle the learner has to reach before each idea is first shown, so a newcomer meets one at
+  # a time. Screens read these; no rule of teaching does.
+  shows_from: { advisor: 2, story: 3, charms: 3, book: 5, total: 6, flavour: 7 }
 
 recipes:
   cold:
@@ -22,6 +25,9 @@ recipes:
     moves: { any: 1, roll: 1, mirror: 1, cross: 1 }
     read: 0
     help: off
+    # Someone stuck is still helped with the letter that is waiting, and only that one: once it has
+    # been missed this many times, or nothing right has come for this many seconds.
+    rescue: { misses: 3, wait: 8 }
   familiar: { lines: 1, keys: old, size: 10, moves: { any: 1 }, read: 0 }
   meet:
     lines: 1

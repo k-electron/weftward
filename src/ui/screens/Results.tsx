@@ -1,6 +1,6 @@
 /**
- * What a crossing brought home, in order: what got better, what to work on, and the way on. Then a
- * short row of numbers and the knots still tied. The rest is behind "More".
+ * What a crossing brought home, in order: the news, what is left here, what to work on and the way
+ * on. Then a short row of numbers and the knots. The rest is behind "More".
  */
 
 import { useState } from 'preact/hooks';
@@ -17,10 +17,10 @@ import {
 import { pickTip } from '../../content/advisor.ts';
 import { isleFor } from '../../content/isles.ts';
 import { PAGES } from '../../content/pages.ts';
+import { shows } from '../../content/shows.ts';
 import { type TutorialStep, type TutorialTrigger, tutorialSteps } from '../../content/tutorial.ts';
 import { runShare } from '../../core/scorer/measures.ts';
 import type { Requirement, RunSummary, StarGate } from '../../core/types.ts';
-import { nextToBuy } from '../../game/shop.ts';
 import { keyMark, keyName, MARK_LABEL } from '../book/analysis.ts';
 import { DataTable } from '../book/Figure.tsx';
 import { PHASE } from '../book/phase.ts';
@@ -29,7 +29,7 @@ import { checkAhead, checkWords } from '../components/check.ts';
 import { Dialog } from '../components/Dialog.tsx';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
-import { knotCount, knotShort } from '../components/knotwords.ts';
+import { knotCount, knotShort, oldKnots, openKnots } from '../components/knotwords.ts';
 import { Meter } from '../components/Meter.tsx';
 import { MoreBelow } from '../components/MoreBelow.tsx';
 import { offeredIsle, setOut, waitsForRest } from '../components/play.ts';
@@ -55,9 +55,8 @@ const number = (n: number): string => n.toLocaleString('en-GB');
 function dueCard(p: Profile, summary: RunSummary): TutorialStep | null {
   const due: [boolean, TutorialTrigger][] = [
     [summary.mode === 'level', 'first-results'],
-    [summary.stars.after > 0, 'first-stars'],
+    [shows(PHASE, p.learner).stars, 'first-stars'],
     [summary.gate !== null, 'first-gate'],
-    [p.game.crossings >= 2, 'after-crossing2'],
     [summary.carried.length > 0, 'first-loose-end'],
   ];
   for (const [now, trigger] of due) {
@@ -91,6 +90,7 @@ function sayAbout(p: Profile, result: CrossingResult): Said {
       record: p.learner,
       game: p.game,
       summary,
+      quiet: !shows(PHASE, p.learner).advisor,
       now: clock.now(),
       seed: p.game.crossings,
     }),
@@ -187,16 +187,18 @@ interface MoreProps {
 
 function More({ p, result, tip, onClose }: MoreProps) {
   const { summary } = result;
+  const open = shows(PHASE, p.learner);
+  const knots = openKnots(summary.requirements, oldKnots(p.runs, summary.isle));
   const changes = changeWords(summary);
-  const page = PAGES.find((pg) => pg.id === result.page);
+  const page = open.story ? PAGES.find((pg) => pg.id === result.page) : undefined;
   return (
     <Dialog title="More about this crossing" class="more">
       <div class="more-body scroll">
-        {summary.requirements.length > 0 && (
+        {knots.length > 0 && (
           <section>
             <h3>Knots</h3>
             <ul class="knots">
-              {summary.requirements.map((k) => (
+              {knots.map((k) => (
                 <Knot key={k.id} knot={k} all />
               ))}
             </ul>
@@ -214,16 +216,17 @@ function More({ p, result, tip, onClose }: MoreProps) {
           </section>
         )}
         <section>
-          <h3>Moths, lines and stars</h3>
+          <h3>{open.stars ? 'Moths, lines and stars' : 'Moths and lines'}</h3>
           <ul class="plain">
             <li>
-              {result.felled} {result.felled === 1 ? 'moth' : 'moths'} caught. They left the dust.
+              {result.felled} {result.felled === 1 ? 'moth' : 'moths'} caught.
+              {open.market && ' They left the dust.'}
             </li>
             <li>
               Your best line wove {number(result.bestLine)}
               {result.newRecord ? ', the most you have ever woven in one line.' : '.'}
             </li>
-            {summary.isle === summary.level && (
+            {open.stars && summary.isle === summary.level && (
               <li>
                 <Stars count={summary.stars.after} />{' '}
                 {nextStarWords(summary.stars.after, PHASE.stars)}
@@ -233,7 +236,7 @@ function More({ p, result, tip, onClose }: MoreProps) {
         </section>
         {tip && (
           <section>
-            <h3>Bobbin says</h3>
+            <h3>Bobbin, your brass bird, says</h3>
             <p>{tip.text}</p>
           </section>
         )}
@@ -241,7 +244,7 @@ function More({ p, result, tip, onClose }: MoreProps) {
           <section>
             <h3>A page turned up: {page.title}</h3>
             <p>{page.text}</p>
-            <p class="muted small">It is kept in the Almanac.</p>
+            <p class="muted small">It is kept in the Almanac, your rule book.</p>
           </section>
         )}
       </div>
@@ -256,15 +259,17 @@ function More({ p, result, tip, onClose }: MoreProps) {
 function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const { summary } = result;
   const isle = isleFor(summary.isle);
+  const open = shows(PHASE, p.learner);
   // Stars go by `level`, so where that is not the isle shown they are left unsaid.
-  const starsHere = summary.isle === summary.level;
+  const starsHere = open.stars && summary.isle === summary.level;
   const [said] = useState(() => sayAbout(p, result));
   const [card, setCard] = useState(said.card);
-  const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const still = p.settings.reduceMotion;
   const dust = useCountUp(result.dust, still);
   const weave = useCountUp(result.weave, still);
-  const clean = useCountUp(Math.round(summary.clean * 100), still);
+  // A share never counts up: every number on the way to it would be untrue.
+  const clean = Math.round(summary.clean * 100);
   // With help showing for most letters, a share right first time would mislead.
   const { enough } = runShare(summary.lines, PHASE.stars.judged);
   const { start, warning } = useCheckGuard(p.learner);
@@ -273,10 +278,10 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
 
   const guardian = isle?.guardian.name ?? 'The guardian';
   const under = subline(summary, guardian, result.guardianLeft);
-  const tied = summary.requirements.filter((r) => !r.met);
+  const knots = openKnots(summary.requirements, oldKnots(p.runs, summary.isle));
+  const tied = knots.filter((r) => !r.met);
   const retied = retiedWords(result.retied);
   const check = checkAhead(p.learner);
-  const goal = nextToBuy(p.game, p.learner.passed);
   const page = PAGES.find((pg) => pg.id === result.page);
   const { gate } = summary;
   const resting = waitsForRest(p.learner);
@@ -294,7 +299,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const showMore = () => {
     audio.value?.ui('choose');
     if (said.tip && !p.game.tips.includes(said.tip.id)) noteSeen(said.tip.id);
-    setOpen(true);
+    setMore(true);
   };
 
   return (
@@ -306,16 +311,11 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
               {isle?.name ?? 'Crossing'} · isle {summary.isle}
               {replayed(summary) ? ' · practice' : ''}
             </p>
-            <h1>{headline(summary, guardian, result.guardianLeft)}</h1>
-            {under && <p class="muted">{under}</p>}
+            <h1>{headline(summary, guardian, result.guardianLeft, said.better.text)}</h1>
+            {under && <p class="results-left">{under}</p>}
           </header>
 
-          <dl class="results-story">
-            <dt>{said.better.improved ? 'Better' : 'This time'}</dt>
-            <dd class="results-better">{said.better.text}</dd>
-            <dt>Next</dt>
-            <dd class="results-next">{said.next}</dd>
-          </dl>
+          <p class="results-next">{said.next}</p>
           {check && !check.open && <p class="results-note">{checkWords(check)}</p>}
 
           {onward ? (
@@ -337,7 +337,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
               data-nav-back
               onClick={() => go({ name: 'homerow' })}
             >
-              {gate ? 'Choose an isle' : 'Homerow'}
+              {gate ? 'Choose an isle' : 'Home'}
             </button>
           )}
 
@@ -360,26 +360,21 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
                 )
               )}
             </li>
-            <li class="tally-dust">
-              <span class="muted">Dust found</span>
-              <strong>
-                <Dust amount={dust} label={false} />
-              </strong>
-              {goal && (
-                <span class="small">
-                  {goal.name}: {number(goal.cost)} dust, you have {number(p.game.dust)}
-                  <Meter have={p.game.dust} need={goal.cost} />
-                </span>
-              )}
-            </li>
+            {open.market && (
+              <li>
+                <span class="muted">Dust, to spend at the Market</span>
+                <strong>
+                  <Dust amount={dust} label={false} />
+                </strong>
+              </li>
+            )}
           </ul>
 
           {tied.length > 0 && (
-            <section class="results-knots">
-              <h2>{tied.length === 1 ? '1 knot' : `${tied.length} knots`} still tied</h2>
+            <section class="results-knots" aria-label="Knots">
               {retied && <p class="results-retied">{retied}</p>}
-              <ul class={tied.length > 3 ? 'knots knots-two' : 'knots'}>
-                {tied.map((k) => (
+              <ul class={knots.length > 3 ? 'knots knots-two' : 'knots'}>
+                {knots.map((k) => (
                   <Knot key={k.id} knot={k} />
                 ))}
               </ul>
@@ -390,7 +385,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
 
           <nav class="results-actions" aria-label="More and where next">
             <button type="button" class="btn btn-small" data-nav onClick={showMore}>
-              More{page ? ': a page turned up' : ''}
+              More{page && open.story ? ': a page turned up' : ''}
             </button>
             {onward && (
               <button
@@ -400,10 +395,11 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
                 data-nav-back
                 onClick={() => go({ name: 'homerow' })}
               >
-                Homerow
+                Home
               </button>
             )}
-            {replay && (
+            {/* Going back over an isle is for stars, so it waits for them. */}
+            {replay && open.stars && (
               <button
                 type="button"
                 class="btn btn-small"
@@ -413,30 +409,34 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
                 Replay {isle?.name}
               </button>
             )}
-            <button
-              type="button"
-              class="btn btn-small"
-              data-nav
-              onClick={() => go({ name: 'market' })}
-            >
-              Market
-            </button>
-            <button
-              type="button"
-              class="btn btn-small"
-              data-nav
-              onClick={() => go({ name: 'book' })}
-            >
-              Pattern Book
-            </button>
+            {open.market && (
+              <button
+                type="button"
+                class="btn btn-small"
+                data-nav
+                onClick={() => go({ name: 'market' })}
+              >
+                Market
+              </button>
+            )}
+            {open.book && (
+              <button
+                type="button"
+                class="btn btn-small"
+                data-nav
+                onClick={() => go({ name: 'book' })}
+              >
+                Pattern Book
+              </button>
+            )}
           </nav>
         </article>
       </div>
       <MoreBelow />
       <KeyHint />
 
-      {open && !card && (
-        <More p={p} result={result} tip={said.tip} onClose={() => setOpen(false)} />
+      {more && !card && (
+        <More p={p} result={result} tip={said.tip} onClose={() => setMore(false)} />
       )}
       {warning}
       {card && (
@@ -478,7 +478,7 @@ function Nothing() {
           data-nav
           onClick={() => go({ name: 'homerow' })}
         >
-          Homerow
+          Home
         </button>
       </div>
     </main>

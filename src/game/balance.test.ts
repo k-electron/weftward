@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parsePhase } from '../core/config/parse.ts';
 import { createRng } from '../core/rng.ts';
 import { CHARMS } from './charms.ts';
 import { createLoom } from './loom.ts';
@@ -9,8 +11,12 @@ import type { CharmId } from './types.ts';
 const forSale = [...CHARMS, ...TOWN, ...FINISHES].filter((x) => x.cost > 0).length;
 const sum = (list: number[]) => list.reduce((n, x) => n + x, 0);
 
+const phase = parsePhase(
+  readFileSync(new URL('../core/config/phase1.yaml', import.meta.url), 'utf8'),
+);
+
 describe('the economy', () => {
-  const rows = runPhases(1, 'random');
+  const rows = runPhases(1, 'random', phase.showsFrom.charms);
   const bought = rows.map((r) => r.bought.length);
 
   it('sells something after the first crossing and keeps doing so', () => {

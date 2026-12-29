@@ -134,9 +134,9 @@ describe('a crossing', () => {
     expect(crossing.dust).toBe(before);
   });
 
-  const knot = (id: string, met: boolean): Requirement => ({
+  const knot = (id: string, met: boolean, kind: Requirement['kind'] = 'moves'): Requirement => ({
     id,
-    kind: 'solid',
+    kind,
     label: id,
     have: met ? 17 : 14,
     need: 17,
@@ -167,6 +167,15 @@ describe('a crossing', () => {
     expect(line(crossing, swapped, both)).toEqual(['allLoose']);
     expect(line(crossing, both, both)).toEqual([]);
     expect(crossing.finish(ended('keep going', swapped)).retied).toEqual([swapped[0]]);
+  });
+
+  it('shows a key that really slips as undone, whatever it showed before', () => {
+    const crossing = createCrossing(options());
+    const held = [knot('solid:d', true, 'solid')];
+    const lost = [knot('solid:d', false, 'solid')];
+    line(crossing, held, held);
+    line(crossing, held, lost);
+    expect(crossing.knots.map((r) => r.met)).toEqual([false]);
   });
 
   it('says nothing about finishing once the run is over, or on a replay', () => {
