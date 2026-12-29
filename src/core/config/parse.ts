@@ -484,6 +484,7 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
       'stars',
       'may_leave_unfinished',
       'weights',
+      'mixup_share',
       'behind',
       'sitting_gap_hours',
     ],
@@ -501,7 +502,7 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
     ) as Record<T, number>;
   };
   const total = group('total', ['presses', 'required']);
-  const stars = group('stars', ['fine']);
+  const stars = group('stars', ['fine', 'judged']);
   const leave = Array.isArray(raw.may_leave_unfinished) ? raw.may_leave_unfinished : [];
   return {
     name: reader.text(raw.name, 'phase', 'name'),
@@ -510,9 +511,13 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
       presses: reader.number(total.presses, 'phase', 'total presses'),
       required: reader.flag(total.required, 'phase', 'total required'),
     },
-    stars: { fine: reader.share(stars.fine, 'phase', 'stars fine') },
+    stars: {
+      fine: reader.share(stars.fine, 'phase', 'stars fine'),
+      judged: reader.share(stars.judged, 'phase', 'stars judged'),
+    },
     mayLeaveUnfinished: leave.map(String),
     weights: numbers('weights', ['new', 'settling', 'behind', 'pairs']),
+    mixupShare: reader.share(raw.mixup_share, 'phase', 'mixup_share'),
     behind: reader.number(raw.behind, 'phase', 'behind'),
     sittingGapHours: reader.number(raw.sitting_gap_hours, 'phase', 'sitting_gap_hours'),
   };

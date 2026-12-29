@@ -63,8 +63,7 @@ export function createCrossingScene(
   });
   world.view.root.addChild(isleNode, guardian.node, moths.node, shuttle.node);
 
-  // Three or four knots at first; more appear if the level asks for more.
-  tether.tie(3 + Math.min(2, Math.floor((request.level - 1) / 3)));
+  tether.tie(request.knots);
 
   let frame: Frame = { w: 1, h: 1, u: 1 };
   let time = 0;

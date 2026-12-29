@@ -18,7 +18,16 @@ import { createTitleScene } from './scenes/title.ts';
 import { createSky } from './sky/sky.ts';
 import { createTextures } from './textures.ts';
 
+/** Seconds without anything from the game before the canvas slows to save power. */
+const IDLE_S = 8;
+
 type Backend = 'webgpu' | 'webgl';
+
+/** `?test&still`: browser tests on software rendering draw two frames a second, to stay quick. */
+function stillForTests(): boolean {
+  const query = new URLSearchParams(location.search);
+  return query.has('test') && query.has('still');
+}
 type Anchor = (index: number) => { x: number; y: number } | null;
 
 interface Wanted {
@@ -30,6 +39,8 @@ interface Wanted {
 
 interface Mounted {
   backend: Backend;
+  /** Whether edges are smoothed (MSAA), which is fixed for the life of the canvas. */
+  smooth: boolean;
   app: Application;
   show(): void;
   handle: NonNullable<Scene['handle']>;
@@ -51,10 +62,13 @@ function buildScene(env: Env, request: StageScene): Scene {
   }
 }
 
+const smoothEdges = (settings: Settings) => settings.quality !== 'low';
+
 async function startApp(
   host: HTMLElement,
   order: Backend[],
   resolution: number,
+  antialias: boolean,
 ): Promise<Application | null> {
   for (let i = 0; i < order.length; i++) {
     const app = new Application();
@@ -63,7 +77,7 @@ async function startApp(
         preference: order.slice(i),
         resizeTo: host.clientWidth > 0 && host.clientHeight > 0 ? host : window,
         background: DYE.indigo,
-        antialias: true,
+        antialias,
         autoDensity: true,
         resolution,
         powerPreference: 'high-performance',
@@ -82,25 +96,29 @@ async function mount(
   order: Backend[],
   lost: (backend: Backend) => void,
 ): Promise<Mounted | null> {
-  let quality = governor(wanted.settings.quality);
-  const started = await startApp(host, order, quality.resolution(window.devicePixelRatio));
+  let quality = governor(wanted.settings.quality, window.devicePixelRatio);
+  const smooth = smoothEdges(wanted.settings);
+  const started = await startApp(host, order, quality.resolution(), smooth);
   if (!started) return null;
   const app: Application = started;
   const backend: Backend = app.renderer.name === 'webgpu' ? 'webgpu' : 'webgl';
   app.canvas.style.display = 'block';
   host.appendChild(app.canvas);
 
-  const sky = createSky();
+  const sky = createSky(app.renderer);
   const textures = createTextures(app.renderer);
   const layer = new Container();
   const veil = new Graphics();
-  app.stage.addChild(sky.mesh, layer, veil);
+  app.stage.addChild(sky.node, layer, veil);
   app.stage.eventMode = 'none';
 
+  const still = stillForTests();
+  if (still) app.ticker.minFPS = 1;
   const shake = { x: 0, y: 0 };
   let trauma = 0;
   let amplitude = 0;
   let time = 0;
+  let activeAt = 0;
   let scene: Scene | null = null;
 
   const env: Env = {
@@ -120,7 +138,27 @@ async function mount(
     const { width, height } = app.screen;
     sky.resize(width, height);
     veil.clear().rect(0, 0, width, height).fill(DYE.indigo);
-    scene?.layout(frameFor(width, height));
+    if (!scene) return;
+    scene.layout(frameFor(width, height));
+    // Place everything before the next visible frame.
+    scene.update(0, time, shake);
+    sky.flush();
+  }
+
+  const redraw = () =>
+    app.renderer.resize(app.screen.width, app.screen.height, quality.resolution());
+
+  /** How often to draw: less on 'low', when nothing is happening, and behind reading screens. */
+  function pace(): void {
+    let fps = wanted.settings.quality === 'low' || time - activeAt > IDLE_S ? 30 : 0;
+    if (wanted.scene.name === 'quiet' && !veil.visible) fps = 5;
+    if (still) fps = 2;
+    if (app.ticker.maxFPS !== fps) app.ticker.maxFPS = fps;
+  }
+
+  function wake(): void {
+    activeAt = time;
+    pace();
   }
 
   function show(): void {
@@ -131,36 +169,33 @@ async function mount(
     scene = buildScene(env, wanted.scene);
     layer.addChild(scene.node);
     sky.u.uLight = wanted.settings.reduceFlash ? 0 : 1;
-    relayout();
     scene.focus?.(wanted.focus);
-    veil.alpha = changed ? 1 : 0.6;
-    app.ticker.maxFPS = wanted.scene.name === 'quiet' ? 20 : 0;
-    // Place everything before the first visible frame.
-    scene.update(0, time, shake);
+    relayout();
+    veil.alpha = still ? 0 : changed ? 1 : 0.6;
+    veil.visible = veil.alpha > 0;
+    quality.rest();
+    wake();
+    // At two frames a second a screenshot would otherwise catch the scene before this one.
+    if (still) app.render();
   }
 
   app.ticker.add((ticker) => {
     const dt = Math.min(ticker.deltaMS, 50) / 1000;
     time += dt;
-    if (wanted.scene.name !== 'quiet' && quality.sample(ticker.elapsedMS)) {
-      app.renderer.resize(
-        app.screen.width,
-        app.screen.height,
-        quality.resolution(window.devicePixelRatio),
-      );
-    }
+    // Only frames drawn as fast as the screen allows say anything about the machine.
+    if (app.ticker.maxFPS === 0 && quality.sample(ticker.elapsedMS)) redraw();
     trauma = damp(trauma, 0, 9, dt);
     const power = trauma * trauma * amplitude;
     shake.x = Math.sin(time * 61) * power;
     shake.y = Math.cos(time * 47) * power;
     layer.position.set(shake.x, shake.y);
-    sky.u.uShake[0] = shake.x;
-    sky.u.uShake[1] = shake.y;
-    sky.u.uTime = wanted.settings.reduceMotion ? 0 : time;
+    sky.shake(shake.x, shake.y);
+    sky.u.uTime = wanted.settings.reduceMotion || wanted.settings.quality === 'low' ? 0 : time;
     scene?.update(dt, time, shake);
     sky.flush();
     veil.alpha = Math.max(0, veil.alpha - dt * 3);
     veil.visible = veil.alpha > 0;
+    pace();
   });
 
   app.renderer.on('resize', relayout);
@@ -188,19 +223,22 @@ async function mount(
 
   return {
     backend,
+    smooth,
     app,
     show,
-    handle: (events) => scene?.handle?.(events),
-    focus: (level) => scene?.focus?.(level),
+    handle(events) {
+      wake();
+      scene?.handle?.(events);
+    },
+    focus(level) {
+      wake();
+      scene?.focus?.(level);
+    },
     configure() {
-      quality = governor(wanted.settings.quality);
+      quality = governor(wanted.settings.quality, window.devicePixelRatio);
       sky.u.uLight = wanted.settings.reduceFlash ? 0 : 1;
-      app.renderer.resize(
-        app.screen.width,
-        app.screen.height,
-        quality.resolution(window.devicePixelRatio),
-      );
-      relayout();
+      redraw();
+      wake();
     },
     destroy() {
       alive = false;
@@ -235,6 +273,16 @@ export async function createStage(host: HTMLElement, settings: Settings): Promis
       current = null;
     }
     if (destroyed) current?.destroy();
+    else refit();
+  }
+
+  /** Smoothing is chosen when the canvas is made, so changing it means a new canvas. */
+  function refit(): void {
+    if (!current || current.smooth === smoothEdges(wanted.settings)) return;
+    const { backend } = current;
+    current.destroy();
+    current = null;
+    void start(backend === 'webgpu' ? ['webgpu', 'webgl'] : ['webgl']);
   }
 
   function restart(failed: Backend): void {
@@ -262,6 +310,7 @@ export async function createStage(host: HTMLElement, settings: Settings): Promis
     configure(next) {
       wanted.settings = next;
       current?.configure();
+      refit();
     },
     focusIsle(level) {
       wanted.focus = level;

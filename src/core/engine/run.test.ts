@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parsePhase } from '../config/parse.ts';
 import { newRecord } from '../learner/record.ts';
 import type { LearnerRecord, LinePlan, Run } from '../types.ts';
+import { waitsForRest } from './rest.ts';
 import { startRun } from './run.ts';
 import { starGate } from './stars.ts';
 
@@ -90,6 +91,12 @@ describe('a run', () => {
     const nextDay = start(learner(10), tomorrow);
     expect(nextDay).toMatchObject({ level: 10, mode: 'level' });
     expect(nextDay.nextLine()?.help).toEqual({ now: [], ifIdle: null });
+  });
+
+  it('tells the screens to wait after any typing, even with no run finished', () => {
+    const left = learner(10, { runsThisSitting: 0 });
+    expect(waitsForRest(phase, left, NOW)).toBe(true);
+    expect(waitsForRest(phase, left, tomorrow)).toBe(false);
   });
 });
 

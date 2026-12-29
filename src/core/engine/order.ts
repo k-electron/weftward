@@ -1,6 +1,6 @@
 /** Turns one line's settings and the learner's record into an order for the generator. */
 import type { Level, Phase, Settings } from '../config/types.ts';
-import { HOME } from '../layout.ts';
+import { HOME, KEYS, LEFT, RIGHT } from '../layout.ts';
 import { confusedPairs, keyState, weakKeys } from '../learner/record.ts';
 import type { Key, KeyState, LearnerRecord, LineOrder } from '../types.ts';
 
@@ -8,6 +8,23 @@ import type { Key, KeyState, LearnerRecord, LineOrder } from '../types.ts';
 export function metKeys(phase: Phase, level: number): Key[] {
   const met = new Set(phase.levels.slice(0, level).flatMap((l) => l.newKeys));
   return HOME.filter((key) => met.has(key));
+}
+
+/** Choices that follow the learner or the level, so they can come down to one key. */
+const CAN_BE_LONE: readonly string[] = ['weak', 'new', 'old'];
+
+/**
+ * One key alone can't make a finger move. Its company is the next key on the same hand, towards the
+ * index finger, and that hand's index finger key; the other side where those run out.
+ */
+function withPartners(key: Key, met: readonly Key[]): Key[] {
+  const inwards = LEFT.includes(key) ? LEFT : [...RIGHT].reverse();
+  const at = inwards.indexOf(key);
+  const near = [inwards[at + 1], inwards.at(-1), inwards[at - 1], inwards[at - 2]].filter(
+    (other): other is Key => other !== undefined && other !== key && met.includes(other),
+  );
+  const company = [...new Set(near)].slice(0, 2);
+  return met.filter((k) => k === key || company.includes(k));
 }
 
 function chooseKeys(phase: Phase, number: number, choice: string, record: LearnerRecord): Key[] {
@@ -22,7 +39,34 @@ function chooseKeys(phase: Phase, number: number, choice: string, record: Learne
     const weak = weakKeys(record);
     keys = met.filter((k) => weak.includes(k));
   } else keys = met.filter((k) => choice.includes(k));
+  if (keys.length === 1 && CAN_BE_LONE.includes(choice)) return withPartners(keys[0] as Key, met);
   return keys.length > 0 ? [...keys] : met;
+}
+
+/** Every two keys that sit side by side under one hand. */
+function neighbours(keys: readonly Key[]): string[] {
+  return keys.flatMap((a) =>
+    keys
+      .filter((b) => KEYS[b]?.hand === KEYS[a]?.hand && KEYS[b]?.col === (KEYS[a]?.col ?? 0) + 1)
+      .map((b) => a + b),
+  );
+}
+
+/** Raises the weights of the confused keys until together they have `share` of the presses. */
+function leanOnMixups(
+  weights: Record<Key, number>,
+  confused: ReadonlySet<Key>,
+  share: number,
+): void {
+  let mine = 0;
+  let rest = 0;
+  for (const [key, weight] of Object.entries(weights)) {
+    if (confused.has(key)) mine += weight;
+    else rest += weight;
+  }
+  const by = (share * rest) / ((1 - share) * mine);
+  if (!(by > 1) || !Number.isFinite(by)) return;
+  for (const key of confused) weights[key] = (weights[key] ?? 0) * by;
 }
 
 export function stateOf(record: LearnerRecord, key: Key): KeyState {
@@ -73,8 +117,12 @@ export function orderLine(
   pairs = [...new Set(pairs.map((pair) => [...pair].slice(0, 2).join('')))].filter((pair) =>
     [...pair].every((key) => keys.includes(key)),
   );
+  // With no mix-ups on record, a line about them works on every pair of neighbours.
+  if (settings.goal === 'mix-ups' && pairs.length === 0) pairs = neighbours(keys);
 
   const behind = settings.feed ? behindKeys(phase, keys, record) : new Set<Key>();
+  // The confused keys of a mix-up line get their share below, so `extra` is for the others.
+  const confused = new Set(settings.goal === 'mix-ups' ? pairs.join('') : '');
   const weights: Record<Key, number> = {};
   const fed: string[] = [];
   for (const key of keys) {
@@ -85,10 +133,11 @@ export function orderLine(
       if (behind.has(key)) weight = Math.max(weight, phase.weights.behind);
       if (weight > 1) fed.push(spell(key));
     }
-    weight *= settings.extra[key] ?? 1;
+    if (!confused.has(key)) weight *= settings.extra[key] ?? 1;
     if (pairs.some((pair) => pair.includes(key))) weight *= phase.weights.pairs;
     weights[key] = weight;
   }
+  if (confused.size > 0) leanOnMixups(weights, confused, phase.mixupShare);
   if (fed.length > 0) why.push(`Extra presses for ${fed.join(', ')}`);
 
   return {

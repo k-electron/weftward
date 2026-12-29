@@ -14,6 +14,7 @@ export function loadPhase(): Phase {
 export { ConfigError, parsePhase } from './config/parse.ts';
 export type { Level, PassRules, Phase, PhaseSettings, Settings } from './config/types.ts';
 export { metKeys } from './engine/order.ts';
+export { waitsForRest } from './engine/rest.ts';
 export { type EngineOptions, startRun } from './engine/run.ts';
 export { isleToRaise, starGate, starsBelow } from './engine/stars.ts';
 export { confusedPairs, keyState, newRecord, weakKeys } from './learner/record.ts';

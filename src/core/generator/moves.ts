@@ -157,8 +157,21 @@ const BUILDERS: Record<MoveKind, (source: MoveSource) => string | null> = {
     const couple = chooseCouple(s, named.length ? named : couples(s, adjacent));
     if (!couple) return null;
     const [a, b] = couple;
-    const forms = [a + b, a + b + a, a + b + a + b, a + b + b + a, a + b + a + b + a];
-    return s.rng.weighted(forms, (form) => [2, 5, 2, 2, 1][forms.indexOf(form)] ?? 0);
+    const forms: [group: string, weight: number][] = [
+      [a + b, 2],
+      [a + b + a, 4],
+      [a + b + a + b, 2],
+      [a + b + b + a, 1],
+      [a + b + a + b + a, 1],
+    ];
+    // A third key beside them, so one mix-up doesn't make the same few groups over and over.
+    const others = open(s).filter((k) => k !== a && k !== b);
+    if (others.length > 0) {
+      const third = s.rng.weighted(others, (k) => (hand(k) === hand(a) ? 3 : 1));
+      forms.push([third + a + b, 2], [a + b + third, 2], [third + a + b + a, 1]);
+      forms.push([a + b + a + third, 1]);
+    }
+    return s.rng.weighted(forms, ([, weight]) => weight)[0];
   },
 };
 

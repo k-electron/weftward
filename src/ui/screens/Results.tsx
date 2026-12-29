@@ -55,7 +55,7 @@ function advice(p: Profile, summary: RunSummary): { id: string | null; text: str
 
 function changeWords(summary: RunSummary): string[] {
   const kept = new Set(summary.newlyKept);
-  return [
+  const sentences = [
     ...summary.newlyKept.map((k) => `${keyName(k)} is now kept. It held up on a later day.`),
     ...summary.changes
       .filter((c) => !(c.to === 'solid' && kept.has(c.key)))
@@ -68,6 +68,8 @@ function changeWords(summary: RunSummary): string[] {
           : `${keyName(c.key)} is new again.`;
       }),
   ];
+  // "space" is lower case in the middle of a sentence, not at the start of one.
+  return sentences.map((s) => s.charAt(0).toUpperCase() + s.slice(1));
 }
 
 function Knot({ knot }: { knot: Requirement }) {
@@ -242,8 +244,8 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
             </section>
           )}
         </div>
-        <MoreBelow />
       </div>
+      <MoreBelow />
 
       <nav class="results-actions" aria-label="Where next">
         {onward && (

@@ -127,7 +127,6 @@ export function applyLine(
   const moves = { ...record.moves };
   const mixups = { ...record.mixups };
   let noticed = record.noticed;
-  const near = (index: number, key: Key) => text[index - 1] === key || text[index + 1] === key;
 
   for (const letter of score.letters) {
     if (letter.verdict === 'helped') continue;
@@ -148,12 +147,10 @@ export function applyLine(
         mixups[`${key}/${hit}`] ??= [];
       }
     }
+    // Telling two keys apart goes both ways, and each way keeps its own record.
+    for (const id of Object.keys(mixups)) mixups[reverse(id)] ??= [];
     for (const [id, tries] of Object.entries(mixups)) {
-      const [asked, other] = id.split('/') as [Key, Key];
-      // The other key typed right beside the asked one is a try at telling them apart too.
-      if (key === asked || (key === other && near(index, asked))) {
-        mixups[id] = push(tries, right, SKILL_WINDOW);
-      }
+      if (id.split('/')[0] === key) mixups[id] = push(tries, right, SKILL_WINDOW);
     }
 
     if (!right) noticed = push(noticed, letter.pressesLost <= NOTICED_WITHIN, SKILL_WINDOW);
@@ -166,16 +163,38 @@ export function keyState(rec: KeyRecord | undefined, bars: Bars = DEFAULT_BARS):
   return rec && rightOf(rec.last) >= bars.settling ? 'settling' : 'new';
 }
 
+const reverse = (id: string): string => id.split('/').reverse().join('/');
+
+/** Whether "s/d" and "d/s" style ids name the same two keys. */
+export const samePair = (a: string, b: string): boolean => a === b || a === reverse(b);
+
+/**
+ * One entry for each confused pair: the direction that is doing worse, and its last ten tries.
+ * A direction never written down, as in an older save, has no tries yet.
+ */
+export function weakerWays(record: LearnerRecord): { id: string; tries: Verdicts }[] {
+  const ways = new Map<string, { id: string; tries: Verdicts }>();
+  for (const id of Object.keys(record.mixups)) {
+    const pair = id.split('/').sort().join('/');
+    if (ways.has(pair)) continue;
+    const [one, other] = [id, reverse(id)].map((way) => ({
+      id: way,
+      tries: record.mixups[way] ?? [],
+    })) as [{ id: string; tries: Verdicts }, { id: string; tries: Verdicts }];
+    ways.set(pair, rightOf(other.tries) < rightOf(one.tries) ? other : one);
+  }
+  return [...ways.values()];
+}
+
 /** Undirected pairs the learner mixes up, e.g. ["sd", "kl"], the least steady first. */
 export function confusedPairs(record: LearnerRecord): string[] {
   const share = (tries: Verdicts) => (tries.length === 0 ? 0 : rightOf(tries) / tries.length);
-  const pairs = Object.entries(record.mixups)
-    .sort(([, a], [, b]) => share(a) - share(b))
-    .map(([id]) => {
+  return weakerWays(record)
+    .sort((a, b) => share(a.tries) - share(b.tries))
+    .map(({ id }) => {
       const [a, b] = id.split('/') as [Key, Key];
       return (KEYS[a]?.col ?? 0) <= (KEYS[b]?.col ?? 0) ? a + b : b + a;
     });
-  return [...new Set(pairs)];
 }
 
 /** Letter keys that have been typed and are not solid, weakest first. Never space. */

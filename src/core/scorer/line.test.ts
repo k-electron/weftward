@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { keyFromCode } from '../layout.ts';
 import type { LineScore, LiveResult } from '../types.ts';
 import { createLineScorer } from './line.ts';
 
@@ -35,8 +36,8 @@ const CASES: Case[] = [
   {
     name: 'one slip, fixed at once',
     text: TEXT,
-    typed: 'dgfd jk fds lkj',
-    misses: ['1 f hit g'],
+    typed: 'dsfd jk fds lkj',
+    misses: ['1 f hit s'],
     lost: 0,
   },
   {
@@ -185,6 +186,24 @@ describe('line scorer', () => {
     const score = scorer.finish();
     expect(score.clean).toBe(1);
     expect(score.offHome).toBe(1);
+  });
+
+  it('counts a moved hand neither way, unless something else went wrong there too', () => {
+    const verdicts = (...keys: string[]) => {
+      const scorer = createLineScorer('fj', { stepIn: 3 });
+      keys.forEach((key, i) => {
+        scorer.press({ key, t: i * 200, helped: false });
+      });
+      return scorer.finish().letters.map((l) => (l.hit ? `${l.verdict} ${l.hit}` : l.verdict));
+    };
+    for (const moved of ['g', 'h', "'", 'CapsLock']) {
+      expect(verdicts(moved, 'f', 'j'), moved).toEqual(['helped', 'clean']);
+    }
+    expect(verdicts('g', 'd', 'f', 'j')).toEqual(['missed d', 'clean']);
+    for (const code of ['Comma', 'Period', 'Slash', 'Digit8', 'KeyM']) {
+      const key = keyFromCode(code);
+      expect(verdicts(key, 'f', 'j'), code).toEqual([`missed ${key}`, 'clean']);
+    }
   });
 
   it('times letters and reads the pace', () => {

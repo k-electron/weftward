@@ -45,6 +45,7 @@ function master(): LearnerRecord {
   for (const id of ALL_MOVES) record.moves[id] = [true, true, true];
   record.noticed = new Array(10).fill(true);
   record.mixups['s/d'] = new Array(10).fill(true);
+  record.mixups['d/s'] = new Array(10).fill(true);
   record.sitting = 3;
   return record;
 }
@@ -107,6 +108,20 @@ describe('level tests', () => {
       'moves:steady': ['a>s'],
       pairs: ['s/d'],
     });
+  });
+
+  it('wants a mix-up sorted both ways round, and follows the weaker way', () => {
+    const record = master();
+    record.mixups['d/s'] = [true, true, true, true, true, false, false, false];
+    expect(read({ pairs: 'own' }, { record })[0]).toMatchObject({
+      met: false,
+      have: 5,
+      need: 8,
+      missing: ['d/s'],
+    });
+    // A save from before each way had its own record.
+    delete record.mixups['d/s'];
+    expect(read({ pairs: 'own' }, { record })[0]).toMatchObject({ met: false, missing: ['d/s'] });
   });
 
   it('waives noticing for someone 95% right', () => {

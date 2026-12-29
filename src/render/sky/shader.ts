@@ -1,13 +1,15 @@
 /**
- * The sky as a loom, drawn in one full-screen pass: indigo night, bare warp threads, and plain-weave
- * cloth with a real over-under structure where it has been mended. The same maths twice (WGSL for
- * WebGPU, GLSL for WebGL): change both together.
+ * The sky as a loom: indigo night, bare warp threads, and plain-weave cloth with a real over-under
+ * structure where it has been mended. Drawn into a texture, a rectangle at a time (see ./sky.ts).
+ * The same maths twice (WGSL for WebGPU, GLSL for WebGL): change both together.
  *
  * Modes: 0 crossing (cloth below the fell line), 1 torn (cloth with a hole in it),
  * 2 isles (fell line plus woven patches), 3 cloth everywhere.
  */
 
 export const PATCHES = 12;
+/** Extra px drawn past each edge, so the picture can shake without showing a gap. */
+export const MARGIN = 12;
 /** Size of one warp/weft crossing, px at a 900 px tall window. */
 const PITCH_X = 12;
 export const PITCH_Y = 10;
@@ -15,7 +17,8 @@ export const PITCH_Y = 10;
 export const WGSL = /* wgsl */ `
 struct Sky {
   uRes: vec2<f32>,
-  uShake: vec2<f32>,
+  uFlip: f32,
+  uRect: vec4<f32>,
   uBand: vec4<f32>,
   uCalm: vec4<f32>,
   uTear: vec4<f32>,
@@ -38,8 +41,9 @@ struct VertexOut {
 @vertex
 fn mainVert(@location(0) aPosition: vec2<f32>) -> VertexOut {
   var o: VertexOut;
-  o.position = vec4<f32>(aPosition.x * 2.0 - 1.0, 1.0 - aPosition.y * 2.0, 0.0, 1.0);
-  o.px = aPosition * sky.uRes;
+  o.px = mix(sky.uRect.xy, sky.uRect.zw, aPosition);
+  let ndc = (o.px + ${MARGIN}.0) / (sky.uRes + 2.0 * ${MARGIN}.0) * 2.0 - 1.0;
+  o.position = vec4<f32>(ndc.x, ndc.y * sky.uFlip, 0.0, 1.0);
   return o;
 }
 
@@ -198,9 +202,10 @@ fn woven(p: vec2<f32>, s: f32) -> f32 {
   if (mode == 2) {
     for (var k = 0; k < ${PATCHES}; k = k + 1) {
       let patchAt = sky.uPatch[k];
-      if (patchAt.w > 0.0) {
-        let d = length((q - patchAt.xy) * vec2<f32>(1.0, 1.3)) / patchAt.z
-          + (fbm(q * 0.022 / s + f32(k) * 9.0) - 0.5) * 0.8;
+      let near = length((q - patchAt.xy) * vec2<f32>(1.0, 1.3)) / patchAt.z;
+      // The ragged edge reaches no further than this, so most of the sky skips the noise.
+      if (patchAt.w > 0.0 && near < patchAt.w + 0.75) {
+        let d = near + (fbm(q * 0.022 / s + f32(k) * 9.0) - 0.5) * 0.8;
         let reach = patchAt.w - d;
         if (reach >= 0.0) { return 1.0; }
         if (reach > -0.34 * hash(vec2<f32>(j, f32(k)))) { w = 0.5; }
@@ -213,11 +218,11 @@ fn woven(p: vec2<f32>, s: f32) -> f32 {
 @fragment
 fn mainFrag(@location(0) px: vec2<f32>) -> @location(0) vec4<f32> {
   let s = clamp(sky.uRes.y / 900.0, 0.8, 1.6);
-  let p = px - sky.uShake;
+  let p = px;
   let pitch = vec2<f32>(${PITCH_X}.0, ${PITCH_Y}.0) * s;
-  var col = bare(p, s);
 
   let w = woven(p, s);
+  var col: vec3<f32>;
   var clothy = 0.0;
   let loose = w > 0.25 && w < 0.75 && abs(fract(p.y / pitch.y) - 0.5) < 0.26;
   if (w > 0.75 || loose) {
@@ -238,7 +243,7 @@ fn mainFrag(@location(0) px: vec2<f32>) -> @location(0) vec4<f32> {
     col = cloth;
   } else {
     // The cloth throws a little shadow onto the threads above its edge.
-    col = col * (1.0 - 0.14 * step(0.75, woven(p + vec2<f32>(0.0, 6.0 * s), s)));
+    col = bare(p, s) * (1.0 - 0.14 * step(0.75, woven(p + vec2<f32>(0.0, 6.0 * s), s)));
   }
 
   var justWoven = 0.0;
@@ -291,10 +296,13 @@ fn mainFrag(@location(0) px: vec2<f32>) -> @location(0) vec4<f32> {
 export const GLSL_VERTEX = `#version 300 es
 in vec2 aPosition;
 uniform vec2 uRes;
+uniform float uFlip;
+uniform vec4 uRect;
 out vec2 vPx;
 void main() {
-  gl_Position = vec4(aPosition.x * 2.0 - 1.0, 1.0 - aPosition.y * 2.0, 0.0, 1.0);
-  vPx = aPosition * uRes;
+  vPx = mix(uRect.xy, uRect.zw, aPosition);
+  vec2 ndc = (vPx + ${MARGIN}.0) / (uRes + 2.0 * ${MARGIN}.0) * 2.0 - 1.0;
+  gl_Position = vec4(ndc.x, ndc.y * uFlip, 0.0, 1.0);
 }
 `;
 
@@ -306,7 +314,6 @@ in vec2 vPx;
 out vec4 finalColor;
 
 uniform vec2 uRes;
-uniform vec2 uShake;
 uniform vec4 uBand;
 uniform vec4 uCalm;
 uniform vec4 uTear;
@@ -461,9 +468,9 @@ float woven(vec2 p, float s) {
   if (mode == 2) {
     for (int k = 0; k < ${PATCHES}; k++) {
       vec4 patchAt = uPatch[k];
-      if (patchAt.w > 0.0) {
-        float d = length((q - patchAt.xy) * vec2(1.0, 1.3)) / patchAt.z
-          + (fbm(q * 0.022 / s + float(k) * 9.0) - 0.5) * 0.8;
+      float near = length((q - patchAt.xy) * vec2(1.0, 1.3)) / patchAt.z;
+      if (patchAt.w > 0.0 && near < patchAt.w + 0.75) {
+        float d = near + (fbm(q * 0.022 / s + float(k) * 9.0) - 0.5) * 0.8;
         float reach = patchAt.w - d;
         if (reach >= 0.0) return 1.0;
         if (reach > -0.34 * hash(vec2(j, float(k)))) w = 0.5;
@@ -476,11 +483,11 @@ float woven(vec2 p, float s) {
 void main() {
   vec2 px = vPx;
   float s = clamp(uRes.y / 900.0, 0.8, 1.6);
-  vec2 p = px - uShake;
+  vec2 p = px;
   vec2 pitch = vec2(${PITCH_X}.0, ${PITCH_Y}.0) * s;
-  vec3 col = bare(p, s);
 
   float w = woven(p, s);
+  vec3 col;
   float clothy = 0.0;
   bool loose = w > 0.25 && w < 0.75 && abs(fract(p.y / pitch.y) - 0.5) < 0.26;
   if (w > 0.75 || loose) {
@@ -498,7 +505,7 @@ void main() {
     if (int(uMode) == 2 && p.y < uFell - 30.0 * s) cloth *= 0.64;
     col = cloth;
   } else {
-    col *= 1.0 - 0.14 * step(0.75, woven(p + vec2(0.0, 6.0 * s), s));
+    col = bare(p, s) * (1.0 - 0.14 * step(0.75, woven(p + vec2(0.0, 6.0 * s), s)));
   }
 
   float justWoven = 0.0;

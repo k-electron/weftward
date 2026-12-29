@@ -1,5 +1,6 @@
 /** What the rest of the app may ask of the canvas. Implemented by `createStage` in ./stage.ts. */
 import type { Settings } from '../app/profile.ts';
+import type { Requirement } from '../core/types.ts';
 import type { GameEvent, GameSave } from '../game/types.ts';
 
 export type StageScene =
@@ -14,7 +15,15 @@ export type StageScene =
       worn: GameSave['worn'];
     }
   /** A crossing to one isle. `mended` 0..1 is how much sky was already woven when it started. */
-  | { name: 'crossing'; level: number; mended: number; worn: GameSave['worn']; seed: number }
+  | {
+      name: 'crossing';
+      level: number;
+      mended: number;
+      worn: GameSave['worn'];
+      seed: number;
+      /** The guardian's ties, one for each thing the level asks for. */
+      knots: readonly Pick<Requirement, 'id' | 'met'>[];
+    }
   /** Dim, almost still cloth behind reading screens. */
   | { name: 'quiet' };
 

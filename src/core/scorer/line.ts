@@ -11,6 +11,8 @@ export function createLineScorer(text: string, opts: { stepIn: number }): LineSc
   let reached = 0;
   let positions: Positions = startPositions();
   let offHome = 0;
+  /** Letters that were waiting when Caps Lock was pressed. */
+  const capsAt = new Set<number>();
   let firstAt: number | null = null;
   let lastAt = 0;
   let acceptedAt: number | null = null;
@@ -23,9 +25,13 @@ export function createLineScorer(text: string, opts: { stepIn: number }): LineSc
     const lineDone = cursor >= text.length;
     const still: LiveResult = { live: 'wrong', cursor, steppedBackTo: null, lineDone };
     if (lineDone) return still;
-    if (isOffHome(key, text)) offHome++;
+    const moved = isOffHome(key, text);
+    if (moved) offHome++;
     // Backspace, Caps Lock, Shift and the like are not tries at a letter.
-    if (key.length !== 1) return still;
+    if (key.length !== 1) {
+      if (moved) capsAt.add(cursor);
+      return still;
+    }
 
     firstAt ??= t;
     lastAt = t;
@@ -82,9 +88,11 @@ export function createLineScorer(text: string, opts: { stepIn: number }): LineSc
     for (let index = 0; index < text.length; index++) {
       const own = slips[index] ?? [];
       if (index >= reached && own.length === 0) continue;
-      // Help was only showing for the letter the screen was waiting on.
       const first = own.find((i) => {
         const s = steps[i] as Step;
+        // A hand that has moved says nothing about whether the letter is known.
+        if (s.skipped !== index && isOffHome(s.key, text)) return false;
+        // Help was only showing for the letter the screen was waiting on.
         return !(s.helped && s.cursor === index);
       });
       const tries = own.filter((i) => {
@@ -111,8 +119,9 @@ export function createLineScorer(text: string, opts: { stepIn: number }): LineSc
         }
       } else {
         const on = accepted[index];
-        // Help, or a key that only landed by luck while astray: it counts neither way.
-        if (own.length > 0 || !on || on.helped || on.aim !== index) letter.verdict = 'helped';
+        // Help, a moved hand, or a key that only landed by luck while astray: it counts neither way.
+        const excused = own.length > 0 || capsAt.has(index);
+        if (excused || !on || on.helped || on.aim !== index) letter.verdict = 'helped';
       }
       letters.push(letter);
     }

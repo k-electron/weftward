@@ -92,8 +92,8 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
   useEffect(() => {
     const worn = profile.value?.game.worn;
     if (!run || !canvas || !worn) return;
-    const { level } = run.view.value;
-    canvas.setScene({ name: 'crossing', level, mended: run.mended, worn, seed: run.seed });
+    const { level, knots } = run.view.value;
+    canvas.setScene({ name: 'crossing', level, mended: run.mended, worn, seed: run.seed, knots });
   }, [run, canvas]);
 
   if (!run) return null;

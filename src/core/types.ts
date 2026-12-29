@@ -312,6 +312,12 @@ export interface Run {
   readonly mode: 'level' | 'practice';
   /** Next line, or null when the run is over. Decided only after the last line was typed. */
   nextLine(): LinePlan | null;
+  /**
+   * The wall clock, epoch ms, as a key goes down. Call it before `press`. After a break long enough
+   * to end the sitting it opens a new one, and returns a cold line to show in place of the one on
+   * screen: that key is not to be passed to `press`. Otherwise null.
+   */
+  wake(now: number): LinePlan | null;
   press(p: Press): PressReply;
   /** Live requirements, re-read after each line. */
   requirements(): Requirement[];
@@ -323,7 +329,7 @@ export interface Run {
 
 export interface RunOptions {
   record: LearnerRecord;
-  /** Epoch ms. Decides whether this opens a new sitting. */
+  /** Epoch ms. Decides which level can be played. Sittings are dated by `wake`. */
   now: number;
   seed: number;
   /** Replay this level as practice. Omit to play the level the learner is on. */

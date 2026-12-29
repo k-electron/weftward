@@ -92,6 +92,8 @@ export function startSession(practiceLevel?: number): Session {
   let said = '';
   const fired = new Map<CharmId, number>();
   let ended = false;
+  /** Dust already in the save. It goes in line by line, so closing the tab loses none of it. */
+  let banked = 0;
 
   const view = signal<CrossingView>({
     phase: 'ready',
@@ -262,7 +264,17 @@ export function startSession(practiceLevel?: number): Session {
     const woven = view.value.woven + 1;
     clearTimeout(idle);
     audio.value?.beat(null);
-    updateProfile((p) => ({ ...p, learner: run.record() }));
+    const earned = crossing.dust - banked;
+    banked = crossing.dust;
+    updateProfile((p) => ({
+      ...p,
+      learner: run.record(),
+      game: {
+        ...p.game,
+        dust: p.game.dust + earned,
+        dustEver: p.game.dustEver + earned,
+      },
+    }));
 
     if (pulled) {
       const { thread, tension, times, weave } = pulled;
@@ -334,7 +346,8 @@ export function startSession(practiceLevel?: number): Session {
     if (reply.steppedBackTo !== null) mark(reply.steppedBackTo);
 
     let message = reply.live === 'right' ? null : view.value.message;
-    if (reply.steppedBackTo !== null || reply.live === 'lost') {
+    // Before the screen takes them back, the miss is all they are told.
+    if (reply.steppedBackTo !== null) {
       message = `Back to the ${keyName(text[reply.cursor] as Key)}.`;
     }
     if (reply.handMoved) message = HAND_MOVED;
@@ -392,13 +405,15 @@ export function startSession(practiceLevel?: number): Session {
       dust: result.dust,
     });
     const page = complete ? nextPage(p.game.pages, record.phaseDone) : null;
+    const owed = result.dust - banked;
+    banked = result.dust;
     updateProfile((now) => {
       const game = complete
-        ? bankCrossing(now.game, result)
+        ? bankCrossing(now.game, { ...result, dust: owed })
         : {
             ...now.game,
-            dust: now.game.dust + result.dust,
-            dustEver: now.game.dustEver + result.dust,
+            dust: now.game.dust + owed,
+            dustEver: now.game.dustEver + owed,
             felled: now.game.felled + result.felled,
           };
       return {
@@ -479,6 +494,18 @@ export function startSession(practiceLevel?: number): Session {
     e.preventDefault();
     if (e.repeat || now === 'draft' || now === 'ending') return;
 
+    // The core dates sittings by the wall clock. After a long break it deals a cold line instead.
+    const cold = run.wake(clock.now());
+    if (cold) {
+      plan = cold;
+      lay();
+      // The key that brought them back hasn't seen this line, so it isn't judged.
+      if (now === 'typing') {
+        activate();
+        return;
+      }
+    }
+
     if (now === 'ready') {
       const { f, j } = view.value.homed;
       const homed = { f: f || e.code === 'KeyF', j: j || e.code === 'KeyJ' };
@@ -497,11 +524,11 @@ export function startSession(practiceLevel?: number): Session {
     if (waiting) {
       // A space typed out of habit after the last word is not a mistake.
       if (e.code === 'Space') return;
-      // Pressing on skips the rest of the pull.
+      // Pressing on skips the rest of the pull. That key hasn't seen the next line yet.
       clearTimeout(beat);
-      if (view.value.cursor > 0) lay();
-      if (offerDraft()) return;
-      activate();
+      lay();
+      afterBeat();
+      return;
     }
     press(e.code, e.timeStamp);
   }

@@ -12,6 +12,7 @@ import {
   rightOf,
   slowKeys,
   TIMES_NEEDED,
+  weakerWays,
 } from '../learner/record.ts';
 import type { Key, LearnerRecord, LineScore, Requirement } from '../types.ts';
 import { runClean, wordsPerMinute } from './measures.ts';
@@ -139,11 +140,16 @@ function moves({ pass, record }: RequirementInput): Requirement[] {
 
 function pairs({ pass, record }: RequirementInput): Requirement[] {
   if (pass.pairs !== 'own') return [];
-  const all = Object.keys(record.mixups);
-  const tries = (id: string) => record.mixups[id] ?? [];
-  const missing = all.filter((id) => rightOf(tries(id)) < PAIR_RIGHT_NEEDED);
-  const tooFew = (id: string) => tries(id).length < SKILL_WINDOW;
-  return [tally('pairs', 'Your mixed-up keys are sorted', all, missing, tooFew)];
+  // Both ways round have to hold, so the meter follows the weaker way of each pair.
+  const ways = weakerWays(record);
+  const short = ways.filter((way) => rightOf(way.tries) < PAIR_RIGHT_NEEDED);
+  const right = ways.reduce((sum, way) => sum + Math.min(rightOf(way.tries), PAIR_RIGHT_NEEDED), 0);
+  return [
+    make('pairs', 'Your mixed-up keys are sorted', right, ways.length * PAIR_RIGHT_NEEDED, {
+      missing: short.map((way) => way.id),
+      notEnough: short.length > 0 && short.every((way) => way.tries.length < SKILL_WINDOW),
+    }),
+  ];
 }
 
 function noticed({ pass, record, runLines }: RequirementInput): Requirement[] {

@@ -37,3 +37,20 @@ export function wordsPerMinute(characters: number, ms: number): number {
 export function runClean(lines: readonly LineScore[]): { clean: number; judged: number } {
   return cleanShare(lines.flatMap((line) => line.letters));
 }
+
+/**
+ * A run's share right first time, as it is reported and rewarded. `atLeast` is the share of its
+ * letters that has to be judged to say much. Under that, what wasn't judged can't count as right.
+ */
+export function runShare(
+  lines: readonly LineScore[],
+  atLeast: number,
+): { clean: number; enough: boolean } {
+  const letters = lines.reduce((sum, line) => sum + line.letters.length, 0);
+  const { clean, judged } = runClean(lines);
+  const floor = atLeast * letters;
+  return {
+    clean: letters === 0 ? 0 : (clean * judged) / Math.max(judged, floor),
+    enough: judged > 0 && judged >= floor - 1e-9,
+  };
+}

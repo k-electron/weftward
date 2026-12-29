@@ -90,8 +90,9 @@ describe('skills', () => {
     record = line(record, 's', 'ds');
     expect(record.mixups['s/d']).toEqual([false]);
     record = line(record, 'sd fd');
-    // S itself, then the D beside it. The D next to F is not a test of this pair.
-    expect(record.mixups['s/d']).toEqual([false, true, true]);
+    // Each way round keeps its own record: S asked, and D asked.
+    expect(record.mixups['s/d']).toEqual([false, true]);
+    expect(record.mixups['d/s']).toEqual([true, true]);
     expect(confusedPairs(record)).toEqual(['sd']);
   });
 

@@ -1,12 +1,12 @@
 /**
  * One crossing. Each line is decided only after the last one has been typed. Times come in with the
- * presses, so there are no clocks or timers here.
+ * presses and the screen says what time it is, so there are no clocks or timers here.
  */
 import type { Layer, Level, PassRules, Phase, Settings } from '../config/types.ts';
 import { generateLine } from '../generator/index.ts';
-import { applyLine, confusedPairs, keyState, openSitting } from '../learner/record.ts';
+import { applyLine, confusedPairs, keyState } from '../learner/record.ts';
 import { createLineScorer } from '../scorer/line.ts';
-import { isOffHome, runClean, wordsPerMinute } from '../scorer/measures.ts';
+import { isOffHome, runShare, wordsPerMinute } from '../scorer/measures.ts';
 import type {
   LearnerRecord,
   LinePlan,
@@ -24,6 +24,7 @@ import { orderLine } from './order.ts';
 import { lineSettings, planRun, stepAt } from './plan.ts';
 import { conclude, holding, type Progress, type RunFacts } from './progress.ts';
 import { dueEnds, requirementsFor, VOLUME } from './requirements.ts';
+import { sittingAt, untouched, waitsForRest } from './rest.ts';
 import { isleToRaise, starGate } from './stars.ts';
 
 export interface EngineOptions extends RunOptions {
@@ -31,8 +32,8 @@ export interface EngineOptions extends RunOptions {
   outside?: (line: number) => Layer;
 }
 
-const HOUR = 3_600_000;
 const COLD_LINES = 3;
+const HOUR = 3_600_000;
 
 interface Choice {
   level: number;
@@ -43,10 +44,15 @@ interface Choice {
   filling: boolean;
 }
 
-/** Nothing has been typed yet in this sitting. */
-function untouched(record: LearnerRecord): boolean {
-  return Object.values(record.keys).every((key) => key.sittingFirst.length === 0);
-}
+/** Read off one run alone, or asked at every level, so they don't point at an isle to practise. */
+const POINTS_NOWHERE: ReadonlySet<Requirement['kind']> = new Set([
+  'score',
+  'pace',
+  'fade',
+  'runs',
+  'unslipped',
+  ...VOLUME,
+]);
 
 /** When the learner's level has to wait: the latest level whose test names what is missing. */
 function standIn(phase: Phase, record: LearnerRecord): number {
@@ -54,8 +60,9 @@ function standIn(phase: Phase, record: LearnerRecord): number {
   const nothing = { record, lines: [], texts: [], runsAtLevel: 0 };
   const pass = (phase.levels[level - 1] as Level).pass;
   const missing = requirementsFor(phase, level, pass, dueEnds(phase, level, record), nothing)
-    .filter((r) => !r.met && !VOLUME.has(r.kind))
-    .map((r) => r.kind);
+    .filter((r) => !r.met && !POINTS_NOWHERE.has(r.kind))
+    // A key that hasn't held up yet is practised where every key has to be solid.
+    .map((r) => (r.kind === 'kept' ? 'solid' : r.kind));
   for (let n = level - 1; n > 0; n--) {
     const asked = (phase.levels[n - 1] as Level).pass;
     if (missing.some((kind) => kind in asked)) return n;
@@ -63,7 +70,8 @@ function standIn(phase: Phase, record: LearnerRecord): number {
   return Math.max(1, level - 1);
 }
 
-function chooseLevel(phase: Phase, record: LearnerRecord, replay: number | undefined): Choice {
+function chooseLevel(phase: Phase, record: LearnerRecord, options: EngineOptions): Choice {
+  const { now, practiceLevel: replay } = options;
   const practice = (level: number, rest: Partial<Choice> = {}): Choice => ({
     level,
     mode: 'practice',
@@ -78,8 +86,7 @@ function chooseLevel(phase: Phase, record: LearnerRecord, replay: number | undef
     return practice(Math.max(1, phase.levels.length - 1), { filling: !record.phaseDone });
   }
   if (starGate(phase, record)) return practice(isleToRaise(phase, record), { forStars: true });
-  const waits = (phase.levels[record.level - 1] as Level).opens === 'new session';
-  if (waits && !untouched(record)) return practice(standIn(phase, record));
+  if (waitsForRest(phase, record, now)) return practice(standIn(phase, record));
   return { level: record.level, mode: 'level', forStars: false, filling: false };
 }
 
@@ -94,8 +101,8 @@ interface Current {
 }
 
 export function startRun(phase: Phase, options: EngineOptions): Run {
-  const opened = openSitting(options.record, options.now, phase.sittingGapHours * HOUR).record;
-  const choice = chooseLevel(phase, opened, options.practiceLevel);
+  const opened = sittingAt(phase, options.record, options.now);
+  const choice = chooseLevel(phase, opened, options);
   const { level, mode } = choice;
   const definition = phase.levels[level - 1] as Level;
   const noMixups = definition.pass.pairs === 'own' && confusedPairs(opened).length === 0;
@@ -104,8 +111,9 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
   const pass: PassRules = choice.filling
     ? { total: volume?.total, sessions: volume?.sessions }
     : plan.pass;
-  const cold =
-    definition.start && untouched(opened) && Object.values(opened.keys).some((k) => k.judged > 0)
+  /** Cold lines a sitting that hasn't been typed in yet starts with. */
+  const coldLines = (record: LearnerRecord): number =>
+    definition.start && untouched(record) && Object.values(record.keys).some((k) => k.judged > 0)
       ? (definition.start.count ?? COLD_LINES)
       : 0;
 
@@ -116,6 +124,12 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
   let working = opened;
   let current: Current | null = null;
   let firstPressAt: number | null = null;
+  let coldLeft = coldLines(opened);
+  let coldTyped = 0;
+  /** Wall time of the latest press the screen has told us about. */
+  let woke: number | null = null;
+  /** When the learner last pressed, to spot a break. Null if this sitting has no press yet. */
+  let lastSeen = opened.sitting === options.record.sitting ? options.record.lastPressAt : null;
   let requirements: Requirement[] | null = null;
   let result: { record: LearnerRecord; summary: RunSummary } | null = null;
 
@@ -160,7 +174,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
 
   /** Enough lines of the level's own plan have been typed, and the test is met. */
   function over(): boolean {
-    const own = lines.length - cold;
+    const own = lines.length - coldTyped;
     const [fewest, most] = plan.settings.lines;
     if (own >= most) return true;
     if (own < fewest) return false;
@@ -172,11 +186,11 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
 
   function write(): Current {
     const index = lines.length;
-    const isCold = index < cold;
+    const isCold = coldLeft > 0;
     const last = lines.at(-1);
     const planned = isCold
       ? { step: definition.start as NonNullable<Level['start']>, number: 0 }
-      : stepAt(plan.steps, index - cold);
+      : stepAt(plan.steps, index - coldTyped);
     const { settings, why } = lineSettings(
       definition,
       plan,
@@ -227,13 +241,30 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
   function endLine(line: Current, t: number): LineScore {
     const score = line.scorer.finish();
     working = applyLine(working, score, line.plan.text, phase.bars);
-    working.lastPressAt = options.now + Math.max(0, t - (firstPressAt ?? t));
+    // Without a wall clock from the screen, the press times say how long it has been.
+    working.lastPressAt = woke ?? options.now + Math.max(0, t - (firstPressAt ?? t));
+    if (line.plan.cold) {
+      coldLeft--;
+      coldTyped++;
+    }
     record = working;
     lines.push(score);
     texts.push(line.plan.text);
     requirements = null;
     line.done = true;
     return score;
+  }
+
+  function wake(now: number): LinePlan | null {
+    const since = lastSeen;
+    woke = lastSeen = now;
+    if (result || since === null || now - since < phase.sittingGapHours * HOUR) return null;
+    working = sittingAt(phase, { ...working, lastPressAt: since }, now);
+    requirements = null;
+    coldLeft = coldLines(working);
+    if (coldLeft === 0 || !current || current.done) return null;
+    current = write();
+    return current.plan;
   }
 
   function press(p: Press): PressReply {
@@ -298,7 +329,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
       mode,
       lines: [...lines],
       texts: [...texts],
-      clean: runClean(lines).clean,
+      clean: runShare(lines, phase.stars.judged).clean,
       wpm: wordsPerMinute(characters, ms),
       requirements: progress.requirements,
       outcome: progress.outcome,
@@ -322,6 +353,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
       current = write();
       return current.plan;
     },
+    wake,
     press,
     requirements: test,
     record: () => record,
@@ -329,6 +361,11 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
       if (result) return result;
       // Leaving early keeps what was typed, and moves nothing on.
       const completed = over();
+      // A line left half typed isn't judged, but its presses still date the sitting.
+      if (woke !== null && firstPressAt !== null) {
+        working = { ...working, lastPressAt: woke };
+        record = working;
+      }
       const progress: Progress = completed
         ? conclude(phase, facts(), working)
         : {

@@ -122,10 +122,15 @@ export interface PhaseSettings {
   name: string;
   bars: { solid: number; settling: number; slipped: number; of: number };
   total: { presses: number; required: boolean };
-  /** `fine`: the share right in one crossing that earns a level its third star. */
-  stars: { fine: number };
+  /**
+   * `fine`: the share right in one crossing that earns a level its third star. `judged`: the share of
+   * that crossing's letters that must have been typed without help for it to say so.
+   */
+  stars: { fine: number; judged: number };
   mayLeaveUnfinished: string[];
   weights: { new: number; settling: number; behind: number; pairs: number };
+  /** In a mix-up line, the share of the presses that go to the confused keys, at least. */
+  mixupShare: number;
   /** A key is behind when its clean presses are under this share of the average. */
   behind: number;
   sittingGapHours: number;

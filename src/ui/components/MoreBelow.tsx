@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 
 /**
- * Put last inside a scrolling box: F, J and Space can't scroll, so this does it for them.
- * It hides while everything fits.
+ * Put straight after a scrolling box: F, J and Space can't scroll, so this does it for them.
+ * It has its own space, so it never sits over the words, and it hides while everything fits.
  */
 export function MoreBelow() {
   const button = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<'fits' | 'more' | 'end'>('fits');
 
   useEffect(() => {
-    const box = button.current?.parentElement;
+    const box = button.current?.previousElementSibling;
     if (!box) return;
     const read = () => {
       if (box.scrollHeight <= box.clientHeight + 4) setState('fits');
@@ -26,7 +26,7 @@ export function MoreBelow() {
   });
 
   const press = () => {
-    const box = button.current?.parentElement;
+    const box = button.current?.previousElementSibling;
     if (!box) return;
     if (state === 'end') box.scrollTop = 0;
     else box.scrollTop += box.clientHeight * 0.7;

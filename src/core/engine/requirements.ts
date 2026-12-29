@@ -1,5 +1,6 @@
 /** A level's test as this run sees it: the level's own rules, plus loose ends now due. */
 import type { PassRules, Phase } from '../config/types.ts';
+import { samePair } from '../learner/record.ts';
 import { type RequirementInput, readRequirements } from '../scorer/tests.ts';
 import type { LearnerRecord, LineScore, LooseEnd, Requirement } from '../types.ts';
 
@@ -80,7 +81,9 @@ export function settled(
   if (end.kind === 'key') return evidence.record.keys[end.id]?.solid === true;
   if (end.kind === 'move' || end.kind === 'pair') {
     const pass: PassRules = end.kind === 'move' ? { moves: 'all' } : { pairs: 'own' };
-    return !read(phase, level, pass, evidence).some((r) => r.missing.includes(end.id));
+    // The weaker way round of a pair can change, so either one names it.
+    const matches = (id: string) => (end.kind === 'pair' ? samePair(id, end.id) : id === end.id);
+    return !read(phase, level, pass, evidence).some((r) => r.missing.some(matches));
   }
   // The rest are read off a run, so only a run at least as far on as the one that asked can say.
   const from = end.fromLevel ?? level;

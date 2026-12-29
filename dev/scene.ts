@@ -45,7 +45,14 @@ const scenes: Record<string, StageScene> = {
     worn,
     stars: Object.fromEntries(passed.map((p, i) => [p, ((i + 2) % 3) + 1])),
   },
-  crossing: { name: 'crossing', level, mended: Number(params.get('mended') ?? 0.2), worn, seed: 4 },
+  crossing: {
+    name: 'crossing',
+    level,
+    mended: Number(params.get('mended') ?? 0.2),
+    worn,
+    seed: 4,
+    knots: ['a', 'b', 'c'].map((id) => ({ id, met: false })),
+  },
   quiet: { name: 'quiet' },
 };
 

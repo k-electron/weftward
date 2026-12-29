@@ -8,7 +8,8 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:4317', viewport: { width: 1280, height: 720 } },
   webServer: {
-    command: 'pnpm build && pnpm preview --port 4317 --strictPort',
+    // The same headers as the live site, so every test runs under its security policy.
+    command: 'pnpm build && node tests/e2e/serve-dist.ts 4317',
     url: 'http://127.0.0.1:4317',
     reuseExistingServer: true,
   },

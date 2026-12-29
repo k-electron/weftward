@@ -236,31 +236,39 @@ export function Almanac({ entry: asked }: { entry?: string }) {
             )}
           </div>
         </nav>
-        <article class="panel entry" ref={article}>
-          <p class="eyebrow">{sectionOf(open)}</p>
-          <h2 class="heading">{open.title}</h2>
-          {open.body.map((block, i) => (
-            <Body key={`${open.id}-${i}`} block={block} />
-          ))}
-          {open.seeAlso.length > 0 && (
-            <div class="see-also">
-              <h3>See also</h3>
-              <div class="row">
-                {open.seeAlso.map((id) => {
-                  const other = book.find((e) => e.id === id);
-                  return (
-                    other && (
-                      <button type="button" key={id} class="btn" data-nav onClick={() => show(id)}>
-                        {other.title}
-                      </button>
-                    )
-                  );
-                })}
+        <div class="entry-column">
+          <article class="panel entry" ref={article}>
+            <p class="eyebrow">{sectionOf(open)}</p>
+            <h2 class="heading">{open.title}</h2>
+            {open.body.map((block, i) => (
+              <Body key={`${open.id}-${i}`} block={block} />
+            ))}
+            {open.seeAlso.length > 0 && (
+              <div class="see-also">
+                <h3>See also</h3>
+                <div class="row">
+                  {open.seeAlso.map((id) => {
+                    const other = book.find((e) => e.id === id);
+                    return (
+                      other && (
+                        <button
+                          type="button"
+                          key={id}
+                          class="btn"
+                          data-nav
+                          onClick={() => show(id)}
+                        >
+                          {other.title}
+                        </button>
+                      )
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </article>
           <MoreBelow />
-        </article>
+        </div>
       </div>
     </ReadingPage>
   );

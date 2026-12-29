@@ -1,17 +1,18 @@
 /** The guardian's tie: a cord to the isle with one glowing knot per thing still to show. */
 import { Container, Sprite } from 'pixi.js';
+import type { Requirement } from '../../core/types.ts';
 import { clamp, easeOut } from '../math.ts';
 import type { Textures } from '../textures.ts';
 import type { Dust } from './dust.ts';
 import type { Point2 } from './needles.ts';
 import { yarn } from './rope.ts';
 
-const SPARE = 8;
+const SPARE = 12;
 
 export interface Tether {
   node: Container;
-  /** Starts again with `count` knots tied. */
-  tie(count: number): void;
+  /** Starts again with one knot for each requirement; the ones already met are left undone. */
+  tie(requirements: readonly Pick<Requirement, 'id' | 'met'>[]): void;
   /** Undoes the knot for a requirement; ties it again if it is no longer met. */
   knot(id: string, met: boolean): void;
   /** Undoes whatever is left, one after another. */
@@ -29,7 +30,6 @@ export interface Tether {
 
 interface Knot {
   sprite: Sprite;
-  /** Which requirement, once known. */
   id: string | null;
   /** -1 tied, else seconds since it started to come undone (negative start = waiting). */
   undone: number | null;
@@ -48,19 +48,24 @@ export function createTether(textures: Textures): Tether {
   });
   let count = 0;
   let parted = 0;
+  /** A knot has come undone while watched, so an empty cord may part. */
+  let freed = false;
 
   const tied = () => knots.slice(0, count).filter((k) => k.undone === null);
 
   return {
     node,
 
-    tie(n) {
-      count = Math.min(SPARE, n);
+    tie(requirements) {
+      count = Math.min(SPARE, requirements.length);
       parted = 0;
+      freed = false;
       for (const [i, k] of knots.entries()) {
-        k.id = null;
-        k.undone = null;
-        k.sprite.visible = i < count;
+        const requirement = requirements[i];
+        k.id = requirement?.id ?? null;
+        // Long enough ago that it has finished flying apart.
+        k.undone = requirement?.met ? 1 : null;
+        k.sprite.visible = i < count && !requirement?.met;
       }
     },
 
@@ -75,14 +80,16 @@ export function createTether(textures: Textures): Tether {
       if (!target || target.undone !== null) return;
       target.id = id;
       target.undone = 0;
+      freed = true;
     },
 
     release() {
+      freed = true;
       for (const [i, k] of tied().entries()) k.undone = -0.22 * i;
     },
 
     update(dt, time, from, to, u, dust, still) {
-      const slack = tied().length === 0;
+      const slack = freed && tied().length === 0;
       parted = slack ? parted + dt : 0;
       const sag = 34 * u + (still ? 0 : Math.sin(time * 0.8) * 4 * u);
       const cx = (from.x + to.x) / 2 + sag;

@@ -31,10 +31,8 @@ export function ReadingPage({ title, tools, children, class: extra }: Props) {
         <h1 class="reading-title">{title}</h1>
         {tools}
       </header>
-      <div class="reading-body scroll">
-        {children}
-        <MoreBelow />
-      </div>
+      <div class="reading-body scroll">{children}</div>
+      <MoreBelow />
       <KeyHint />
     </main>
   );

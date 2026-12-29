@@ -63,6 +63,8 @@ function addMoves(source: MoveSource, order: LineOrder, parts: LinePart[]): bool
 
   // A line that is mostly lone letters is dull, however much the step leans on them.
   const singles = Math.ceil(order.size / 4);
+  // Few keys make few groups, so a mix-up line tries harder not to say one twice.
+  const copies = order.goal === 'mix-ups' ? 1 : 2;
 
   const next = (): LinePart | null => {
     const full = parts.filter((p) => p.kind === 'single').length >= singles;
@@ -78,8 +80,10 @@ function addMoves(source: MoveSource, order: LineOrder, parts: LinePart[]): bool
       for (let tries = 0; tries < 3; tries++) {
         const text = buildMove(kind, source);
         if (!text || text.length > room) continue;
+        // One key doubled tells nothing apart; its presses are tucked into other groups instead.
+        if (order.goal === 'mix-ups' && text.length > 1 && new Set(text).size === 1) continue;
         if (room - text.length === 1 && !kinds.includes('single')) continue;
-        if (seen(text) < 2 || tries === 2) return { text, kind };
+        if (seen(text) < copies || tries === 2) return { text, kind };
       }
     }
     return null;

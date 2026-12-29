@@ -60,6 +60,10 @@ function installTestHook(): void {
   });
 }
 
+/** After the next frame has reached the screen. */
+const painted = () =>
+  new Promise<void>((done) => requestAnimationFrame(() => setTimeout(() => done())));
+
 export async function boot(canvas: HTMLElement): Promise<void> {
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('test')) installTestHook();
   await openStore();
@@ -97,6 +101,10 @@ export async function boot(canvas: HTMLElement): Promise<void> {
   } catch (error) {
     console.warn('Sound could not start; playing without it.', error);
   }
+  // The canvas is far the biggest download, so the first screen gets to appear before it.
+  await painted();
+  // Fetch the typing font now, or the first line would change shape in front of the player.
+  void document.fonts.load('1em "Atkinson Hyperlegible Mono"');
   try {
     const { createStage } = await import('../render/stage.ts');
     stage.value = await createStage(canvas, profile.peek()?.settings ?? settings);

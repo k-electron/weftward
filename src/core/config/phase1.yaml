@@ -5,9 +5,10 @@ phase:
   name: "Phase 1: the home row"
   bars: { solid: 17, settling: 12, slipped: 11, of: 20 }
   total: { presses: 300, required: yes } # decided: everyone reaches it
-  stars: { fine: 0.93 } # share right in one crossing for the third star
+  stars: { fine: 0.93, judged: 0.6 } # third star: share right, of at least this share typed unhelped
   may_leave_unfinished: [noticed] # decided: carries into Phase 2
   weights: { new: 2, settling: 1.5, behind: 1.5, pairs: 1 }
+  mixup_share: 0.7 # of a mix-up line's presses, at least this share goes to the confused keys
   behind: 0.85
   sitting_gap_hours: 4
 
@@ -166,7 +167,8 @@ levels:
     read: 0.55
     kinds: { piece: 1, nonsense: 3, word: 3 }
     longest: 5
-    steps: [{ lines: 2, read: 0 }, { lines: 3 }, { use: blend }]
+    # Every word needs A, so it gets more of what the confused keys leave when there are words.
+    steps: [{ lines: 2, read: 0 }, { lines: 3, extra: { a: 2.5 } }, { use: blend }]
     when:
       no mix-ups: { lines: [4, 4], pass: { runs: 1 } }
     pass: { pairs: own, runs: 2 }

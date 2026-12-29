@@ -1,6 +1,6 @@
 /** What a finished run changes: stars, loose ends, and whether the learner moves on. */
 import type { PassRules, Phase } from '../config/types.ts';
-import { runClean } from '../scorer/measures.ts';
+import { runShare } from '../scorer/measures.ts';
 import type { LearnerRecord, LineScore, LooseEnd, Requirement, RunSummary } from '../types.ts';
 import { dueEnds, type Evidence, read, requirementsFor, settled, VOLUME } from './requirements.ts';
 import { starGate } from './stars.ts';
@@ -161,7 +161,8 @@ function award(phase: Phase, facts: RunFacts, progress: Progress): Progress {
   let { record } = progress;
   const before = record.stars[level] ?? 0;
   const movedOn = level < record.level || (isCheck(phase, level) && record.checkPassed);
-  const fine = runClean(facts.lines).clean >= phase.stars.fine;
+  const share = runShare(facts.lines, phase.stars.judged);
+  const fine = share.enough && share.clean >= phase.stars.fine;
   if (fine && !record.fine?.includes(level)) {
     record = { ...record, fine: [...(record.fine ?? []), level] };
   }

@@ -62,12 +62,27 @@ export const MIRROR: Record<Key, Key> = {
   ';': 'a',
 };
 
+/** Keys outside this phase that still type a character. */
+const PRINTED: Record<string, string> = {
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  Backslash: '\\',
+  IntlBackslash: '\\',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Minus: '-',
+  Equal: '=',
+  Backquote: '`',
+};
+
 /** Physical code -> what the core calls it. Reads position, so Caps Lock never matters. */
 export function keyFromCode(code: string): string {
   for (const info of Object.values(KEYS)) if (info.code === code) return info.key;
-  if (code === 'Quote') return "'";
   if (code.startsWith('Key')) return code.slice(3).toLowerCase();
-  return code;
+  if (code.startsWith('Digit')) return code.slice(5);
+  return PRINTED[code] ?? code;
 }
 
 export function fingerLabel(key: Key): string {
