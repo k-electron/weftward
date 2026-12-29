@@ -2,21 +2,40 @@
 import type { Intro } from '../content/intro.ts';
 import type { Explained } from '../content/tutorial.ts';
 import type { HelpCue, LinePart, Requirement, RunSummary, StarGate } from '../core/types.ts';
-import type { Charm } from '../game/types.ts';
+import type { Charm, Marks, PullSize } from '../game/types.ts';
 
 /** 'card': a tutorial card is up, between lines, and waits to be read. */
 export type Phase = 'draft' | 'card' | 'ready' | 'typing' | 'paused' | 'ending';
 
+/** A charm that multiplied the line, named as it does. */
+export interface Factor {
+  name: string;
+  times: number;
+  colour: string;
+}
+
 export interface Pull {
   thread: number;
   tension: number;
-  /** What the charms multiply the line by. */
-  times: number;
+  factors: readonly Factor[];
   weave: number;
-  /** 1 to 3: how loudly to celebrate. */
-  tier: 1 | 2 | 3;
+  /** How loudly to celebrate. */
+  size: PullSize;
   id: number;
 }
+
+/** What charms have just added to one side of the sum. Quick ones run together. */
+export interface Pay {
+  amount: number;
+  colour: string;
+  /** Goes up with each addition, to show it afresh. */
+  seq: number;
+  at: number;
+}
+
+export type Pays = Partial<Record<'thread' | 'tension', Pay>>;
+
+export type HeldCharm = Charm & { fired: number; colour: string };
 
 export interface Note {
   title: string;
@@ -44,13 +63,17 @@ export interface CrossingView {
   message: string | null;
   thread: number;
   tension: number;
-  weave: number;
-  /** The most woven to this isle in one crossing before this one. 0 = never been. */
-  best: number;
   dust: number;
   pull: Pull | null;
   woven: number;
-  charms: readonly (Charm & { fired: number })[];
+  /** The most lines this crossing can take: the length of the thread. */
+  lines: number;
+  /** It ended with thread to spare. */
+  early: boolean;
+  /** The Weave marks on the thread, where there are any. */
+  marks: Readonly<Marks> | null;
+  pays: Pays;
+  charms: readonly HeldCharm[];
   knots: readonly Requirement[];
   loosened: ReadonlySet<string>;
   /** Knots done before the last crossing here: no longer listed. */
@@ -83,9 +106,6 @@ export interface CrossingResult {
   newRecord: boolean;
   /** Lore page found, if any. */
   page: string | null;
-  /** The most woven to this isle before this crossing. 0 = never been. */
-  previousBest: number;
-  newIsleBest: boolean;
   /** Knots shown loose that did not hold to the end, as they ended: `missing` says why. */
   retied: Requirement[];
   guardianLeft: boolean;

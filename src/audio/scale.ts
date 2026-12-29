@@ -63,9 +63,3 @@ export function strandIndex(key: string): number {
 export function keyNote(harmony: Harmony, key: string): number {
   return scaleNote(harmony, strandIndex(key), STRING_LOW);
 }
-
-/** The pull's chord grows in three steps with the weave of the line. */
-export function pullTier(weave: number): 1 | 2 | 3 {
-  if (weave < 60) return 1;
-  return weave < 150 ? 2 : 3;
-}

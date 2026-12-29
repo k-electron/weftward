@@ -151,7 +151,10 @@ export interface PhaseSettings {
   behind: number;
   sittingGapHours: number;
   /** The isle the learner has to reach before the screens first speak of each of these. */
-  showsFrom: Record<'advisor' | 'story' | 'charms' | 'book' | 'total' | 'flavour', number>;
+  showsFrom: Record<
+    'advisor' | 'marks' | 'story' | 'charms' | 'book' | 'total' | 'flavour',
+    number
+  >;
 }
 
 export interface Phase extends PhaseSettings {

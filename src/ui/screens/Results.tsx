@@ -355,13 +355,6 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
             <li>
               <span class="muted">Weave</span>
               <strong>{number(weave)}</strong>
-              {result.newIsleBest ? (
-                <em class="small">New best here</em>
-              ) : (
-                result.previousBest > 0 && (
-                  <span class="muted small">Best here {number(result.previousBest)}</span>
-                )
-              )}
             </li>
             {open.market && (
               <li>

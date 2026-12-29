@@ -2,9 +2,9 @@
  * What each moment sounds like. The world is a wooden boat in a woven sky: knocks, strings, felt,
  * small bells, breath and wings.
  */
-import type { CharmId } from '../game/types.ts';
+import type { PullSize } from '../game/types.ts';
 import type { UiSound } from './api.ts';
-import { type Harmony, keyNote, midiToHz, pullTier, scaleNote, strandIndex } from './scale.ts';
+import { type Harmony, keyNote, midiToHz, scaleNote, strandIndex } from './scale.ts';
 import type { Synth } from './synth.ts';
 
 export interface Kit {
@@ -31,7 +31,7 @@ export function stitch({ synth, dest, harmony }: Kit, at: number, key: string, t
     pan,
     cents: around(6),
     cutoff: (1700 + lift * 600) * (1 + around(0.1)),
-    gain: 0.3 * (1 + around(0.12)),
+    gain: 0.24 * (1 + around(0.12)),
     decay: 0.9,
     priority: 2,
   });
@@ -87,17 +87,24 @@ export function recovered({ synth, dest, harmony }: Kit, at: number) {
   });
 }
 
-/** A wooden bead, then the interval that belongs to this charm. */
-export function charm({ synth, dest, harmony }: Kit, at: number, id: CharmId) {
-  let hash = 0;
-  for (const c of id) hash = (hash * 31 + (c.codePointAt(0) ?? 0)) % 1009;
-  const low = hash % 4;
-  const high = low + 2 + (hash % 3);
-  bead(synth, dest, at, 1150);
-  [low, high].forEach((degree, i) => {
-    const midi = scaleNote(harmony, degree, 69);
-    synth.pluck({ dest, at: at + 0.03 + i * 0.06, midi, cutoff: 3600, gain: 0.08, decay: 0.5 });
-  });
+/** A charm paying out: a light tick, so that many in a row never pile up. */
+export function charm({ synth, dest }: Kit, at: number) {
+  const hz = 2100 * (1 + around(0.03));
+  synth.tone({ dest, at, hz, to: hz * 0.9, gain: 0.045, decay: 0.035 });
+}
+
+/** A charm multiplying the line: each one a knock and a string a step higher than the last. */
+export function times({ synth, dest, harmony }: Kit, at: number, beat: number) {
+  knock(synth, dest, at, 260 * (1 + beat * 0.25), 0.16);
+  const midi = scaleNote(harmony, 4 + beat * 2, 69);
+  synth.pluck({ dest, at: at + 0.01, midi, cutoff: 4200, gain: 0.2, decay: 0.55, priority: 3 });
+}
+
+/** A mark on the thread is passed: its bell, higher and brighter for each. */
+export function mark({ synth, dest, harmony }: Kit, at: number, index: number) {
+  const hz = midiToHz(scaleNote(harmony, index * 2, 76));
+  bell(synth, dest, at, hz, 0.14 + index * 0.02, 1.3 + index * 0.4, (index - 1) * 0.35);
+  if (index === 2) bell(synth, dest, at + 0.14, hz * 1.5, 0.11, 1.8);
 }
 
 function bead(synth: Synth, dest: AudioNode, at: number, hz: number) {
@@ -133,54 +140,75 @@ function bell(
   synth.tone({ dest, at, hz: hz * 5.4, gain: gain * 0.1, decay: decay * 0.2, pan });
 }
 
-/** Threads drawn through, the comb beaten home, then a chord as big as the weave. */
-export function pull({ synth, dest, harmony }: Kit, at: number, weave: number) {
+/** What each size of pull sounds like: how loud, how many strings, and how bright. */
+const PULL: Record<PullSize, { level: number; degrees: readonly number[]; cutoff: number }> = {
+  small: { level: 0.75, degrees: [0, 2], cutoff: 1500 },
+  good: { level: 1.35, degrees: [0, 2, 3, 5], cutoff: 2600 },
+  near: { level: 2.15, degrees: [0, 2, 3, 5, 7, 9], cutoff: 3600 },
+  best: { level: 2.95, degrees: [0, 2, 3, 5, 7, 9], cutoff: 4400 },
+};
+
+/**
+ * Threads drawn through, the comb beaten home, then a chord as big as the line. Bells and the long
+ * ring come only near the player's best, and a new best runs on up past them.
+ */
+export function pull({ synth, dest, harmony }: Kit, at: number, size: PullSize) {
+  const { level, degrees, cutoff } = PULL[size];
+  const top = size === 'near' || size === 'best';
   synth.noise({
     dest,
     at,
     attack: 0.3,
-    gain: 0.13,
+    gain: 0.1 * level,
     decay: 0.22,
     filter: { type: 'bandpass', hz: 320, to: 2600, q: 1.4 },
     priority: 3,
   });
   const beat = at + 0.42;
-  synth.tone({ dest, at: beat, hz: 190, to: 92, gain: 0.25, decay: 0.2, priority: 3 });
-  knock(synth, dest, beat, 310, 0.13);
+  synth.tone({ dest, at: beat, hz: 190, to: 92, gain: 0.2 * level, decay: 0.2, priority: 3 });
+  knock(synth, dest, beat, 310, 0.1 * level);
 
-  const tier = pullTier(weave);
-  const degrees = { 1: [0, 2, 3], 2: [0, 2, 3, 5], 3: [0, 2, 3, 5, 7, 9] }[tier];
   degrees.forEach((degree, i) => {
     synth.pluck({
       dest,
       at: beat + 0.04 + i * 0.045,
       midi: scaleNote(harmony, degree, 57),
       pan: around(0.3),
-      cutoff: 1800 + tier * 700,
-      gain: 0.12,
-      decay: 1.2,
+      cutoff,
+      gain: 0.1 * level,
+      decay: top ? 1.5 : 0.9,
       priority: 3,
     });
   });
-  if (tier >= 2) {
-    const midi = 36 + harmony.root;
-    synth.pad({
+  if (!top) return;
+  const midi = 36 + harmony.root;
+  synth.pad({
+    dest,
+    at: beat,
+    midis: [midi + 12, midi + 19, midi + 28],
+    cutoff: 900,
+    attack: 0.08,
+    gain: 0.04 * level,
+    decay: 1.6,
+    priority: 3,
+  });
+  [5, 7, 9].forEach((degree, i) => {
+    const hz = midiToHz(scaleNote(harmony, degree, 74));
+    bell(synth, dest, beat + 0.3 + i * 0.11, hz, 0.035 * level, 1.4, (i - 1) * 0.4);
+  });
+  if (size !== 'best') return;
+  [7, 9, 10, 12].forEach((degree, i) => {
+    synth.pluck({
       dest,
-      at: beat,
-      midis: [midi + 12, midi + 19],
-      cutoff: 600,
-      attack: 0.08,
-      gain: 0.05,
-      decay: 1.3,
+      at: beat + 0.55 + i * 0.075,
+      midi: scaleNote(harmony, degree, 69),
+      cutoff: 5000,
+      gain: 0.17,
+      decay: i === 3 ? 1.6 : 0.6,
       priority: 3,
     });
-  }
-  if (tier === 3) {
-    [5, 7, 9].forEach((degree, i) => {
-      const hz = midiToHz(scaleNote(harmony, degree, 74));
-      bell(synth, dest, beat + 0.3 + i * 0.11, hz, 0.035, 1.4, (i - 1) * 0.4);
-    });
-  }
+  });
+  bell(synth, dest, beat + 0.85, midiToHz(scaleNote(harmony, 10, 74)), 0.13, 2.4);
 }
 
 /** Dust shaken loose. A crowd of moths makes one shimmer, not thirty chimes. */
@@ -239,14 +267,6 @@ export function allLoose({ synth, dest, harmony }: Kit, at: number) {
       decay: i === 3 ? 1.1 : 0.6,
       priority: 2,
     });
-  });
-}
-
-/** Past the isle's best: two small bells, the second higher. */
-export function isleBest({ synth, dest, harmony }: Kit, at: number) {
-  [4, 7].forEach((degree, i) => {
-    const hz = midiToHz(scaleNote(harmony, degree, 81));
-    bell(synth, dest, at + i * 0.16, hz, 0.05, 0.9, i ? 0.3 : -0.3);
   });
 }
 
@@ -375,7 +395,15 @@ export function uiSound(kit: Kit, at: number, sound: UiSound) {
       break;
     case 'buy':
       for (let i = 0; i < 3; i++) bead(synth, dest, at + i * 0.055, 900 + i * 190);
-      bell(synth, dest, at + 0.17, midiToHz(scaleNote(harmony, 5, 76)), 0.07, 1);
+      knock(synth, dest, at + 0.18, 220, 0.22);
+      for (const [i, degree] of [0, 2, 3, 5].entries()) string(degree, 0.2 + i * 0.05, 0.16);
+      bell(synth, dest, at + 0.3, midiToHz(scaleNote(harmony, 5, 76)), 0.13, 1.6);
+      bell(synth, dest, at + 0.46, midiToHz(scaleNote(harmony, 7, 76)), 0.09, 1.8, 0.3);
+      break;
+    // A crossing done with thread to spare: a quick climb once the last pull has sounded.
+    case 'early':
+      for (const [i, degree] of [2, 4, 5, 7].entries()) string(degree, 1.1 + i * 0.09, 0.15);
+      bell(synth, dest, at + 1.5, midiToHz(scaleNote(harmony, 7, 76)), 0.09, 1.6);
       break;
     case 'deny':
       knock(synth, dest, at, 165, 0.09);

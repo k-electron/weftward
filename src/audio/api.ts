@@ -3,7 +3,7 @@ import type { Settings } from '../app/profile.ts';
 import type { GameEvent } from '../game/types.ts';
 
 /** 'finale' is the swell under the end of Phase 1, timed to FINALE_MS. */
-export type UiSound = 'move' | 'choose' | 'back' | 'buy' | 'deny' | 'page' | 'finale';
+export type UiSound = 'move' | 'choose' | 'back' | 'buy' | 'deny' | 'page' | 'finale' | 'early';
 
 export interface AudioApi {
   /** Call from the first key press or click: browsers keep audio locked until then. */

@@ -36,10 +36,26 @@ describe('readSave', () => {
     const doc = fresh();
     doc.learner.level = 4;
     doc.game.dust = 72;
-    doc.game.isleBest = { 2: 340, 4: 512 };
-    doc.game.lastOpening = ['neat-ends'];
+    doc.game.isleLine = { 2: 340, 4: 512 };
+    doc.game.isleRate = { 2: 9 };
+    doc.game.lastOpening = ['pin-points'];
     const read = read10(JSON.parse(JSON.stringify(doc)));
     expect(read.ok && read.profile).toEqual(doc);
+  });
+
+  it('gives back the dust for charms no longer sold, once', () => {
+    const read = read10(
+      stored((d) => {
+        const game = d.game as Record<string, unknown>;
+        game.charmsKnown = ['pin-points', 'neat-ends', 'left-shuttle'];
+        game.dust = 5;
+      }),
+    );
+    if (!read.ok) throw new Error(read.reason);
+    expect(read.profile.game).toMatchObject({ dust: 145, refund: 140 });
+    expect(read.profile.game.charmsKnown).not.toContain('neat-ends');
+    const again = read10(JSON.parse(JSON.stringify(read.profile)));
+    expect(again.ok && again.profile.game).toMatchObject({ dust: 145, refund: 140 });
   });
 
   it('still opens a save from when players had names', () => {

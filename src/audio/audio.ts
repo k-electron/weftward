@@ -89,6 +89,7 @@ export function createAudio(
     const after = now + (pulled ? 0.55 : 0);
     let fallen = 0;
     let knots = 0;
+    let beats = 0;
 
     for (const event of events) {
       switch (event.type) {
@@ -112,22 +113,21 @@ export function createAudio(
           if (event.clean) fx.cleanGroup(sound, now);
           break;
         case 'charm':
-          if (now - lastCharm >= CHARM_GAP) {
+          // One that multiplies the line has its beat as the sum is read out, matching the screen.
+          if (event.effect.times) fx.times(sound, now + 0.02 + beats++ * 0.18, beats - 1);
+          else if (now - lastCharm >= CHARM_GAP) {
             lastCharm = now;
-            fx.charm(sound, now, event.id);
+            fx.charm(sound, now);
           }
           break;
         case 'pull':
-          fx.pull(sound, now, event.weave);
+          fx.pull(sound, now, event.size);
           graph.duck(now, 1.8, 0.5);
           tension = 1;
           music.setTension(tension);
           break;
         case 'felled':
           fallen += event.moths.length;
-          break;
-        case 'escaped':
-          if (event.ids.length > 0) fx.flutter(synth, graph.sfx, after, 0.045, 0.5);
           break;
         case 'knot':
           if (event.requirement.met) fx.knot(sound, after + 0.35 + knots++ * 0.4);
@@ -136,8 +136,8 @@ export function createAudio(
         case 'allLoose':
           fx.allLoose(sound, after + 0.55 + knots * 0.4);
           break;
-        case 'isleBest':
-          fx.isleBest(sound, after + 0.1);
+        case 'mark':
+          fx.mark(sound, after + 0.25 + event.index * 0.16, event.index);
           break;
         case 'guardianLeaves': {
           const start = after + 0.9;

@@ -251,7 +251,7 @@ export const TIPS: readonly Tip[] = [
     90,
     1,
     { signal: 'stuck', levels: [1, 1] },
-    'The practice changes now, to shorter groups, so you are not just doing it again.',
+    'The practice changes now, to shorter words, so you are not just doing it again.',
   ),
   tip(
     'bob-before-stuck-keys',

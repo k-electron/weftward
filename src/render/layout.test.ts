@@ -23,10 +23,8 @@ describe('layout keeps the typing line clear', () => {
     for (const f of SCREENS) expect(fellLine(1, f)).toBeGreaterThan(f.h * (TEXT_LINE + 0.08));
   });
 
-  it('gives a heavier weave a bigger pull', () => {
-    const [small, middle, big] = [pullShape(10), pullShape(60), pullShape(200)];
-    expect(middle.rows).toBeGreaterThan(small.rows);
-    expect(big.rows).toBeGreaterThan(middle.rows);
-    expect(big.gain).toBeGreaterThan(small.gain);
+  it('gives a better line a bigger pull', () => {
+    const rows = (['small', 'good', 'near', 'best'] as const).map((size) => pullShape(size).rows);
+    expect(rows).toEqual([...new Set(rows)].sort((a, b) => a - b));
   });
 });

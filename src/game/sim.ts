@@ -7,7 +7,16 @@ import type { Key, LinePart, LineScore, PressReply, Requirement } from '../core/
 import { CHARMS } from './charms.ts';
 import { createCrossing } from './crossing.ts';
 import { createLoom } from './loom.ts';
-import { bankCrossing, buyCharm, buyFinish, buyTown, FINISHES, newGameSave, TOWN } from './shop.ts';
+import {
+  bankCrossing,
+  buyCharm,
+  buyFinish,
+  buyTown,
+  FINISHES,
+  latestFor,
+  newGameSave,
+  TOWN,
+} from './shop.ts';
 import type { CharmId, Crossing, GameSave } from './types.ts';
 
 /** Typical line length (spaces not counted) and lines a crossing, by level. */
@@ -15,6 +24,9 @@ const SIZE = [12, 16, 18, 22, 24, 22, 24, 24, 34, 24];
 const LINES = [7, 8, 8, 8, 8, 8, 8, 8, 6, 8];
 /** About 22 crossings for Phase 1. */
 export const PHASE = [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 9, 10, 10];
+
+/** The fewest lines a crossing takes, for the thread's marks. */
+const FEWEST = 5;
 
 export function keysFor(level: number): Key[] {
   return [...['f', 'j'], ...(level > 1 ? ['d', 'k'] : []), ...(level > 2 ? ['s', 'l'] : [])]
@@ -145,6 +157,9 @@ export interface CrossingRun {
   lines: number[];
   spawned: number;
   felled: number;
+  /** Marks passed on the thread. */
+  marks: number;
+  rate: number | null;
 }
 
 export function runCrossing(opts: {
@@ -168,6 +183,9 @@ export function runCrossing(opts: {
     town: save.town,
     keysInPlay: keys,
     weakestKey,
+    fewest: FEWEST,
+    bestLine: latestFor(save.isleLine, level),
+    rate: latestFor(save.isleRate, level),
   });
   const lines: number[] = [];
   let spawned = 0;
@@ -197,7 +215,15 @@ export function runCrossing(opts: {
     outcome: passed ? 'passed' : 'keep going',
     requirements: [],
   });
-  return { dust: result.dust, weave: result.weave, lines, spawned, felled: result.felled };
+  return {
+    dust: result.dust,
+    weave: result.weave,
+    lines,
+    spawned,
+    felled: result.felled,
+    marks: crossing.marks?.passed ?? 0,
+    rate: result.rate,
+  };
 }
 
 /** Buys the cheapest thing on any shelf until nothing more can be had. */
@@ -241,6 +267,8 @@ export function runPhases(
     const run = runCrossing({ level, seed: seed + i, save, drafter, passed: passes, charms });
     if (passes) passed.push(level);
     save = bankCrossing(save, {
+      level,
+      rate: run.rate,
       dust: run.dust,
       weave: run.weave,
       bestLine: Math.max(...run.lines),

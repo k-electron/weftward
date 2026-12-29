@@ -1825,3 +1825,73 @@ html[data-contrast="high"] .grid,
 html[data-contrast="high"] .link {
   stroke: #efe6d266;
 }
+
+/* The moment of buying: held up large, then settling back to where it was bought. */
+.bought {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.bought-thing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  text-align: center;
+  font-size: calc(26px * var(--ui-scale));
+  animation: bought 2100ms var(--ease) forwards;
+}
+.bought-thing img {
+  width: min(44vh, 22rem);
+}
+.bought-thing > strong {
+  text-shadow: 0 2px 6px var(--indigo);
+}
+.bought-thing em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--weld);
+  text-shadow: 0 2px 6px var(--indigo);
+}
+.bought-charm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  max-width: 17em;
+  padding: var(--s6) var(--s5);
+  border: 3px solid var(--weld);
+  border-radius: 14px;
+  background: var(--walnut);
+  box-shadow:
+    0 0 60px #e6b54966,
+    0 18px 40px #0008;
+}
+.bought-charm strong {
+  font-size: 1.5em;
+}
+@keyframes bought {
+  0% {
+    opacity: 0;
+    scale: 0.3;
+  }
+  14% {
+    opacity: 1;
+    scale: 1.12;
+  }
+  22% {
+    scale: 1;
+  }
+  74% {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.15;
+    translate: var(--to-x, 0) var(--to-y, 0);
+  }
+}

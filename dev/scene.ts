@@ -135,7 +135,7 @@ function pull(weave = 90): void {
   lines++;
   const caught = alive.splice(0, Math.min(alive.length, Math.ceil(weave / 12)));
   send(
-    { type: 'pull', thread: 30, tension: 4, times: 1, weave, fullyClean: true },
+    { type: 'pull', thread: 30, tension: 4, times: 1, weave, fullyClean: true, size: 'good' },
     {
       type: 'felled',
       moths: caught.map((m) => ({ id: m.id, dust: m.dust })),

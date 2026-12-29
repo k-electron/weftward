@@ -11,6 +11,8 @@ export function shows(phase: Phase, record: LearnerRecord) {
     /** Bobbin's tips. He speaks to a learner who is stuck from the start. */
     advisor: record.level >= phase.showsFrom.advisor,
     story: record.level >= phase.showsFrom.story,
+    /** The three Weave marks on the thread. */
+    marks: record.level >= phase.showsFrom.marks,
     book: record.level >= phase.showsFrom.book,
     /** Charm lore, rarity and the finer points of knots. */
     flavour: record.level >= phase.showsFrom.flavour,

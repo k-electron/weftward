@@ -373,10 +373,14 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     };
   }
 
+  const warmup = coldLines(opened);
+  const [fewest, most] = plan.settings.lines;
+
   return {
     level,
     isle,
     mode,
+    length: { fewest: warmup + fewest, most: warmup + most, warmup },
     nextLine() {
       if (result) return null;
       if (current && !current.done) return current.plan;

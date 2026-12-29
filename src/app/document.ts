@@ -3,8 +3,8 @@ import { PAGES } from '../content/pages.ts';
 import { ALL } from '../core/layout.ts';
 import { DEFAULT_BARS, newRecord } from '../core/learner/record.ts';
 import type { KeyRecord, LearnerRecord, LooseEnd, Verdicts } from '../core/types.ts';
-import { CHARMS } from '../game/charms.ts';
-import { FINISHES, newGameSave, readIsleBest, TOWN } from '../game/shop.ts';
+import { CHARMS, RETIRED } from '../game/charms.ts';
+import { FINISHES, newGameSave, readByIsle, TOWN } from '../game/shop.ts';
 import type { GameSave } from '../game/types.ts';
 import { PROFILE_VERSION, type Profile, type RunLog, type Settings } from './profile.ts';
 
@@ -183,9 +183,13 @@ function gameSave(v: Obj): GameSave {
   if (tips.length > MOST.tips) {
     tips = [...unique(tips.slice(0, -MOST.tips)), ...tips.slice(-MOST.tips)];
   }
+  // A charm no longer sold comes off the list, and its price goes back.
+  const refund = unique(items(v.charmsKnown, isId)).reduce((n, id) => n + (RETIRED[id] ?? 0), 0);
+  const untold = whole(v.refund) + refund;
   return {
-    dust: whole(v.dust),
+    dust: whole(v.dust) + refund,
     dustEver: whole(v.dustEver),
+    ...(untold ? { refund: untold } : {}),
     charmsKnown: known(v.charmsKnown, CHARMS, fresh.charmsKnown),
     town: known(v.town, TOWN),
     finishes,
@@ -194,7 +198,8 @@ function gameSave(v: Obj): GameSave {
     bestLine: whole(v.bestLine),
     felled: whole(v.felled),
     crossings: whole(v.crossings),
-    isleBest: readIsleBest(v.isleBest),
+    isleLine: readByIsle(v.isleLine),
+    isleRate: readByIsle(v.isleRate),
     lastOpening: known(v.lastOpening, CHARMS),
     pages: known(v.pages, PAGES),
     read: unique(items(v.read, isId)).slice(0, MOST.read),

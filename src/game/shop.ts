@@ -301,8 +301,8 @@ export function wear(save: GameSave, id: string): GameSave {
   return { ...save, worn: { ...save.worn, [finish.slot]: id } };
 }
 
-/** Isle bests out of a stored save, leaving out whatever doesn't read. For `app/document.ts`. */
-export function readIsleBest(stored: unknown): Record<number, number> {
+/** A number for each isle out of a stored save, leaving out what doesn't read. */
+export function readByIsle(stored: unknown): Record<number, number> {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) return {};
   return Object.fromEntries(
     Object.entries(stored).filter(
@@ -311,13 +311,26 @@ export function readIsleBest(stored: unknown): Record<number, number> {
   );
 }
 
+/** The number held for this isle, or for the last one before it that has one. 0 = none. */
+export function latestFor(byIsle: Record<number, number> | undefined, level: number): number {
+  for (let isle = level; isle > 0; isle--) {
+    const found = byIsle?.[isle];
+    if (found) return found;
+  }
+  return 0;
+}
+
 /** Adds what a finished crossing brought home. */
 export function bankCrossing(
   save: GameSave,
   result: Pick<Haul, 'dust' | 'weave' | 'bestLine' | 'felled'> &
-    Partial<Pick<Haul, 'level' | 'opening'>>,
+    Partial<Pick<Haul, 'level' | 'opening' | 'rate'>>,
 ): GameSave {
-  const { level, opening } = result;
+  const { level, opening, rate } = result;
+  const most = (byIsle: Record<number, number> | undefined, isle: number, value: number) => ({
+    ...byIsle,
+    [isle]: Math.max(byIsle?.[isle] ?? 0, value),
+  });
   return {
     ...save,
     dust: save.dust + result.dust,
@@ -329,10 +342,8 @@ export function bankCrossing(
     ...(level === undefined
       ? {}
       : {
-          isleBest: {
-            ...save.isleBest,
-            [level]: Math.max(save.isleBest?.[level] ?? 0, result.weave),
-          },
+          isleLine: most(save.isleLine, level, result.bestLine),
+          ...(rate ? { isleRate: most(save.isleRate, level, rate) } : {}),
         }),
     ...(opening?.length ? { lastOpening: opening } : {}),
   };

@@ -5,7 +5,7 @@
  */
 import { Container3D } from '@pixi/3d';
 import { Container, Sprite, type Texture } from 'pixi.js';
-import type { GameEvent } from '../../game/types.ts';
+import type { GameEvent, PullSize } from '../../game/types.ts';
 import { LEAVE_MS, type StageScene } from '../api.ts';
 import { dyesFor } from '../dyes.ts';
 import { wornColors } from '../finishes.ts';
@@ -43,6 +43,40 @@ const MENDS_AT = 0.95;
 /** Seconds between a last press and the swarm all but freezing. */
 const BEAT_GLOW = 0.32;
 
+/** A few soft flashes, used over and over. */
+function createBursts(texture: Texture) {
+  const node = new Container();
+  const flashes = Array.from({ length: 8 }, () => {
+    const sprite = new Sprite(texture);
+    sprite.anchor.set(0.5);
+    sprite.visible = false;
+    node.addChild(sprite);
+    return { sprite, age: 1, size: 0 };
+  });
+  let next = 0;
+  return {
+    node,
+    pop(x: number, y: number, size: number) {
+      const flash = flashes[next] as (typeof flashes)[number];
+      next = (next + 1) % flashes.length;
+      flash.sprite.position.set(x, y);
+      flash.sprite.tint = DYE.weld;
+      flash.age = 0;
+      flash.size = size;
+    },
+    update(dt: number) {
+      for (const flash of flashes) {
+        flash.age = Math.min(1, flash.age + dt / 0.28);
+        const { sprite, age, size } = flash;
+        sprite.visible = age < 1;
+        if (!sprite.visible) continue;
+        sprite.width = sprite.height = size * (0.8 + 1.4 * easeOut(age));
+        sprite.alpha = 0.85 * (1 - age);
+      }
+    },
+  };
+}
+
 export function createCrossingScene(
   env: Env,
   request: Extract<StageScene, { name: 'crossing' }>,
@@ -64,6 +98,8 @@ export function createCrossingScene(
   const comb = createComb();
   const needles = createNeedles(textures);
   const dust = createDust(textures);
+  /** A flash where a moth bursts. */
+  const bursts = createBursts(textures.glow);
   /** The light the guardian goes off into. */
   const light = new Sprite(textures.glow);
   light.anchor.set(0.5);
@@ -73,7 +109,8 @@ export function createCrossingScene(
   ghost.anchor.set(0.5, PORTRAIT.middle / PORTRAIT.height);
   ghost.visible = false;
   let painting: Texture | null = null;
-  node.addChild(comb.node, mooring, world.view, ghost, tether.node, needles.node, light, dust.node);
+  node.addChild(comb.node, mooring, world.view, ghost, tether.node, needles.node, light);
+  node.addChild(bursts.node, dust.node);
 
   const shuttle = buildShuttle(world, colors);
   const isleNode = new Container3D();
@@ -90,8 +127,9 @@ export function createCrossingScene(
   const moths = createMoths(world, (spot, amount) => {
     // In the calm farewell they are simply gone, one after another.
     if (leaving >= 0 && env.settings().reduceMotion) return;
-    dust.puff(spot.x, spot.y, Math.min(16, 6 + amount), DYE.dust, true);
-    dust.puff(spot.x, spot.y, 5, 0xb9ab97, false, 0.7);
+    if (!env.settings().reduceFlash) bursts.pop(spot.x, spot.y, spot.size);
+    dust.puff(spot.x, spot.y, Math.min(20, 10 + amount), DYE.dust, true);
+    dust.puff(spot.x, spot.y, 10, 0xe8dcc4, false, 1.2);
   });
   world.view.root.addChild(isleNode, guardian.node, moths.node, shuttle.node);
 
@@ -273,8 +311,8 @@ export function createCrossingScene(
     return lerp(resting, -60, easeInOut((g - 0.9) / 1.5));
   }
 
-  function startPull(weave: number): void {
-    const shape = pullShape(weave);
+  function startPull(size: PullSize): void {
+    const shape = pullShape(size);
     pull = { t: 0, shape, struck: false };
     mended += (1 - mended) * shape.gain;
     near += (1 - near) * 0.2;
@@ -311,7 +349,11 @@ export function createCrossingScene(
       u.uBand[0] = bandTop;
       u.uBand[1] = bandH * (1 - 0.14 * beat) * lerp(1, 0.8, pack);
       u.uBand[2] = easeOut(t / (STRIKE - 0.06)) + flash;
-      u.uBand[3] = 1 - ramp(t, 1, PULL_TIME);
+      // A small pull is faint; the best ones light up twice.
+      u.uBand[3] = (1 - ramp(t, 1, PULL_TIME)) * (shape.tier === 0 ? 0.6 : 1);
+      if (shape.tier === 3 && !env.settings().reduceFlash) {
+        u.uBand[2] += 0.6 * Math.max(0, 1 - Math.abs(t - 0.8) / 0.12);
+      }
 
       const drop = clamp((t - (STRIKE - 0.14)) / 0.14);
       comb.node.visible = drop > 0 && t < 0.82;
@@ -320,9 +362,12 @@ export function createCrossingScene(
       if (!pull.struck && t >= STRIKE) {
         pull.struck = true;
         env.kick(shape.shake);
-        const puffs = 5 + shape.tier * 3;
+        const { puffs, tier } = shape;
+        const colour = tier >= 2 ? DYE.weld : 0xd9ceb4;
         for (let i = 0; i < puffs; i++) {
-          dust.puff(((i + rand()) / puffs) * frame.w, top + bandH, 2, 0xd9ceb4, false, 0.8);
+          dust.puff(((i + rand()) / puffs) * frame.w, top + bandH, 2, colour, false, 0.8);
+          // Near the best, chaff flies up off the top of the band too.
+          if (tier >= 2) dust.puff(((i + rand()) / puffs) * frame.w, top, 2, colour, false, 1.4);
         }
       }
     }
@@ -398,7 +443,7 @@ export function createCrossingScene(
           break;
         case 'pull':
           pulled = true;
-          startPull(e.weave);
+          startPull(e.size);
           break;
         case 'felled':
           for (const fell of e.moths) {
@@ -462,6 +507,7 @@ export function createCrossingScene(
       updatePull(dt);
       tether.update(dt, time, belly, stake, bow, frame.u, dust, still);
       moths.update(dt, swarmClock, frame);
+      bursts.update(dt);
       needles.update(dt, frame.u);
       dust.update(dt, sink, frame.u);
     },

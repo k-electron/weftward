@@ -60,5 +60,7 @@ export interface StageApi {
   shipyard?(look: { preview: string | null } | null): void;
   /** A guardian's picture as a PNG data URL (transparent ground), or null without a canvas. */
   portrait?(level: number): Promise<string | null>;
+  /** A building's picture, in the same form. */
+  picture?(piece: string): Promise<string | null>;
   destroy(): void;
 }

@@ -206,16 +206,44 @@ describe('a crossing', () => {
     expect(goes('keep going', false)).toBe(false);
     expect(goes('travels on', false)).toBe(false);
   });
+});
 
-  it('says once that the isle best is beaten, and never on a first visit', () => {
-    const run = (best?: number) => {
-      const crossing = createCrossing(options(best === undefined ? {} : { best }));
-      const { events } = play(crossing, 4);
-      const haul = crossing.finish(ended('keep going'));
-      return [events.filter((e) => e.type === 'isleBest').length, haul.newIsleBest];
-    };
-    expect(run()).toEqual([0, false]);
-    expect(run(1)).toEqual([1, true]);
-    expect(run(100_000)).toEqual([0, false]);
+describe('the marks', () => {
+  it('only ever fill, ring once each, and are not there with nothing to go by', () => {
+    const crossing = createCrossing(options({ level: 2, rate: 20, fewest: 4 }));
+    let filled = 0;
+    const rung: number[] = [];
+    for (let n = 0; n < 8; n++) {
+      const { events } = play(crossing, 1, 2);
+      for (const event of events) if (event.type === 'mark') rung.push(event.index);
+      expect(crossing.marks?.filled).toBeGreaterThanOrEqual(filled);
+      filled = crossing.marks?.filled ?? 0;
+    }
+    expect(rung).toEqual([0, 1, 2]);
+    expect(createCrossing(options()).marks).toBeNull();
+  });
+});
+
+describe('the swarm', () => {
+  it('never crowds the sky, and lets the ones left drift off at the next line', () => {
+    const crossing = createCrossing(options({ level: 9 }));
+    const rng = createRng(4);
+    const missed: Typist = { accuracy: 0.3, helped: 0, noticed: 0.2 };
+    for (let n = 0; n < 6; n++) {
+      const line = makeLine(rng, 9);
+      typeLine(crossing, line, typeText(rng, line.text, missed));
+      expect(crossing.moths.length).toBeLessThanOrEqual(8);
+    }
+  });
+});
+
+describe('a sitting that opens with cold lines', () => {
+  it('deals the first charms after them', () => {
+    const crossing = createCrossing(options({ warmup: 2 }));
+    expect(crossing.draft()).toBeNull();
+    play(crossing, 1);
+    expect(crossing.draft()).toBeNull();
+    play(crossing, 1);
+    expect(crossing.draft()).toHaveLength(3);
   });
 });

@@ -223,11 +223,104 @@
   gap: var(--s3);
   width: min(30rem, calc(100vw - 36rem));
 }
+/* The thread along the top: a stitch a line, and the Weave above them on its way to three marks. */
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  width: min(100%, 24rem);
+}
 .stitches {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
+  gap: 4px;
+}
+.stitches i {
+  flex: 1;
+}
+.stitches i.now {
+  background: #efe6d299;
+}
+.thread.early .stitches i:not(.sewn) {
+  background: #e6b54973;
+  animation: spared 900ms var(--ease);
+}
+.early-note {
+  text-align: center;
+  font-weight: 700;
+  color: var(--weld);
+  animation: swell 700ms var(--ease);
+}
+.weave-line {
+  position: relative;
+  height: 4px;
+  margin-top: 22px;
+  border-radius: 2px;
+  background: #efe6d226;
+}
+.weave-line b {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--weld);
+  transition: width 900ms var(--ease);
+}
+.mark {
+  position: absolute;
+  bottom: 0;
+  width: 19px;
+  height: 22px;
+}
+.mark svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: var(--indigo);
+  stroke: var(--linen-dim);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.mark.passed svg {
+  fill: var(--weld);
+  stroke: var(--weld);
+  transform-origin: 2px 100%;
+  animation: hoist 800ms 500ms var(--ease) backwards;
+}
+.mark i {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--weld);
+  opacity: 0;
+}
+.mark.passed i {
+  animation: mote 900ms 650ms var(--ease);
+}
+.mark i:nth-of-type(1) {
+  --x: -22px;
+  --y: 10px;
+}
+.mark i:nth-of-type(2) {
+  --x: -14px;
+  --y: 24px;
+}
+.mark i:nth-of-type(3) {
+  --x: 2px;
+  --y: 30px;
+}
+.mark i:nth-of-type(4) {
+  --x: 18px;
+  --y: 22px;
+}
+.mark i:nth-of-type(5) {
+  --x: 26px;
+  --y: 6px;
+}
+.mark i:nth-of-type(6) {
+  --x: 12px;
+  --y: -16px;
 }
 .charm-tags {
   display: flex;
@@ -241,28 +334,20 @@
   display: flex;
   align-items: center;
   gap: var(--s2);
-  padding: 3px var(--s3);
+  padding: 2px var(--s3);
   border: 1.5px dashed #efe6d24d;
   border-radius: 999px;
   background: var(--walnut);
   font-size: 0.82em;
+  font-weight: 700;
+  white-space: nowrap;
   text-shadow: none;
 }
-.charm-tags .rarity {
-  font-size: 0;
-  gap: 0;
-}
-.charm-tags .rarity svg {
-  width: 12px;
-  height: 12px;
-}
-.charm-rule {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.charm-tags li > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--charm);
 }
 .charm-tags li.fired {
   animation: fire 500ms var(--ease);
@@ -286,11 +371,6 @@
   margin: 0;
   font-weight: 700;
 }
-.hud-purse .new-best {
-  color: var(--weld);
-  font-weight: 700;
-}
-
 .score {
   position: absolute;
   left: 50%;
@@ -343,27 +423,80 @@
 .score .pop {
   animation: pop 220ms var(--ease);
 }
-.score.tier-2 .weave b {
-  font-size: calc(44px * var(--ui-scale));
-  animation: swell 600ms var(--ease);
+.score-part {
+  position: relative;
 }
-.score.tier-3 .weave b {
-  font-size: calc(54px * var(--ui-scale));
+.paid {
+  position: absolute;
+  bottom: 100%;
+  font: normal 700 calc(26px * var(--ui-scale)) / 1 var(--font-type);
+  text-shadow: 0 1px 4px var(--indigo);
+  animation: paid 1300ms var(--ease) forwards;
+}
+.score-factor {
+  display: flex;
+  gap: inherit;
+  animation: beat-in 260ms calc(var(--beat) * 180ms) var(--ease) backwards;
+}
+.score-factor .score-part b,
+.score-factor .score-part span {
+  color: inherit;
+}
+.score-total {
+  animation: beat-in 240ms calc(var(--beat) * 180ms) var(--ease) backwards;
+}
+.score.size-small .weave b {
+  font-size: calc(30px * var(--ui-scale));
+  color: var(--linen);
+}
+.score.size-good .weave b {
+  font-size: calc(42px * var(--ui-scale));
+}
+.score.size-near .weave b {
+  font-size: calc(56px * var(--ui-scale));
   text-shadow:
     0 0 18px #e6b54999,
     0 1px 4px var(--indigo);
-  animation: swell 800ms var(--ease);
 }
-.score.tier-3 .weave {
-  position: relative;
+.score.size-best .weave b {
+  font-size: calc(68px * var(--ui-scale));
+  text-shadow:
+    0 0 24px #e6b549,
+    0 1px 4px var(--indigo);
 }
-.score.tier-3 .weave::after {
+.score.size-best .weave span {
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--weld);
+}
+.score.size-near .weave::after,
+.score.size-best .weave::after {
   content: "";
   position: absolute;
-  inset: -8px -16px;
+  inset: -6px -16px;
   border: 2px dashed var(--weld);
   border-radius: 999px;
-  animation: ring 800ms var(--ease) forwards;
+  animation: ring 800ms calc(var(--beat) * 180ms) var(--ease) both;
+}
+.score.size-best .weave::before {
+  content: "";
+  position: absolute;
+  inset: -6px -16px;
+  border: 3px solid var(--weld);
+  border-radius: 999px;
+  animation: ring 900ms calc(var(--beat) * 180ms + 160ms) var(--ease) both;
+}
+
+/* Where the sum takes two rows there is no room above: what charms add goes beside its number. */
+@media (max-width: 1150px) {
+  .paid {
+    top: 0;
+    bottom: auto;
+    left: calc(50% + 1.1em);
+  }
+  .score.pulled .paid {
+    display: none;
+  }
 }
 
 /*
@@ -390,11 +523,20 @@
     font-size: 19px;
     line-height: 30px;
   }
-  .score.tier-2 .weave b {
-    font-size: 32px;
+  .score.size-small .weave b {
+    font-size: 22px;
   }
-  .score.tier-3 .weave b {
-    font-size: 36px;
+  .score.size-good .weave b {
+    font-size: 30px;
+  }
+  .score.size-near .weave b {
+    font-size: 38px;
+  }
+  .score.size-best .weave b {
+    font-size: 46px;
+  }
+  .paid {
+    font-size: 20px;
   }
   /* The guardian crosses here on its way off: the sum is read, then makes room. */
   .score.parting {
@@ -821,6 +963,16 @@
 .card-rule {
   flex: 1;
 }
+.draft-held {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--s2);
+}
+.draft-held .charm-tags {
+  display: contents;
+}
 .charm-card em {
   font-size: 0.85em;
 }
@@ -900,6 +1052,52 @@
     background-color: var(--madder-soft);
   }
 }
+@keyframes paid {
+  0% {
+    translate: 0 8px;
+    scale: 1.5;
+  }
+  20% {
+    scale: 1;
+    translate: 0 0;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    translate: 0 -12px;
+    opacity: 0;
+  }
+}
+@keyframes beat-in {
+  0% {
+    opacity: 0;
+    scale: 1.8;
+  }
+}
+@keyframes hoist {
+  0% {
+    scale: 0.2 1;
+  }
+  50% {
+    scale: 1.9;
+  }
+}
+@keyframes mote {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: var(--x) var(--y);
+  }
+}
+@keyframes spared {
+  0% {
+    scale: 1 3;
+    background: var(--weld);
+  }
+}
 @keyframes fade-out {
   to {
     opacity: 0;
@@ -977,10 +1175,20 @@ html[data-motion="reduced"] .ch.wrong-b::before {
   .message {
     bottom: calc(100% - var(--line-y) + var(--type) * 0.75 + 12px + var(--half));
   }
-  .score-part b,
-  .score.tier-2 .weave b,
-  .score.tier-3 .weave b {
+  .score-part b {
     font-size: 22px;
+  }
+  .score.size-small .weave b {
+    font-size: 18px;
+  }
+  .score.size-good .weave b {
+    font-size: 24px;
+  }
+  .score.size-near .weave b {
+    font-size: 30px;
+  }
+  .score.size-best .weave b {
+    font-size: 36px;
   }
   .score-op {
     font-size: 16px;

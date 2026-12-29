@@ -79,6 +79,10 @@ export interface Charm {
   rarity: Rarity;
   /** Exact rule in one short sentence. */
   text: string;
+  /** The rule in a few characters, for the pill on the play screen. */
+  short: string;
+  /** What it adds to. A draft offers cards that differ in this. */
+  adds: 'thread' | 'tension' | 'times' | 'dust';
   /** One line of lore. */
   flavor: string;
   /** Keys that must be in play for the charm to be offered. */
@@ -110,18 +114,33 @@ export type GameEvent =
       times: number;
       weave: number;
       fullyClean: boolean;
+      /** How big a pull this is for this learner. Score, band and sound all go by it. */
+      size: PullSize;
     }
   | { type: 'felled'; moths: MothFell[]; dust: number }
   | { type: 'spawn'; moths: Moth[] }
+  /** Moths that drift off uncaught. Nothing is said about them. */
   | { type: 'escaped'; ids: number[] }
   | { type: 'knot'; requirement: Requirement }
   /** Every knot holds up as of this line. Once a crossing; finishing it sends the guardian off. */
   | { type: 'allLoose' }
   /** Only ever at the finish, with the moths still out felled just before it. */
   | { type: 'guardianLeaves' }
-  /** This crossing has just woven more than any before to this isle. */
-  | { type: 'isleBest'; weave: number; previous: number }
+  /** The crossing's Weave has just reached mark 0, 1 or 2 on the thread. */
+  | { type: 'mark'; index: number; dust: number }
   | { type: 'handMoved' };
+
+/** A line's Weave against the player's own best line on the isle. */
+export type PullSize = 'small' | 'good' | 'near' | 'best';
+
+/** The three marks on the thread, fixed for a crossing. */
+export interface Marks {
+  /** Weave at which each is passed. */
+  at: readonly number[];
+  /** Weave counted so far: the best lines of the crossing, as many as its fewest. */
+  filled: number;
+  passed: number;
+}
 
 export type MothKind = 'nibbler' | 'duster' | 'cocoon' | 'lantern';
 
@@ -165,6 +184,8 @@ export interface Crossing {
   readonly knots: readonly Requirement[];
   /** Three charms to choose from, or null when no draft is due. */
   draft(): Charm[] | null;
+  /** Null on an isle with no marks yet, or with no past to set them from. */
+  readonly marks: Readonly<Marks> | null;
   take(id: CharmId): void;
   /** Rerolls left in this crossing. */
   readonly rerolls: number;
@@ -180,10 +201,8 @@ export interface Haul {
   weave: number;
   bestLine: number;
   felled: number;
-  /** The most woven to this isle before this crossing. 0 = never been. */
-  previousBest: number;
-  /** Beat it. False the first time at an isle. */
-  newIsleBest: boolean;
+  /** Weave a line over the lines the marks count, or null if the crossing was too short to say. */
+  rate: number | null;
   /** Knots shown loose that did not hold up to the end, as they ended. The result must say so. */
   retied: Requirement[];
   /** The first charms dealt, so the next crossing can deal different ones. */
@@ -229,8 +248,11 @@ export interface GameSave {
   bestLine: number;
   felled: number;
   crossings: number;
-  /** The most Weave from one crossing to each isle. Missing = none yet. */
-  isleBest?: Record<number, number>;
+  /** The best single line, and the best Weave a line over a crossing, on each isle. */
+  isleLine?: Record<number, number>;
+  isleRate?: Record<number, number>;
+  /** Dust just given back for charms that are no longer sold, until the player has been told. */
+  refund?: number;
   /** The charms first dealt last crossing. */
   lastOpening?: CharmId[];
   /** Lore pages found, codex entries read, tips already given. */

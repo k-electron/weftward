@@ -19,6 +19,7 @@ import { Tabs } from '../components/Tabs.tsx';
 import { useHomeScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
 import { RarityMark } from '../play/Rarity.tsx';
+import { Bought, type Got } from './Bought.tsx';
 import '../styles/screens.css';
 
 type Tab = NonNullable<Extract<Screen, { name: 'market' }>['tab']>;
@@ -112,6 +113,10 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
       CHARMS.filter((c) => known.includes(c.id)),
     ] as const;
   });
+  /** What was just bought, held up large for a moment. */
+  const [got, setGot] = useState<Got | null>(null);
+  /** Buildings' pictures, drawn when a row is armed so that they are ready when it is bought. */
+  const [pictures] = useState(() => new Map<string, Promise<string | null>>());
   /** The finish being looked at, shown on the boat before it is bought. */
   const [preview, setPreview] = useState<string | null>(null);
   useHomeScene();
@@ -164,14 +169,36 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
     if (armed !== id) {
       audio.value?.ui('choose');
       setArmed(id);
+      if (TOWN.some((t) => t.id === id)) draw(id);
       setSaid('');
       return;
     }
     audio.value?.ui('buy');
     updateProfile((now) => ({ ...now, game: buy(now.game) }));
     setArmed(null);
+    hold(id);
     setSaid(`${name} is yours.`);
   };
+
+  function draw(id: string): Promise<string | null> {
+    const drawn = pictures.get(id) ?? canvas?.picture?.(id) ?? Promise.resolve(null);
+    pictures.set(id, drawn);
+    return drawn;
+  }
+
+  /** A charm or a building gets its moment, from the row it was bought on. */
+  function hold(id: string): void {
+    const from = document.activeElement?.getBoundingClientRect();
+    const charm = CHARMS.find((c) => c.id === id);
+    const piece = TOWN.find((t) => t.id === id);
+    if (charm) setGot({ kind: 'charm', charm, from });
+    if (!piece) return;
+    // If the picture is not in yet, the name is up at once all the same.
+    setGot({ kind: 'piece', id, name: piece.name, from });
+    void draw(id).then((url) => {
+      if (url) setGot((now) => (now?.kind === 'piece' && now.id === id ? { ...now, url } : now));
+    });
+  }
 
   const charmStock = (c: Charm): Stock =>
     game.charmsKnown.includes(c.id)
@@ -349,6 +376,7 @@ export function Market({ tab: first = 'charms' }: { tab?: Tab }) {
         <MoreBelow />
       </section>
       <KeyHint />
+      {got && <Bought got={got} onDone={() => setGot(null)} />}
       {card && (
         <Dialog title={card.title} class="results-card">
           <p>{card.text}</p>

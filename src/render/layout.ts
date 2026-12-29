@@ -1,4 +1,5 @@
 /** Where things go on screen. Everything is placed in CSS px first, then lifted into 3D. */
+import type { PullSize } from '../game/types.ts';
 import { clamp, lerp } from './math.ts';
 
 export interface Frame {
@@ -33,14 +34,15 @@ export interface Spot {
 
 /**
  * Game moth coordinates (x lane -1..1, y height 0..1, z distance 1 far .. 0 near) to screen.
- * Moths stay above the typing line however close they come.
+ * Moths keep to a patch of open sky: under the thread, left of the isle and well above the sum
+ * and the words, however close they come.
  */
 export function mothSpot(x: number, y: number, z: number, f: Frame, out: Spot): Spot {
   const far = clamp(z);
   const near = 1 - far;
-  out.x = f.w * (lerp(0.42, 0.66, far) + clamp(x, -1, 1) * lerp(0.17, 0.36, near));
-  out.y = f.h * (lerp(0.32, 0.25, far) - (clamp(y) - 0.5) * lerp(0.13, 0.26, near));
-  out.size = lerp(62, 24, far) * f.u;
+  out.x = f.w * (0.43 + clamp(x, -1, 1) * lerp(0.13, 0.155, near));
+  out.y = f.h * (lerp(0.245, 0.23, far) - (clamp(y) - 0.5) * lerp(0.09, 0.11, near));
+  out.size = lerp(108, 56, far) * f.u;
   out.depth = lerp(9, 14, far);
   return out;
 }
@@ -51,21 +53,25 @@ export function fellLine(mended: number, f: Frame): number {
 }
 
 export interface PullShape {
-  tier: 1 | 2 | 3;
+  /** 0 small .. 3 the best yet. */
+  tier: 0 | 1 | 2 | 3;
   /** Weft rows in the band. */
   rows: number;
   /** Camera kick, px at full shake strength. */
   shake: number;
   /** How much nearer to mended the sky gets. */
   gain: number;
+  /** Puffs of chaff as the comb lands. */
+  puffs: number;
 }
 
-const PULLS: PullShape[] = [
-  { tier: 1, rows: 8, shake: 3, gain: 0.07 },
-  { tier: 2, rows: 12, shake: 5, gain: 0.11 },
-  { tier: 3, rows: 16, shake: 7, gain: 0.16 },
-];
+const PULLS: Record<PullSize, PullShape> = {
+  small: { tier: 0, rows: 5, shake: 0, gain: 0.05, puffs: 0 },
+  good: { tier: 1, rows: 9, shake: 3, gain: 0.09, puffs: 7 },
+  near: { tier: 2, rows: 14, shake: 6, gain: 0.13, puffs: 14 },
+  best: { tier: 3, rows: 18, shake: 9, gain: 0.17, puffs: 22 },
+};
 
-export function pullShape(weave: number): PullShape {
-  return PULLS[weave >= 120 ? 2 : weave >= 40 ? 1 : 0] as PullShape;
+export function pullShape(size: PullSize): PullShape {
+  return PULLS[size];
 }

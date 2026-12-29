@@ -21,8 +21,8 @@ describe('the economy', () => {
 
   it('sells something after the first crossing and keeps doing so', () => {
     expect(bought[0]).toBeGreaterThan(0);
-    // No more than two crossings in a row go by without a purchase.
-    for (let i = 2; i < bought.length; i++) {
+    // No more than two crossings in a row go by without a purchase, until it is all bought.
+    for (let i = 2; i < bought.length && sum(bought.slice(0, i - 2)) < forSale - 3; i++) {
       expect(sum(bought.slice(i - 2, i + 1)), `crossing ${i + 1}`).toBeGreaterThan(0);
     }
   });

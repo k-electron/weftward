@@ -234,12 +234,12 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ['cross-pull', 'cross-charms'],
       list(
         'Each letter or space typed without a miss adds 1 Thread.',
-        'Each group with no miss adds 1 Tension. Tension starts at 1.',
+        'Each word with no miss adds 1 Tension. Tension starts at 1.',
         'A miss adds nothing and takes nothing away.',
         'Both start again on the next line.',
       ),
       p(
-        'A group is the letters between spaces. The line "fj jf fjj" has 3 groups, and 9 presses with the 2 spaces.',
+        'A word is the letters between spaces, real or not. The line "fj jf fjj" has 3 words, and 9 presses with the 2 spaces.',
       ),
       table(
         ['What happens', 'Thread', 'Tension', 'Weave'],
@@ -257,14 +257,14 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ),
     ),
     entry(
-      'cross-best',
+      'cross-marks',
       'How a crossing works',
-      'Isle best',
+      'The thread at the top',
       ['cross-pull'],
+      p('The dashes are lines: as many as the crossing could take. Type well and it ends sooner.'),
       p(
-        'The most Weave you have made to an isle in one crossing is kept. It shows under Weave, and turns gold once you beat it.',
+        `From isle ${phase.showsFrom.marks} a gold thread above them fills with your Weave, counting your best lines. It has three marks, set from your own best. A mark passed rings a bell and leaves a little dust. No knot or star depends on them.`,
       ),
-      p('It is for fun. No knot, star or purchase depends on it.'),
     ),
     entry(
       'cross-moths',
@@ -284,7 +284,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       'Charms',
       ['market-charms', 'cross-thread'],
       p(
-        `A charm is a small rule that changes your score. Once you reach isle ${phase.showsFrom.charms}, you pick one of three before a crossing and after lines 2 and 4. A town building can add a fourth.`,
+        `A charm is a small rule that changes your score. Once you reach isle ${phase.showsFrom.charms}, you pick one of three before a crossing and after lines 2 and 4. On a new visit the lines with no help come first. A town building can add a fourth.`,
       ),
       p(
         'Charms last until the crossing ends. They never change the words, the help or what you must show.',
@@ -673,12 +673,11 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['Clean', 'Right first time, with no help showing'],
         ['Crossing', `One round of lines, usually ${fewest} to ${most}`],
         ['Dust', 'What moths leave behind, and what you spend'],
-        ['Group', 'The letters between two spaces'],
         ['Guardian', 'The moth tied to an isle'],
         ['Home row', 'The middle row of the keyboard, where fingers rest'],
         ['Homerow', 'The town you start from'],
         ['Isle', 'One step of the course, with its own guardian'],
-        ['Isle best', 'The most Weave you have made to an isle in one crossing'],
+        ['Mark', 'One of three Weave targets on the top thread'],
         ['Kept', 'A solid key that held up on a later visit'],
         ['Knot', 'One thing an isle asks you to show'],
         ['Loose end', 'Something unfinished that comes with you'],
@@ -689,11 +688,12 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['Solid', `${bars.solid} of the last ${bars.of}, until it drops to ${bars.slipped}`],
         ['Star', 'Up to three per isle, won by typing. Some isles open at a star total.'],
         ['Strand', 'One key, as a thread of the sky'],
-        ['Tension', 'Grows with each group typed with no miss'],
+        ['Tension', 'Grows with each word typed with no miss'],
         ['Thread', 'Grows with each letter typed without a miss'],
         ['Weave', 'Thread times Tension, then any charms: your score'],
         ['Visit', `One go at the loom, ending after ${phase.sittingGapHours} quiet hours`],
         ['Weftward', 'Your flying loom-shuttle'],
+        ['Word', 'The letters between two spaces, real or not'],
       ),
     ),
 

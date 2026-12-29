@@ -4,6 +4,7 @@ import type { Key, Requirement } from '../core/types.ts';
 import { CHARMS, charmById, STARTER_CHARMS } from './charms.ts';
 import { createLoom } from './loom.ts';
 import { createSwarm } from './moths.ts';
+import { filledBy, MARK_DUST, marksFor } from './pull.ts';
 import { TOWN } from './shop.ts';
 import type { Charm, CharmId, Crossing, GameEvent, MothFell, Rarity, TownPiece } from './types.ts';
 
@@ -21,8 +22,14 @@ export interface CrossingOptions {
   finalIsle?: boolean;
   /** A replay: its knots send nobody off, so there is no `allLoose`. */
   practice?: boolean;
-  /** The most Weave so far from one crossing to this isle. */
-  best?: number;
+  /** The best line so far on this isle, or on the last one for a first visit. */
+  bestLine?: number;
+  /** The fewest lines this crossing can take, warm-up included: what the marks are set for. */
+  fewest?: number;
+  /** Best Weave a line so far, to set the marks from. Omit for a crossing with none. */
+  rate?: number;
+  /** Lines with no help that open this crossing. The first charm is dealt after them. */
+  warmup?: number;
   /** The first charms dealt last crossing: others come first this time. */
   lastOpening?: readonly CharmId[];
 }
@@ -53,14 +60,16 @@ export function createCrossing(opts: CrossingOptions): Crossing {
   /** Fractions of a mote, kept until they add up. */
   let spare = 0;
   let choices: Charm[] | null = null;
-  let due = true;
+  const warmup = opts.warmup ?? 0;
+  let due = warmup === 0;
   let rerolls = perks.has('reroll') ? 1 : 0;
   /** Ids of knots that have been shown loose, and the latest reading of every knot. */
   const loose = new Set<string>();
   let knots: Requirement[] = [];
   let saidAllLoose = false;
-  const best = opts.best ?? 0;
-  let saidBest = false;
+  const fewest = opts.fewest ?? 0;
+  const marks = opts.rate && fewest > 0 ? marksFor(opts.rate, fewest) : null;
+  const lineWeaves: number[] = [];
   /** What was dealt last: it comes round again only when there is nothing else. */
   let dealt = new Set<CharmId>(opts.lastOpening);
   let opening: CharmId[] = [...(opts.lastOpening ?? [])];
@@ -82,10 +91,23 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     const offer: Charm[] = [];
     const size = perks.has('fourthCharm') ? 4 : 3;
     while (offer.length < size && fresh.length + stale.length > 0) {
-      const left = fresh.length > 0 ? fresh : stale;
+      // Cards that pull different ways make a real choice. New ones come before old ones, but
+      // never three that add to the same thing while any other can be had.
+      const other = (c: Charm) => offer.every((o) => o.adds !== c.adds);
+      const alike = (c: Charm) => offer.length > 1 && offer.every((o) => o.adds === c.adds);
+      const left =
+        [
+          fresh.filter(other),
+          fresh.filter((c) => !alike(c)),
+          stale.filter(other),
+          fresh,
+          stale,
+        ].find((list) => list.length > 0) ?? [];
       const pick = draftRng.weighted(left, (c) => RARITY_WEIGHT[c.rarity]);
       offer.push(pick);
-      left.splice(left.indexOf(pick), 1);
+      for (const from of [fresh, stale]) {
+        if (from.includes(pick)) from.splice(from.indexOf(pick), 1);
+      }
     }
     dealt = new Set(offer.map((c) => c.id));
     if (loom.state.line === 0 && offer.length > 0) opening = [...dealt];
@@ -110,6 +132,9 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     get dust() {
       return dust;
     },
+    get marks() {
+      return marks;
+    },
     get rerolls() {
       return rerolls;
     },
@@ -125,16 +150,21 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     lineStart(parts, text) {
       loom.lineStart(parts, text);
       lineDust = 0;
+      const left = swarm.drift();
       const wave = swarm.spawn(text.length, loom.state.line, loom.swarm());
-      return [{ type: 'spawn', moths: wave }];
+      return [
+        ...(left.length > 0 ? [{ type: 'escaped' as const, ids: left }] : []),
+        { type: 'spawn', moths: wave },
+      ];
     },
 
     press(reply, expected, hit) {
       const out = loom.press(reply, expected, hit);
       const caught = [...(out.needle ? swarm.needle() : []), ...(out.volley ? swarm.volley() : [])];
       reap(caught, out.events);
-      const gone = swarm.beat();
+      const { gone, arrived } = swarm.beat();
       if (gone.length > 0) out.events.push({ type: 'escaped', ids: gone });
+      if (arrived.length > 0) out.events.push({ type: 'spawn', moths: arrived });
       return out.events;
     },
 
@@ -143,7 +173,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
     },
 
     lineEnd(score, before, after, last = false) {
-      const out = loom.lineEnd(score);
+      const out = loom.lineEnd(score, opts.bestLine);
       const events = out.events;
       const caught = swarm.pull(out.weave);
       const dustTimes = out.dustTimes * times();
@@ -153,9 +183,18 @@ export function createCrossing(opts: CrossingOptions): Crossing {
       spare = owed - bonus;
       reap(caught, events, bonus);
 
-      if (best > 0 && !saidBest && loom.state.weave > best) {
-        saidBest = true;
-        events.push({ type: 'isleBest', weave: loom.state.weave, previous: best });
+      lineWeaves.push(out.weave);
+      if (marks) {
+        marks.filled = filledBy(lineWeaves, fewest);
+        while (
+          marks.passed < marks.at.length &&
+          marks.filled >= (marks.at[marks.passed] as number)
+        ) {
+          const bonus = MARK_DUST[marks.passed] as number;
+          dust += bonus;
+          events.push({ type: 'mark', index: marks.passed, dust: bonus });
+          marks.passed += 1;
+        }
       }
       knots = after;
       for (const r of before) if (r.met) loose.add(r.id);
@@ -170,7 +209,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
         saidAllLoose = true;
         events.push({ type: 'allLoose' });
       }
-      if (!last && DRAFT_AFTER.includes(loom.state.line)) {
+      if (!last && DRAFT_AFTER.includes(loom.state.line - warmup)) {
         due = true;
         choices = null;
       }
@@ -212,8 +251,8 @@ export function createCrossing(opts: CrossingOptions): Crossing {
         weave,
         bestLine,
         felled,
-        previousBest: best,
-        newIsleBest: best > 0 && weave > best,
+        rate:
+          fewest > 0 && lineWeaves.length >= fewest ? filledBy(lineWeaves, fewest) / fewest : null,
         retied: requirements.filter((r) => !r.met && loose.has(r.id)),
         opening,
         events,

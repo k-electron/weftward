@@ -58,6 +58,10 @@ export function headline(
   if (guardianLeft) return `${guardian} has gone`;
   if (summary.outcome === 'passed' && !replayed(summary)) return 'You passed the check';
   if (summary.outcome === 'travels on' && !replayed(summary)) return 'Onwards';
+  const left = summary.requirements.filter((r) => !r.met);
+  // Everything is shown, and the isle only wants to see it again.
+  if (!replayed(summary) && left.length > 0 && left.every((r) => r.kind === 'runs'))
+    return 'Nearly there';
   return news;
 }
 
@@ -98,10 +102,13 @@ export function subline(
 
 /** Knots that showed loose during the crossing and were tight again at the end. */
 export function retiedWords(knots: readonly Requirement[]): string {
-  if (!knots.length) return '';
-  const one = knots.length === 1;
-  const names = one ? `“${knots[0]?.label}”` : `${knots.length} of these`;
-  return `${names} did not hold to the end, so ${one ? 'it is' : 'they are'} still tied.`;
+  const [first] = knots;
+  if (!first) return '';
+  if (knots.length > 1) return `${knots.length} knots were tied again by the end.`;
+  const keys = first.kind === 'solid' || first.kind === 'unslipped' ? first.missing : [];
+  return keys.length > 0
+    ? `${sentence(list(keys.map(keyName)))} slipped later on, so that knot is tied again.`
+    : `This knot was tied again by the end: ${first.label}.`;
 }
 
 /** What each key's state did in a crossing, and what travelled or was tied off. */

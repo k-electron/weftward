@@ -12,6 +12,8 @@ export function ramp(param: AudioParam, value: number, now: number, seconds: num
   param.linearRampToValueAtTime(value, now + seconds);
 }
 
+const EFFECT_LIFT = 1.4;
+
 export function createGraph(ctx: BaseAudioContext, settings: Settings) {
   const gain = (value: number, to: AudioNode): GainNode => {
     const node = ctx.createGain();
@@ -33,9 +35,11 @@ export function createGraph(ctx: BaseAudioContext, settings: Settings) {
   const master = gain(sliderGain(settings.master), fade);
   const duck = gain(1, master);
   const music = gain(sliderGain(settings.music), duck);
-  const sfx = gain(sliderGain(settings.sfx), master);
-  const ui = gain(sliderGain(settings.sfx), master);
-  const nodes = [limiter, blocker, fade, master, duck, music, sfx, ui];
+  // The effects are made soft, for typing; this lifts them all to where the big moments carry.
+  const lift = gain(EFFECT_LIFT, master);
+  const sfx = gain(sliderGain(settings.sfx), lift);
+  const ui = gain(sliderGain(settings.sfx), lift);
+  const nodes = [limiter, blocker, fade, master, duck, music, lift, sfx, ui];
 
   let duckUntil = 0;
   let duckLevel = 1;

@@ -22,13 +22,14 @@ import type {
   RunSummary,
 } from '../core/types.ts';
 import { createCrossing } from '../game/crossing.ts';
-import { bankCrossing } from '../game/shop.ts';
+import { bankCrossing, latestFor } from '../game/shop.ts';
 import type { CharmId, GameEvent } from '../game/types.ts';
 import { LEAVE_MS, LEAVE_MS_REDUCED } from '../render/api.ts';
 import { oldKnots } from '../ui/components/knotwords.ts';
 import { guardNav, holdNav, setNavEnabled } from '../ui/nav.ts';
 import { createQuietGate } from '../ui/quiet.ts';
 import { clock } from './clock.ts';
+import { CHARM_COLOURS, factorsOf, payOut } from './pays.ts';
 import type { Profile } from './profile.ts';
 import { toRunLog } from './runlog.ts';
 import { askToPersist } from './storage.ts';
@@ -37,6 +38,8 @@ import type { CrossingView, Phase } from './view.ts';
 
 /** The pull gets this long before the next line starts. A press skips it. */
 const BEAT_MS = 900;
+/** A beat for each charm that multiplies the line, as the sum is read out. */
+export const FACTOR_MS = 180;
 /** After the last line: time to watch the sky close. */
 const END_MS = 2200;
 /** A look at the mended cloth once the guardian has gone. */
@@ -95,8 +98,8 @@ export function startSession(practiceLevel?: number): Session {
   const filling = run.isle !== run.level;
   /** What the screens speak of yet, going by how far the learner had got on setting out. */
   const known = shows(phase, first.learner);
-  /** Coming back to an isle already left: the only time its best is worth showing. */
-  const best = first.learner.passed.includes(run.isle) ? (first.game.isleBest?.[run.isle] ?? 0) : 0;
+  /** For an old save, or a first visit with nothing before it: a share of the best line ever. */
+  const rate = latestFor(first.game.isleRate, run.isle) || first.game.bestLine * 0.6;
   const crossing = createCrossing({
     level: run.isle,
     seed,
@@ -108,7 +111,10 @@ export function startSession(practiceLevel?: number): Session {
     weakestKey: weakKeys(first.learner)[0] ?? null,
     finalIsle: run.isle === finalIsle,
     practice: run.mode === 'practice' && !filling,
-    best,
+    bestLine: latestFor(first.game.isleLine, run.isle),
+    fewest: run.length.fewest,
+    ...(known.marks ? { rate } : {}),
+    warmup: run.length.warmup,
     lastOpening: first.game.lastOpening ?? [],
   });
 
@@ -167,11 +173,13 @@ export function startSession(practiceLevel?: number): Session {
     message: null,
     thread: 0,
     tension: 1,
-    weave: 0,
-    best,
     dust: 0,
     pull: null,
     woven: 0,
+    lines: run.length.most,
+    early: false,
+    marks: crossing.marks && { ...crossing.marks },
+    pays: {},
     charms: [],
     knots: requirementsBefore,
     loosened: new Set(),
@@ -191,6 +199,18 @@ export function startSession(practiceLevel?: number): Session {
   const set = (change: Partial<CrossingView>) => {
     view.value = { ...view.value, ...change };
   };
+
+  /** Charms just paid out: their pills flash, and what they added floats by the sum. */
+  function paid(events: readonly GameEvent[]): Pick<CrossingView, 'charms' | 'pays'> {
+    for (const event of events) {
+      if (event.type === 'charm') fired.set(event.id, (fired.get(event.id) ?? 0) + 1);
+    }
+    const { charms, pays } = view.value;
+    return {
+      charms: charms.map((c) => ({ ...c, fired: fired.get(c.id) ?? 0 })),
+      pays: payOut(pays, events, charms, performance.now()),
+    };
+  }
 
   function emit(events: readonly GameEvent[], missSound = true): void {
     stage.value?.handle(events);
@@ -336,6 +356,7 @@ export function startSession(practiceLevel?: number): Session {
       message: fresh && say ? say : null,
       thread: crossing.loom.thread,
       tension: crossing.loom.tension,
+      pays: {},
       loosened: new Set(),
     });
     showHelp(plan.help);
@@ -385,7 +406,7 @@ export function startSession(practiceLevel?: number): Session {
     return (
       (plan.index >= 1 && teach('crossing1-line2')) ||
       (knotsShow && teach('loose-knots')) ||
-      (told.pull && best > 0 && teach('isle-best'))
+      (told.pull && crossing.marks !== null && teach('marks'))
     );
   }
 
@@ -428,6 +449,7 @@ export function startSession(practiceLevel?: number): Session {
     const knots = events.flatMap((e) => (e.type === 'knot' ? [e.requirement] : []));
     const allLoose = events.some((e) => e.type === 'allLoose');
     const woven = view.value.woven + 1;
+    const factors = factorsOf(events, view.value.charms);
     clearTimeout(idle);
     stopBeat();
     const earned = crossing.dust - banked;
@@ -445,23 +467,17 @@ export function startSession(practiceLevel?: number): Session {
     }));
 
     if (pulled) {
-      const { thread, tension, times, weave } = pulled;
+      const { thread, tension, weave, size } = pulled;
       pulls += 1;
       set({
-        pull: {
-          thread,
-          tension,
-          times,
-          weave,
-          id: pulls,
-          tier: weave >= 150 ? 3 : weave >= 60 ? 2 : 1,
-        },
+        pull: { thread, tension, factors, weave, id: pulls, size },
         announce: announceLine(pulled, knots, allLoose),
       });
     }
     set({
+      ...paid(events),
       woven,
-      weave: crossing.loom.weave,
+      marks: crossing.marks && { ...crossing.marks },
       dust: crossing.dust,
       knots: crossing.knots,
       loosened: new Set(knots.map((k) => k.id)),
@@ -473,7 +489,10 @@ export function startSession(practiceLevel?: number): Session {
     bark('line', score);
 
     if (!plan) {
-      set({ phase: 'ending' });
+      // Ending before the thread is full is the good news it looks like.
+      const early = woven < run.length.most;
+      set({ phase: 'ending', early });
+      if (early) audio.value?.ui('early');
       // Banked now, so a reload while the sky closes loses nothing. Only the move on waits.
       const ending = bank();
       askToPersist();
@@ -484,7 +503,8 @@ export function startSession(practiceLevel?: number): Session {
     }
     // Leave the finished line up for a moment so the last letter is seen to land.
     waiting = true;
-    beat = setTimeout(moveOn, BEAT_MS);
+    // Each charm that multiplies the line has a moment of its own.
+    beat = setTimeout(moveOn, BEAT_MS + FACTOR_MS * factors.length);
   }
 
   function press(code: string, timeStamp: number): void {
@@ -519,10 +539,6 @@ export function startSession(practiceLevel?: number): Session {
     }
     if (reply.handMoved) message = HAND_MOVED;
 
-    for (const event of events) {
-      if (event.type === 'charm') fired.set(event.id, (fired.get(event.id) ?? 0) + 1);
-    }
-
     set({
       cursor: reply.cursor,
       missed: marks,
@@ -531,7 +547,7 @@ export function startSession(practiceLevel?: number): Session {
       thread: crossing.loom.thread,
       tension: crossing.loom.tension,
       dust: crossing.dust,
-      charms: view.value.charms.map((c) => ({ ...c, fired: fired.get(c.id) ?? 0 })),
+      ...paid(events),
       pull: null,
       bark: null,
       announce: reply.handMoved ? HAND_MOVED : view.value.announce,
@@ -640,7 +656,7 @@ export function startSession(practiceLevel?: number): Session {
       };
     });
     if (complete) {
-      const { dust, weave, bestLine, felled, previousBest, newIsleBest, retied } = result;
+      const { dust, weave, bestLine, felled, retied } = result;
       lastResult.value = {
         summary,
         dust,
@@ -649,8 +665,6 @@ export function startSession(practiceLevel?: number): Session {
         felled,
         newRecord: p.game.bestLine > 0 && bestLine > p.game.bestLine,
         page: page?.id ?? null,
-        previousBest,
-        newIsleBest,
         retied,
         guardianLeft: departing,
       };
@@ -789,7 +803,12 @@ export function startSession(practiceLevel?: number): Session {
       audio.value?.ui('choose');
       // Choosing from under the charm card is reading it.
       putAway();
-      set({ charms: [...view.value.charms, { ...chosen, fired: 0 }], cards: null, tip: null });
+      const colour = CHARM_COLOURS[view.value.charms.length % CHARM_COLOURS.length] as string;
+      set({
+        charms: [...view.value.charms, { ...chosen, fired: 0, colour }],
+        cards: null,
+        tip: null,
+      });
       setNavEnabled(false);
       if (view.value.woven === 0) {
         set({ phase: 'ready' });

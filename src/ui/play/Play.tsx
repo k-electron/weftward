@@ -13,7 +13,7 @@ import { notices } from '../components/notices.ts';
 import { Almanac } from '../screens/Almanac.tsx';
 import { Draft } from './Draft.tsx';
 import { Hands } from './Hands.tsx';
-import { Charms, Knots, Score, Stitches } from './Hud.tsx';
+import { Knots, Pills, Score, Thread } from './Hud.tsx';
 import { cueCaption, type HelpView, helpView } from './helpView.ts';
 import { TypingLine } from './TypingLine.tsx';
 import { Voice } from './Voice.tsx';
@@ -148,17 +148,6 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
   );
 }
 
-/** The most woven to this isle in one crossing, gold once this one has passed it. */
-function Best({ best, weave }: { best: number; weave: number }) {
-  const passed = weave > best;
-  return (
-    <>
-      <dt class={passed ? 'new-best' : ''}>{passed ? 'New best' : 'Isle best'}</dt>
-      <dd class={passed ? 'new-best' : ''}>{(passed ? weave : best).toLocaleString('en-GB')}</dd>
-    </>
-  );
-}
-
 export function Play({ practiceLevel }: { practiceLevel?: number }) {
   const run = session.value;
   /** The almanac is laid over the crossing, so the sky behind it stays as it was. */
@@ -217,20 +206,13 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
         )}
       </div>
       <div class="hud-middle">
-        <Stitches woven={v.woven} />
-        <Charms charms={v.charms} />
+        <Thread view={v} />
+        {v.charms.length > 0 && <Pills charms={v.charms} />}
       </div>
-      {known.pull && (
+      {known.pull && market && (
         <dl class="hud-purse">
-          <dt>Weave</dt>
-          <dd>{v.weave.toLocaleString('en-GB')}</dd>
-          {known.best && v.best > 0 && <Best best={v.best} weave={v.weave} />}
-          {market && (
-            <>
-              <dt>Dust</dt>
-              <dd class="purse-dust">{v.dust.toLocaleString('en-GB')}</dd>
-            </>
-          )}
+          <dt>Dust</dt>
+          <dd class="purse-dust">{v.dust.toLocaleString('en-GB')}</dd>
         </dl>
       )}
 
@@ -240,14 +222,17 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
           <p class="message" role="status">
             {v.message}
           </p>
-          <TypingLine
-            text={v.text}
-            parts={v.parts}
-            show={v.show}
-            cursor={v.cursor}
-            missed={v.missed}
-            wrongs={v.wrongs}
-          />
+          {/* Cleared for the guardian's farewell. */}
+          {!v.leaving && (
+            <TypingLine
+              text={v.text}
+              parts={v.parts}
+              show={v.show}
+              cursor={v.cursor}
+              missed={v.missed}
+              wrongs={v.wrongs}
+            />
+          )}
           <Help cues={v.help} wanted={v.text[v.cursor] ?? ''} />
           {/* It stands where help would, so it makes way for a rescue. */}
           {v.cold && !v.tip && v.help.length === 0 && (
@@ -283,6 +268,7 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
       {drafting && v.cards && (
         <Draft
           cards={v.cards}
+          held={v.charms}
           rerolls={v.rerolls}
           tip={v.tip}
           plain={!open?.flavour}

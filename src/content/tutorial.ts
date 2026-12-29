@@ -13,7 +13,7 @@ export type TutorialTrigger =
   | 'quiet-misses'
   | 'pace'
   | 'check'
-  | 'isle-best'
+  | 'marks'
   | 'loose-knots';
 
 export interface TutorialStep {
@@ -64,7 +64,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-pull',
     trigger: 'crossing1-line2',
     title: 'Weave, your score',
-    text: 'Each line makes Weave: Thread, your right letters, times Tension, which goes up for each group with no miss. A miss takes nothing away. The moths it sweeps up cannot hurt you.',
+    text: 'Each line makes Weave: Thread, your right letters, times Tension, which goes up for each word with no miss. A miss takes nothing away. The moths it sweeps up cannot hurt you.',
   },
   {
     id: 'tut-knots',
@@ -94,7 +94,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-dust',
     trigger: 'first-market',
     title: 'Spending dust',
-    text: 'The moths you caught left dust. Spend it here on buildings and colours for the ship. It is all for fun. None of it makes typing easier.',
+    text: 'The moths you caught left dust. Spend it here at the stalls. It is all for fun, and none of it makes typing easier.',
   },
   {
     id: 'tut-loose',
@@ -133,10 +133,10 @@ export const TUTORIAL: readonly TutorialStep[] = [
     text: 'A knot comes loose when you meet it and stays loose all crossing. The finish looks again: if every knot holds, the guardian leaves.',
   },
   {
-    id: 'tut-best',
-    trigger: 'isle-best',
-    title: 'Your isle best',
-    text: 'The most Weave you have made here in one crossing is kept. Beat it and it turns gold. Nothing depends on it. It is just nice to beat.',
+    id: 'tut-marks',
+    trigger: 'marks',
+    title: 'Three marks',
+    text: 'The gold thread at the top fills with your Weave. Pass a mark and a bell rings. They come from your own best, and nothing depends on them.',
   },
 ];
 
@@ -150,8 +150,8 @@ export const explained = (seen: readonly string[]) => ({
   /** The score: Thread, Tension and Weave. */
   pull: seen.includes('tut-pull'),
   knots: seen.includes('tut-knots'),
-  /** The isle's best Weave. */
-  best: seen.includes('tut-best'),
+  /** The three marks on the thread. */
+  marks: seen.includes('tut-marks'),
 });
 
 export type Explained = ReturnType<typeof explained>;

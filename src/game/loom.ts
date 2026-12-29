@@ -4,6 +4,7 @@
  */
 import type { Key, LinePart, LineScore, PressReply } from '../core/types.ts';
 import { charmById } from './charms.ts';
+import { pullSize } from './pull.ts';
 import type { GameEvent, HookContext, HookEffect, LoomHook, LoomState } from './types.ts';
 
 interface Group {
@@ -33,7 +34,8 @@ export interface Loom {
   press(reply: PressReply, expected: Key, hit: string): LoomPress;
   /** A moved hand reached for this letter, so it earns nothing and breaks nothing. */
   handMoved(index: number): void;
-  lineEnd(score: LineScore): LoomPull;
+  /** `bestBefore` is the best line on this isle from earlier crossings, for the pull's size. */
+  lineEnd(score: LineScore, bestBefore?: number): LoomPull;
   /** Extra share of moths the held charms call for. */
   swarm(): number;
 }
@@ -213,7 +215,7 @@ export function createLoom(weakestKey: Key | null): Loom {
       return out;
     },
 
-    lineEnd(score) {
+    lineEnd(score, bestBefore = 0) {
       const events: GameEvent[] = [];
       const ctx = context({ score });
       fire('line', ctx, events);
@@ -226,6 +228,7 @@ export function createLoom(weakestKey: Key | null): Loom {
         times,
         weave,
         fullyClean: missed.size === 0,
+        size: pullSize(weave, Math.max(bestBefore, state.bestLine)),
       });
       state.weave += weave;
       state.bestLine = Math.max(state.bestLine, weave);

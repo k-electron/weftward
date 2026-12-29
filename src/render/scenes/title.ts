@@ -2,8 +2,8 @@
 import { Container3D } from '@pixi/3d';
 import { Container } from 'pixi.js';
 import { yarn } from '../fx/rope.ts';
-import { type Frame, worldPerPx } from '../layout.ts';
-import { rng } from '../math.ts';
+import { type Frame, type Spot, worldPerPx } from '../layout.ts';
+import { clamp, lerp, rng } from '../math.ts';
 import { buildLandmarkIsle } from '../models/landmarks.ts';
 import { createMoths } from '../models/moths.ts';
 import { buildShuttle } from '../models/shuttle.ts';
@@ -13,6 +13,17 @@ import { createWorld } from '../world.ts';
 import type { Env, Scene } from './scene.ts';
 
 const WEFT = [DYE.linen, DYE.woad, DYE.weld, 0x6f97b5, DYE.madder, DYE.verdigris];
+
+/** A few small moths far off to the right, clear of the title. */
+function titleMoth(x: number, y: number, z: number, f: Frame, out: Spot): Spot {
+  const far = clamp(z);
+  const near = 1 - far;
+  out.x = f.w * (lerp(0.42, 0.66, far) + clamp(x, -1, 1) * lerp(0.17, 0.36, near));
+  out.y = f.h * (lerp(0.32, 0.25, far) - (clamp(y) - 0.5) * lerp(0.13, 0.26, near));
+  out.size = lerp(62, 24, far) * f.u;
+  out.depth = lerp(9, 14, far);
+  return out;
+}
 
 export function createTitleScene(env: Env): Scene {
   const { sky, textures } = env;
@@ -38,7 +49,7 @@ export function createTitleScene(env: Env): Scene {
     body.addChild(world.mesh(model.solid, 'wood'), world.mesh(model.glow, 'glow'));
     return { ...spot, body };
   });
-  const moths = createMoths(world, () => {});
+  const moths = createMoths(world, () => {}, titleMoth);
   moths.spawn(
     Array.from({ length: 7 }, (_, i) => ({
       id: i,

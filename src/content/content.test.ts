@@ -117,7 +117,7 @@ describe('content', () => {
       'tut-pace': 'learn-no-timer',
       'tut-check': 'learn-sittings',
       'tut-loose-knot': 'cross-loose-knots',
-      'tut-best': 'cross-best',
+      'tut-marks': 'cross-marks',
     };
     const ids = new Set(BOOK.map((e) => e.id));
     for (const step of TUTORIAL) expect(ids, step.id).toContain(entryFor[step.id]);

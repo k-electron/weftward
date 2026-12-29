@@ -34,6 +34,8 @@ interface Flyer {
   dust: number;
   /** Seconds since it gave up, or -1. */
   leaving: number;
+  /** Seconds since it burst, or -1. */
+  popping: number;
   flinch: number;
   spot: Spot;
 }
@@ -191,7 +193,12 @@ function body(kind: MothKind): ReturnType<typeof meshBuilder> {
   return b;
 }
 
-export function createMoths(world: World, onBurst: (spot: Spot, dust: number) => void): Moths {
+export function createMoths(
+  world: World,
+  onBurst: (spot: Spot, dust: number) => void,
+  /** Where a moth of the game's is on screen. */
+  spotFor: typeof mothSpot = mothSpot,
+): Moths {
   const kinds: MothKind[] = ['nibbler', 'duster', 'cocoon', 'lantern'];
   const shapes = new Map<MothKind, { body: Geometry3D; wing: Geometry3D }>();
   const blank = world.geometry(
@@ -257,6 +264,7 @@ export function createMoths(world: World, onBurst: (spot: Spot, dust: number) =>
           age: -rand() * 0.6,
           doom: -1,
           dust: 0,
+          popping: -1,
           leaving: -1,
           flinch: 0,
           spot: { x: 0, y: 0, size: 0, depth: 10 },
@@ -319,16 +327,17 @@ export function createMoths(world: World, onBurst: (spot: Spot, dust: number) =>
         f.drawn = damp(f.drawn, f.z, 7, dt);
         f.flinch = Math.max(0, f.flinch - dt * 5);
         const born = easeOut(clamp(f.age / 0.5));
-        const spot = mothSpot(f.x, f.y, f.drawn, frame, f.spot);
+        const spot = spotFor(f.x, f.y, f.drawn, frame, f.spot);
         // Each moth bobs on its own little loop, on swarm time: still when you are still.
         spot.x += Math.sin(clock * 1.3 + f.phase * 3) * 9 * frame.u;
         spot.y += Math.sin(clock * 2.1 + f.phase) * 7 * frame.u;
         let shrink = 1;
         if (f.leaving >= 0) {
+          // Off up and away from the isle, in no hurry, and nothing is said.
           f.leaving += dt;
-          spot.x += (f.x < 0 ? -1 : 1) * f.leaving ** 2 * 420 * frame.u;
-          spot.y -= f.leaving * 260 * frame.u;
-          shrink = 1 - clamp(f.leaving / 1.1);
+          spot.x -= f.leaving * 90 * frame.u;
+          spot.y -= f.leaving * 70 * frame.u;
+          shrink = 1 - clamp(f.leaving / 1.3);
           if (shrink <= 0) {
             release(i);
             continue;
@@ -337,7 +346,16 @@ export function createMoths(world: World, onBurst: (spot: Spot, dust: number) =>
         if (f.doom >= 0) {
           f.doom -= dt;
           if (f.doom <= 0) {
+            f.doom = -1;
+            f.popping = 0;
             onBurst(spot, f.dust);
+          }
+        }
+        if (f.popping >= 0) {
+          // It swells for an instant as it bursts.
+          f.popping += dt;
+          shrink = 1 + f.popping * 5;
+          if (f.popping > 0.09) {
             release(i);
             continue;
           }

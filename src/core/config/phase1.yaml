@@ -14,7 +14,7 @@ phase:
   sitting_gap_hours: 4
   # The isle the learner has to reach before each idea is first shown, so a newcomer meets one at
   # a time. Screens read these; no rule of teaching does.
-  shows_from: { advisor: 2, story: 3, charms: 3, book: 5, total: 6, flavour: 7 }
+  shows_from: { advisor: 2, marks: 2, story: 3, charms: 3, book: 5, total: 6, flavour: 7 }
 
 recipes:
   cold:

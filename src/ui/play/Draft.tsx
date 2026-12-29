@@ -1,12 +1,15 @@
 /** Three charms to choose from, without the hands leaving home. */
 import { useEffect } from 'preact/hooks';
-import type { Note } from '../../app/view.ts';
+import type { HeldCharm, Note } from '../../app/view.ts';
 import type { Charm, CharmId } from '../../game/types.ts';
 import { focusFirst, guardNav } from '../nav.ts';
+import { Pills } from './Hud.tsx';
 import { RarityMark } from './Rarity.tsx';
 
 export interface DraftProps {
   cards: readonly Charm[];
+  /** The charms already taken this crossing. */
+  held: readonly HeldCharm[];
   rerolls: number;
   /** The tutorial card about charms, the first time. */
   tip: Note | null;
@@ -17,7 +20,8 @@ export interface DraftProps {
   onPause: () => void;
 }
 
-export function Draft({ cards, rerolls, tip, plain, onTake, onReroll, onPause }: DraftProps) {
+export function Draft(props: DraftProps) {
+  const { cards, held, rerolls, tip, plain, onTake, onReroll, onPause } = props;
   useEffect(() => {
     guardNav(600);
     focusFirst();
@@ -52,6 +56,12 @@ export function Draft({ cards, rerolls, tip, plain, onTake, onReroll, onPause }:
             </button>
           ))}
         </div>
+        {held.length > 0 && (
+          <div class="draft-held">
+            <span class="muted">You have</span>
+            <Pills charms={held} />
+          </div>
+        )}
         {rerolls > 0 && (
           <button type="button" class="btn" data-nav onClick={onReroll}>
             Deal again

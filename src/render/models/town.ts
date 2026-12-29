@@ -217,27 +217,29 @@ function tree(t: Town, x: number, z: number, size: number, leaf: number): void {
 
 const PIECES: Record<string, (t: Town) => void> = {
   lamp(t) {
+    // Tall and bright: it has to be seen to have been worth buying.
     const [x, z] = [0.04, 0.45];
     const y = ground(x, z);
     t.solid.tube(
       [
         [x, y, z],
-        [x, y + 0.17, z],
+        [x, y + 0.26, z],
       ],
-      [0.011, 0.007],
+      [0.018, 0.012],
       DYE.walnut,
     );
     t.solid.lathe(
       [
-        [0.034, 0],
-        [0.001, 0.026],
+        [0.058, 0],
+        [0.001, 0.044],
       ],
       6,
       DYE.walnut,
-      { at: [x, y + 0.2, z] },
+      { at: [x, y + 0.322, z] },
     );
-    t.glow.ball([0.022, 0.026, 0.022], 0xffdc8a, { at: [x, y + 0.182, z] }, 7);
-    t.lamps.push([x, y + 0.182, z]);
+    t.glow.ball([0.038, 0.045, 0.038], 0xffdc8a, { at: [x, y + 0.285, z] }, 9);
+    // Twice, so its halo is twice as strong as a window's.
+    t.lamps.push([x, y + 0.285, z], [x, y + 0.285, z]);
   },
   well(t) {
     const [x, z] = [-0.77, 0.07];
@@ -512,6 +514,15 @@ function cairn(t: Town, i: number): void {
       6,
     );
   }
+}
+
+/** One building on its own, for the picture shown when it is bought. */
+export function buildPiece(id: string): Town {
+  const t: Town = { solid: meshBuilder(), glow: meshBuilder(), lamps: [] };
+  const piece = PIECES[id];
+  if (piece) piece(t);
+  else cairn(t, 0);
+  return t;
 }
 
 export function buildTown(built: readonly string[], kept = 0): Town {

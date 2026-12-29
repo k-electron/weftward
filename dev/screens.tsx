@@ -276,8 +276,6 @@ function result(who: string, p: Profile): CrossingResult | null {
     felled: 23,
     newRecord: !gated,
     page: 'page-copy-book',
-    previousBest: gated ? 600 : 420,
-    newIsleBest: !gated,
     retied: summary.requirements.filter((r) => r.id === 'unslipped' && !r.met),
     guardianLeft: summary.outcome !== 'keep going',
   };

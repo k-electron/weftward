@@ -49,7 +49,15 @@ const moths = (n: number): Moth[] =>
     z: 0.5,
   }));
 const pull = (weave: number) =>
-  send({ type: 'pull', thread: weave, tension: 1, times: 1, weave, fullyClean: true });
+  send({
+    type: 'pull',
+    thread: weave,
+    tension: 1,
+    times: 1,
+    weave,
+    fullyClean: true,
+    size: 'good',
+  });
 const setTension = (next: number) => {
   tension = next;
   send({ type: 'group', index: 0, clean: false, tension });

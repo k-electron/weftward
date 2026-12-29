@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HARMONY, keyNote, midiToHz, pullTier, scaleNote } from './scale.ts';
+import { HARMONY, keyNote, midiToHz, scaleNote } from './scale.ts';
 
 const home = [...'asdfjkl;'];
 
@@ -23,11 +23,5 @@ describe('the strands as notes', () => {
   it('counts scale degrees across octaves', () => {
     expect(scaleNote(HARMONY.title, 5, 62)).toBe(scaleNote(HARMONY.title, 0, 62) + 12);
     expect(midiToHz(69)).toBe(440);
-  });
-});
-
-describe('pull chord', () => {
-  it('grows in three steps with the weave', () => {
-    expect([0, 80, 400].map(pullTier)).toEqual([1, 2, 3]);
   });
 });

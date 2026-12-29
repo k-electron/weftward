@@ -45,13 +45,15 @@ Later phases go up to the Top Row, down to the Undertow, and out to capitals, nu
 - Each group typed with no miss: **+1 Tension** (it starts at 1).
 - A miss adds nothing. It takes nothing away.
 - End of the line, the **pull**: Thread x Tension = **Weave**. A band of the bare sky is woven in, and the weave sweeps up moths. Moths leave **dust**.
-- The best Weave from one crossing is kept for each isle.
+- How loud a pull is goes by the best line woven on that isle (or the last one): small, good, near, new best. One function (`game/pull.ts`) says which for sight and sound.
+- Along the top, one thread: a stitch for every line the crossing could take, so finishing early is a win. From isle 2 (`shows_from.marks`) a gold thread above it fills with Weave towards three marks set from the learner's own past, counting only the best lines, so longer crossings gain nothing. A mark only ever adds.
+- At most eight moths are on screen. Those not caught drift off at the next line, unmentioned.
 
 Both reset each line, so every line is a fresh hand.
 
 ### Charms
 
-From isle 3 (`shows_from` in the level file), before a crossing and after lines 2 and 4, pick one of three charms. They last for the crossing and bend the scoring. Charms reward things worth practising (little fingers, the weakest key, clean groups, noticing a slip), never speed. **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Rarer and dearer charms are worth more. Dust unlocks more for the draft, and a draft skips what was just offered when it can.
+From isle 3 (`shows_from` in the level file), before a crossing and after lines 2 and 4, pick one of three charms. They last for the crossing and bend the scoring. Charms reward things worth practising (little fingers, the weakest key, clean groups, noticing a slip), never speed. **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Rarer and dearer charms are worth more. Dust unlocks more for the draft. A draft skips what was just offered and offers kinds that pull different ways, when it can. In a sitting that opens with cold lines, the first draft comes after them.
 
 ### Spending dust, at Homerow
 

@@ -8,7 +8,7 @@ import type { Settings } from '../app/profile.ts';
 import type { StageApi, StageScene } from './api.ts';
 import { frameFor } from './layout.ts';
 import { damp } from './math.ts';
-import { paintGuardian } from './models/portrait.ts';
+import { paintGuardian, paintPiece } from './models/portrait.ts';
 import { DYE } from './palette.ts';
 import { governor } from './quality.ts';
 import { createCrossingScene } from './scenes/crossing.ts';
@@ -49,13 +49,13 @@ interface Mounted {
   focus(level: number | null): void;
   shipyard(): void;
   portrait(level: number): Promise<string>;
+  picture(piece: string): Promise<string>;
   configure(): void;
   destroy(): void;
 }
 
-/** A guardian as a picture for the interface, on a transparent ground. */
-async function portraitOf(renderer: Renderer, level: number): Promise<string> {
-  const picture: Texture = paintGuardian(renderer, level, 72, { open: 0.9, shown: 1 });
+/** A picture for the interface, on a transparent ground. */
+async function pictureOf(renderer: Renderer, picture: Texture): Promise<string> {
   try {
     return await renderer.extract.base64({ target: picture });
   } finally {
@@ -260,7 +260,9 @@ async function mount(
       wake();
       scene?.shipyard?.(wanted.shipyard);
     },
-    portrait: (level) => portraitOf(app.renderer, level),
+    portrait: (level) =>
+      pictureOf(app.renderer, paintGuardian(app.renderer, level, 72, { open: 0.9, shown: 1 })),
+    picture: (piece) => pictureOf(app.renderer, paintPiece(app.renderer, piece)),
     configure() {
       quality = governor(wanted.settings.quality, window.devicePixelRatio);
       sky.u.uLight = wanted.settings.reduceFlash ? 0 : 1;
@@ -379,6 +381,9 @@ export async function createStage(
         portraits.set(level, picture);
       }
       return picture;
+    },
+    picture(piece) {
+      return current?.picture(piece).catch(() => null) ?? Promise.resolve(null);
     },
     destroy() {
       destroyed = true;
