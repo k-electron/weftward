@@ -9,12 +9,14 @@ import { shows } from '../../content/shows.ts';
 import type { HelpCue, Key } from '../../core/types.ts';
 import { PHASE } from '../book/phase.ts';
 import { pairNames } from '../components/knotwords.ts';
+import { notices } from '../components/notices.ts';
 import { Almanac } from '../screens/Almanac.tsx';
 import { Draft } from './Draft.tsx';
 import { Hands } from './Hands.tsx';
 import { Charms, Knots, Score, Stitches } from './Hud.tsx';
 import { cueCaption, type HelpView, helpView } from './helpView.ts';
 import { TypingLine } from './TypingLine.tsx';
+import { Voice } from './Voice.tsx';
 
 const FIND_HOME: HelpCue[] = [
   { key: 'f', show: 'finger and key' },
@@ -80,6 +82,7 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
   // the line is held off by the quiet gate, and at worst goes back to it.
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => first.current?.focus(), []);
+  const up = notices();
   return (
     <div
       class="overlay"
@@ -92,7 +95,7 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
         <h2 id="pause-title" class="heading">
           Paused. Typing is off.
         </h2>
-        <p class="muted">The sky will wait.</p>
+        <p class="muted pause-wait">The sky will wait.</p>
         <button
           ref={first}
           type="button"
@@ -107,6 +110,25 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
         <button type="button" class="btn" data-nav onClick={onAlmanac}>
           Open the rule book
         </button>
+        {up.length > 0 && (
+          <button
+            type="button"
+            class="btn"
+            data-nav
+            onClick={(e) => {
+              // This button goes with them.
+              e.currentTarget.parentElement?.querySelector<HTMLElement>('[data-nav-back]')?.focus();
+              for (const n of up) n.close();
+            }}
+          >
+            {up.length > 1 ? 'Close the messages' : 'Close the message'}
+          </button>
+        )}
+        {up.some((n) => n.id === 'picture') && (
+          <button type="button" class="btn" data-nav onClick={() => location.reload()}>
+            Reload, and start this crossing again
+          </button>
+        )}
         <button
           type="button"
           class={sure ? 'btn is-armed' : 'btn'}
@@ -117,7 +139,7 @@ function Pause({ run, onAlmanac }: { run: Session; onAlmanac: () => void }) {
           {sure ? 'Press again to leave' : 'Leave for home'}
         </button>
         <p class="muted small">Leaving keeps your practice, but nothing moves on.</p>
-        <p class="muted small">
+        <p class="muted small pause-keys">
           <kbd>F</kbd> <kbd>J</kbd> move &ensp; <kbd>Space</kbd> choose &ensp; <kbd>Esc</kbd> keep
           going
         </p>
@@ -271,6 +293,7 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
       )}
       {v.phase === 'paused' && <Pause run={run} onAlmanac={openAlmanac} />}
 
+      <Voice view={v} lineUp={lineUp} />
       <p class="sr-only" aria-live="polite">
         {v.announce}
       </p>
@@ -281,7 +304,13 @@ export function Play({ practiceLevel }: { practiceLevel?: number }) {
     <>
       {crossing}
       {reading && (
-        <div class="reading-over" data-nav-scope>
+        <div
+          class="reading-over"
+          data-nav-scope
+          role="dialog"
+          aria-modal="true"
+          aria-label="Almanac"
+        >
           <Almanac onClose={() => setReading(false)} />
         </div>
       )}

@@ -100,6 +100,8 @@ export function startSession(practiceLevel?: number): Session {
   const crossing = createCrossing({
     level: run.isle,
     seed,
+    // Dealt from the save, so a reload at the cards shows the same ones.
+    draftSeed: first.createdAt + first.game.crossings * 1000 + run.isle,
     charmsKnown: first.game.charmsKnown,
     town: first.game.town,
     keysInPlay: metKeys(phase, run.level),

@@ -11,21 +11,26 @@
   align-items: center;
 }
 
+/* At the top, so they never lie over the line or the hands. */
 .notices {
   position: fixed;
   z-index: 40;
   left: 50%;
-  bottom: var(--s5);
+  top: var(--s2);
   translate: -50% 0;
   display: grid;
-  gap: var(--s3);
-  width: min(34rem, calc(100vw - 2 * var(--s5)));
+  gap: var(--s2);
+  width: min(48rem, calc(100vw - 2 * var(--s4)));
 }
 .notice {
   display: flex;
   align-items: center;
   gap: var(--s4);
-  padding: var(--s4) var(--s5);
+  padding: var(--s3) var(--s5);
+  font-size: 0.85em;
+}
+.notice p {
+  flex: 1;
 }
 
 /* ------------------------------------------------------------ title */
@@ -121,6 +126,8 @@
 .play {
   /* The typing line sits here, and everything near it is placed from it. */
   --line-y: 62%;
+  /* How much further a two-row line reaches above and below it. */
+  --half: 0px;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -288,7 +295,7 @@
   position: absolute;
   left: 50%;
   translate: -50% 0;
-  bottom: calc(100% - var(--line-y) + 80px * var(--text-scale));
+  bottom: calc(100% - var(--line-y) + 80px * var(--text-scale) + var(--half));
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -400,7 +407,7 @@
   z-index: 1;
   left: var(--s5);
   right: var(--s5);
-  bottom: calc(100% - var(--line-y) + 52px * var(--text-scale));
+  bottom: calc(100% - var(--line-y) + 52px * var(--text-scale) + var(--half));
   text-align: center;
   font-weight: 600;
 }
@@ -415,6 +422,14 @@
   translate: 0 -50%;
   display: flex;
   justify-content: center;
+}
+/* Too long for one row at the size asked for. Both rows' room is kept, so nothing moves mid-line. */
+.play:has(.typing.two) {
+  --half: calc(34.5px * var(--text-scale) * var(--ui-scale));
+}
+.two .typing-line {
+  min-height: 3em;
+  text-align: center;
 }
 /* A dim pool behind the words keeps them readable over anything the sky does. */
 .typing::before {
@@ -524,10 +539,13 @@
 
 .help {
   position: absolute;
-  top: calc(var(--line-y) + 44px * var(--text-scale));
+  top: calc(var(--line-y) + 44px * var(--text-scale) + var(--half));
   left: 50%;
   translate: -50% 0;
-  width: min(calc(440px * var(--ui-scale)), calc((100vh * 0.38 - 80px * var(--text-scale)) * 2.6));
+  width: min(
+    calc(440px * var(--ui-scale)),
+    calc((100vh * 0.38 - 80px * var(--text-scale) - var(--half)) * 2.6)
+  );
   opacity: 0;
   transition: opacity 200ms linear;
   pointer-events: none;
@@ -542,7 +560,7 @@
 /* Where help would be, so its absence reads as meant. */
 .cold-note {
   position: absolute;
-  top: calc(var(--line-y) + 52px * var(--text-scale));
+  top: calc(var(--line-y) + 52px * var(--text-scale) + var(--half));
   left: var(--s5);
   right: var(--s5);
   text-align: center;
@@ -572,7 +590,7 @@
 .lesson {
   position: absolute;
   z-index: 2;
-  top: calc(var(--line-y) + 44px * var(--text-scale));
+  top: calc(var(--line-y) + 44px * var(--text-scale) + var(--half));
   left: 50%;
   translate: -50% 0;
   width: min(34rem, calc(100vw - 2 * var(--s5)));
@@ -885,5 +903,174 @@
 @keyframes fade-out {
   to {
     opacity: 0;
+  }
+}
+
+/* With motion reduced the flash is over before it is seen: hold the red for a moment instead. */
+html[data-motion="reduced"] .ch.wrong-a::before,
+html[data-motion="reduced"] .ch.wrong-b::before {
+  animation-duration: 700ms !important;
+  animation-timing-function: step-end !important;
+}
+
+/* ------------------------------------------------------------ small windows */
+
+.too-small {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: var(--s3);
+  padding: var(--s4);
+  background: var(--indigo);
+  text-align: center;
+  outline: none;
+}
+
+/*
+ * A small or zoomed-in window: Bobbin, the knots and the scenery go, and what is left draws in,
+ * so that nothing lies over anything else down to 640 by 360.
+ */
+@media (max-width: 899px), (max-height: 559px) {
+  body:has(.play) #stage {
+    visibility: hidden;
+  }
+  .play {
+    --line-y: 57%;
+    /* The typed letters' size at most, and from it how far off the line things must keep. */
+    --type: min(46px * var(--text-scale) * var(--ui-scale), 9vh);
+    font-size: 0.85em;
+  }
+  .play:has(.typing.two) {
+    --half: calc(var(--type) * 0.75);
+  }
+  .play .corner,
+  .play .guardian-knots,
+  .play .drilling {
+    display: none;
+  }
+  .hud-knots,
+  .hud-middle,
+  .hud-purse {
+    top: var(--s2);
+  }
+  .hud-knots {
+    left: var(--s3);
+    width: auto;
+  }
+  .isle-name {
+    font-size: 1.2em;
+  }
+  .hud-purse {
+    right: var(--s3);
+  }
+  .hud-middle {
+    gap: var(--s2);
+    width: min(30rem, 100vw - 18rem);
+  }
+  .score {
+    left: 0;
+    right: 0;
+    bottom: calc(100% - var(--line-y) + var(--type) * 0.75 + 44px + var(--half));
+  }
+  .message {
+    bottom: calc(100% - var(--line-y) + var(--type) * 0.75 + 12px + var(--half));
+  }
+  .score-part b,
+  .score.tier-2 .weave b,
+  .score.tier-3 .weave b {
+    font-size: 22px;
+  }
+  .score-op {
+    font-size: 16px;
+    line-height: 24px;
+  }
+  .typing-line {
+    --size: min(var(--type), (100vw - 64px) / (var(--chars) * 0.69));
+  }
+  .help,
+  .lesson,
+  .cold-note {
+    top: calc(var(--line-y) + var(--type) * 0.75 + 10px + var(--half));
+  }
+  .help {
+    width: min(440px, (100vh * 0.43 - var(--type) * 0.75 - var(--half) - 44px) * 2.96);
+  }
+  .ready {
+    bottom: calc(100% - var(--line-y) + var(--s2));
+  }
+  .ready h2 {
+    font-size: 1.6em;
+  }
+  .lesson {
+    top: auto;
+    bottom: var(--s2);
+    padding-block: var(--s2) var(--s3);
+  }
+  .lesson .btn {
+    min-height: 2em;
+    margin-top: var(--s1);
+  }
+  .pause-hint {
+    left: var(--s3);
+    bottom: var(--s2);
+  }
+  /* A card lies where the hint is. */
+  .play:has(.lesson) .pause-hint {
+    display: none;
+  }
+  .title-screen {
+    padding-top: var(--s2);
+  }
+  .title-screen .title {
+    font-size: 56px;
+  }
+  .title-menu {
+    margin-top: var(--s3);
+    gap: var(--s2);
+  }
+  .overlay {
+    padding: var(--s2);
+    /* Safe centring: what doesn't fit can still be scrolled to. */
+    place-items: safe center;
+  }
+  .pause {
+    gap: var(--s2);
+    padding: var(--s3) var(--s5);
+  }
+  .pause .btn {
+    min-height: 2.2em;
+    padding-block: var(--s1);
+  }
+  .pause-wait,
+  .pause-keys {
+    display: none;
+  }
+  .draft {
+    gap: var(--s2);
+    font-size: 0.8em;
+  }
+  .draft > h2 {
+    font-size: 1.8em;
+  }
+  .draft > p {
+    max-width: none;
+  }
+  .draft-cards {
+    gap: var(--s2);
+  }
+  .charm-card {
+    width: min(14rem, 23vw);
+    min-height: 0;
+    padding: var(--s3);
+    gap: var(--s2);
+  }
+  .charm-card em {
+    display: none;
+  }
+  .charm-card:hover,
+  .charm-card:focus {
+    translate: 0 -3px;
   }
 }

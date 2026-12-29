@@ -10,6 +10,8 @@ import type { Charm, CharmId, Crossing, GameEvent, MothFell, Rarity, TownPiece }
 export interface CrossingOptions {
   level: number;
   seed: number;
+  /** Seed for the charm drafts, if they should not follow `seed`. */
+  draftSeed?: number;
   charmsKnown: readonly CharmId[];
   /** Ids of the town pieces built. */
   town: readonly string[];
@@ -43,7 +45,7 @@ export function createCrossing(opts: CrossingOptions): Crossing {
   const loom = createLoom(weakestKey);
   // Its own stream, so that rerolling never changes which moths come.
   const swarm = createSwarm(seed ^ 0x6d6f7468);
-  const draftRng = createRng(seed);
+  const draftRng = createRng(opts.draftSeed ?? seed);
 
   let dust = 0;
   let felled = 0;
