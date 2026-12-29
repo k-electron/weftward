@@ -2,9 +2,11 @@
 
 **Type the torn sky back together.** A browser game that teaches touch typing, for anyone with a real keyboard.
 
+**Play it in Chrome: https://weftward.onrender.com**
+
 The sky is cloth, woven with words. Moths ate the names first, then the sky. You crew the _Weftward_, a loom-shuttle the size of a boat, and every line you type lays a thread.
 
-Phase 1 covers the home row: `A S D F J K L ;` and space, across ten isles. _It is being built right now._
+Phase 1 covers the home row: `A S D F J K L ;` and space, across ten isles. All ten can be played. It has been tested by scripts, not yet by real learners.
 
 ## What makes it different
 
