@@ -676,16 +676,40 @@
   stroke-width: 3;
   stroke-linecap: round;
 }
-.hand {
-  fill: var(--walnut-2);
+.hand-edge {
+  fill: none;
   stroke: #efe6d2a6;
-  stroke-width: 2.5;
+  stroke-width: 4;
   stroke-linejoin: round;
 }
-.finger-lit {
-  fill: var(--weld);
+.hand {
+  fill: #453730;
+}
+.nail {
+  fill: var(--linen);
+  opacity: 0.2;
+}
+.crease {
+  fill: none;
   stroke: var(--linen);
-  stroke-width: 3;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  opacity: 0.3;
+}
+.plain-hand .nail {
+  display: none;
+}
+.glow {
+  stop-color: var(--weld);
+}
+.glow.out {
+  stop-opacity: 0;
+}
+.finger-lit path {
+  fill: url(#finger-glow);
+}
+.thumb-lit {
+  fill: url(#thumb-glow);
 }
 .finger-not {
   fill: none;
