@@ -62,12 +62,14 @@ function onKey(e: KeyboardEvent): void {
   if (!move && !choose && e.code !== 'Escape') return;
   e.preventDefault();
   if (performance.now() < quietUntil) return;
-  if (move) return step(move);
-  if (e.repeat) return;
+  if (move) step(move);
+  if (move || e.repeat) return;
   if (e.code === 'Escape') {
     const close = scope().querySelector<HTMLElement>('[data-nav-back]');
     audio.value?.ui('back');
-    return close ? close.click() : back();
+    if (close) close.click();
+    else back();
+    return;
   }
   if (el && items().includes(el)) el.click();
   else focusFirst();
