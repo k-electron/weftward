@@ -118,8 +118,10 @@ function press(): void {
   const events: GameEvent[] = [
     { type: 'stitch', key: TEXT[cursor] ?? 'f', index: cursor, thread: cursor },
   ];
-  if (TEXT[cursor + 1] === ' ')
-    events.push({ type: 'group', index: cursor, clean: true, tension: 3 });
+  if (TEXT[cursor + 1] === ' ') {
+    const group = TEXT.slice(0, cursor).split(' ').length - 1;
+    events.push({ type: 'group', index: group, clean: true, tension: 3 });
+  }
   cursor++;
   paint();
   send(...events);

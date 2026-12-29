@@ -310,7 +310,7 @@ export function createHomerowScene(
       const mx = hx - radius * 1.2;
       const my = hy + radius * 0.13 + Math.sin(time * 1.1) * 5 * u * drift;
       // In the shipyard: as large as the space right of the panel allows.
-      const left = Math.min(PANEL, w * 0.54);
+      const left = Math.min(PANEL, w * 0.41);
       const big = Math.min((w - left - 30) / 2.7, h * 0.34);
       const bx = left + (w - left) * 0.5;
       const by = h * 0.5 + big * 0.45 + Math.sin(time * 0.9) * 6 * u * drift;

@@ -793,17 +793,20 @@ function lanternHead(k: Kit): void {
   } else {
     // A spill of light on the floor, where the keeper was only checking something.
     const pool: V3 = [-0.12, GROUND + 0.05, 0.4];
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * TAU;
-      k.glow.tube(
-        [
-          [x - 0.1, lamp, z + 0.1],
-          [pool[0] + Math.cos(a) * 0.23, pool[1], pool[2] + Math.sin(a) * 0.14],
-        ],
-        [0.006, 0.036],
-        i % 2 ? 0xe9b860 : 0xffdc94,
-        3,
-      );
+    // Dashes, like the rays it throws once mended, but all of them aimed at its own feet.
+    for (const [dx, dz] of [
+      [-0.2, 0],
+      [0.06, 0.12],
+      [0.24, -0.04],
+    ] as const) {
+      const at = (t: number): V3 => [
+        lerp(x - 0.12, pool[0] + dx, t),
+        lerp(lamp, pool[1], t),
+        lerp(z + 0.12, pool[2] + dz, t),
+      ];
+      for (const [t, i] of [0.14, 0.42, 0.7].entries()) {
+        k.glow.tube([at(i), at(i + 0.17)], [0.014 + t * 0.006, 0.018 + t * 0.006], 0xffe3a6, 4);
+      }
     }
     k.glow.lathe(
       [
@@ -881,7 +884,7 @@ function morrow(k: Kit): void {
     {
       rz: 0.6,
       depth: 1,
-      turf: 0xc9dbe8,
+      turf: k.mended ? mix(0xc9dbe8, DYE.moss, 0.65) : 0xc9dbe8,
       stones: [0x54668c, 0x7389ac, 0x62769c, 0x8ea2c0, 0x9db4cc, 0xb8cde0],
     },
     false,
@@ -889,7 +892,8 @@ function morrow(k: Kit): void {
   const icicles = k.detail === 'far' ? 14 : 24;
   for (let i = 0; i < icicles; i++) {
     const a = (i / icicles) * TAU + k.rand() * 0.2;
-    const length = 0.18 + k.rand() * 0.42;
+    // The thaw: what hung there drips away to stubs.
+    const length = (0.18 + k.rand() * 0.42) * (k.mended ? 0.3 : 1);
     k.solid.lathe(
       [
         [0.001, -length],
@@ -900,12 +904,14 @@ function morrow(k: Kit): void {
       { at: [Math.cos(a) * 0.98, -0.05, Math.sin(a) * 0.6] },
     );
   }
+  // Half risen until the guardian goes, then all the way up.
+  const turns = k.mended ? TAU : Math.PI;
   const half = (radius: number): [number, number][] =>
     Array.from({ length: 17 }, (_, i) => {
-      const a = (i / 16) * Math.PI;
+      const a = (i / 16) * turns;
       return [Math.cos(a) * radius, Math.sin(a) * radius];
     });
-  const sun: V3 = [0, GROUND, -0.3];
+  const sun: V3 = [0, GROUND + (k.mended ? 0.55 : 0), -0.3];
   k.glow.slab(half(0.72), [0, 0.2], 0.04, k.main, { at: sun });
   k.glow.slab(half(0.52), [0, 0.15], 0.04, 0xf6bf8a, { at: [sun[0], sun[1], sun[2] + 0.03] });
   k.glow.slab(half(0.3), [0, 0.1], 0.04, 0xffe2b0, { at: [sun[0], sun[1], sun[2] + 0.06] });

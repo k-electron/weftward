@@ -348,7 +348,7 @@ fn mainFrag(@location(0) px: vec2<f32>) -> @location(0) vec4<f32> {
     // Bright dyes are capped where words sit: the line, the help under it and "Esc pause".
     let luma = max(0.001, dot(col, vec3<f32>(0.2126, 0.7152, 0.0722)));
     let line = (1.0 - smoothstep(30.0 * s, 58.0 * s, abs(p.y - sky.uCalm.x))) * across;
-    col = col * mix(1.0, min(1.0, 0.3 / luma), line * sky.uCalm.w);
+    col = col * mix(1.0, min(1.0, (0.3 - 0.04 * justWoven) / luma), line * sky.uCalm.w);
     let help = (1.0 - smoothstep(236.0, 340.0, abs(p.x - sky.uRes.x * 0.5))) * smoothstep(sky.uCalm.x + 30.0, sky.uCalm.x + 70.0, p.y);
     col = col * mix(1.0, min(1.0, 0.3 / luma), help * sky.uCalm.w);
   }
@@ -672,7 +672,7 @@ void main() {
     col = mix(col, mix(vec3(0.072, 0.102, 0.19), col * 0.46, max(clothy, justWoven)), k);
     float luma = max(0.001, dot(col, vec3(0.2126, 0.7152, 0.0722)));
     float line = (1.0 - smoothstep(30.0 * s, 58.0 * s, abs(p.y - uCalm.x))) * across;
-    col *= mix(1.0, min(1.0, 0.3 / luma), line * uCalm.w);
+    col *= mix(1.0, min(1.0, (0.3 - 0.04 * justWoven) / luma), line * uCalm.w);
     float help = (1.0 - smoothstep(236.0, 340.0, abs(p.x - uRes.x * 0.5))) * smoothstep(uCalm.x + 30.0, uCalm.x + 70.0, p.y);
     col *= mix(1.0, min(1.0, 0.3 / luma), help * uCalm.w);
   }

@@ -101,6 +101,8 @@ export function createCrossingScene(
   let time = 0;
   let swarmClock = rand() * 10;
   let sinceBeat = 10;
+  /** Index in the line of the last letter stitched. */
+  let stitched = 0;
   let mended = clamp(request.mended);
   let mendedShown = mended;
   /** 0 far .. 1 close; grows with every line. */
@@ -334,6 +336,7 @@ export function createCrossingScene(
       switch (e.type) {
         case 'stitch': {
           pressed = true;
+          stitched = e.index;
           const from = env.anchor(e.index);
           const [target] = moths.nearest(1);
           const to = target?.spot ?? perch;
@@ -344,7 +347,8 @@ export function createCrossingScene(
           break;
         }
         case 'group': {
-          const from = env.anchor(e.index) ?? env.anchor(Math.max(0, e.index - 1));
+          // Its index counts groups, not letters: the letter just stitched ends this one.
+          const from = env.anchor(stitched);
           if (!e.clean || !from) break;
           const targets = moths.nearest(5);
           for (let i = 0; i < 5; i++) {
