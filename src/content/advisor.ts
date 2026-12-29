@@ -2,6 +2,7 @@
  * Bobbin, the brass spool-bird. Tips are data; `pickTip` chooses one, or none.
  * Append the returned id to `GameSave.tips`: cooldowns are counted from that list.
  */
+import { planDiffers } from '../core/engine/plan.ts';
 import { ALL, keyName } from '../core/layout.ts';
 import { byWeakness, confusedPairs } from '../core/learner/record.ts';
 import type { Key, LearnerRecord, LineScore, RunSummary, StarGate } from '../core/types.ts';
@@ -76,6 +77,12 @@ const SIGNALS = {
   // Failed runs belong to the isle reached, so they say nothing about practice elsewhere.
   stuck: ({ record, isle = record.level }) =>
     record.failedRuns >= 2 && isle === record.level ? {} : null,
+  // The plan in hand differs from the one this isle started with.
+  'new-plan': ({ record, isle = record.level }) => {
+    const level = PHASE.levels[isle - 1];
+    return level && isle === record.level && planDiffers(level, 0, record.failedRuns) ? {} : null;
+  },
+  'new-plan-next': ({ summary }) => (summary?.newPlanNext ? {} : null),
   away: ({ record, now }) =>
     record.lastPressAt > 0 && now - record.lastPressAt >= DAY ? {} : null,
   'long-sitting': ({ record, now }) =>
@@ -151,6 +158,9 @@ const SIGNALS = {
 } satisfies Record<string, (context: TipContext) => Slots | null>;
 
 export type TipSignal = keyof typeof SIGNALS;
+
+/** Said to someone stuck even before Bobbin has been brought in. */
+const STUCK_SIGNALS: ReadonlySet<TipSignal> = new Set(['stuck', 'new-plan', 'new-plan-next']);
 
 export interface TipCondition {
   signal?: TipSignal;
@@ -284,22 +294,22 @@ export const TIPS: readonly Tip[] = [
     'bob-before-stuck-home',
     90,
     1,
-    { signal: 'stuck', levels: [HOME_KEYS, HOME_KEYS] },
-    'The practice changes now, to shorter words, so you are not just doing it again.',
+    { signal: 'new-plan', levels: [HOME_KEYS, HOME_KEYS] },
+    'The practice here has changed to shorter words, so you are not just doing it again.',
   ),
   tip(
     'bob-before-stuck-keys',
     90,
     1,
-    { signal: 'stuck', levels: [MIDDLE, ANY] },
-    'The practice changes now, so you are not just doing it again.',
+    { signal: 'new-plan', levels: [MIDDLE, ANY] },
+    'The practice here has changed, so you are not just doing it again.',
   ),
   tip(
     'bob-before-stuck-moves',
     90,
     1,
     { signal: 'stuck', levels: [ONE_HAND, MIXUPS] },
-    'Not yet, twice. That is allowed. Every clean letter still counts.',
+    'Not there yet. That is allowed. Every clean letter still counts.',
   ),
   tip(
     'bob-before-stuck-check',
@@ -312,15 +322,15 @@ export const TIPS: readonly Tip[] = [
     'bob-before-stuck-eyes',
     90,
     1,
-    { signal: 'stuck', levels: [EYES_UP, EYES_UP] },
-    'The practice changes now. The miss sound comes back for a few lines.',
+    { signal: 'new-plan', levels: [EYES_UP, EYES_UP] },
+    'The practice here has changed. The miss sound comes back for a few lines.',
   ),
   tip(
     'bob-before-stuck-steady',
     90,
     1,
-    { signal: 'stuck', levels: [STEADY, STEADY] },
-    'The practice changes now. Shorter lines, and no shame in them.',
+    { signal: 'new-plan', levels: [STEADY, STEADY] },
+    'The practice here has changed. Shorter lines, and no shame in them.',
   ),
   tip(
     'bob-before-slipped',
@@ -444,7 +454,7 @@ export const TIPS: readonly Tip[] = [
     'bob-results-stuck',
     90,
     1,
-    { signal: 'stuck', levels: [HOME_KEYS, ANY] },
+    { signal: 'new-plan-next', levels: [HOME_KEYS, ANY] },
     'Next time the practice changes, to give you another way in.',
   ),
   tip(
@@ -606,7 +616,7 @@ export function pickTip(context: TipContext): { id: string; text: string } | nul
   for (const candidate of TIPS) {
     const { levels, outcome, signal } = candidate.when;
     if (candidate.trigger !== trigger) continue;
-    if (context.quiet && signal !== 'stuck') continue;
+    if (context.quiet && !(signal && STUCK_SIGNALS.has(signal))) continue;
     if (record.phaseDone && signal === 'hand-moved') continue;
     if (levels && (level < levels[0] || level > levels[1])) continue;
     if (outcome && summary?.outcome !== outcome) continue;

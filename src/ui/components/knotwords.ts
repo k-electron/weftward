@@ -63,7 +63,7 @@ function words(r: Requirement, before: Before | undefined): string {
     case 'score': {
       // Nothing typed yet has no share to show.
       if (!have) return `Needs ${need} in 100 right first time`;
-      const was = since(have, last && Math.floor(last.clean * 100), 'last time');
+      const was = since(have, last && Math.floor(last.clean * 100 + 1e-9), 'last time');
       return `Right first time: ${have} in 100, needs ${need}${was}`;
     }
     case 'pace': {

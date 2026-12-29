@@ -1,5 +1,6 @@
 /** The news at the top of the results, the one line of what got better, and what's next. Pure. */
 import type { RunLog } from '../../app/profile.ts';
+import { pressesAt } from '../../app/runlog.ts';
 import { isleFor } from '../../content/isles.ts';
 import { healthy, keyTruth } from '../../content/keytruth.ts';
 import { strandFor } from '../../content/strands.ts';
@@ -35,11 +36,15 @@ const fingers = (keys: readonly Key[]): string =>
     ? `use your ${finger(keys[0] as Key)}`
     : keys.map((k) => `${finger(k)} for ${keyName(k)}`).join(', ');
 
-/** How often each key was typed in this crossing, help or none. */
+/**
+ * The presses that went at each key in this crossing, help or none, wrong tries and all: a press
+ * is each time a key goes down, not each letter of the line.
+ */
 function presses(summary: RunSummary): Map<Key, number> {
   const count = new Map<Key, number>();
   const letters: LetterVerdict[] = summary.lines.flatMap((line) => line.letters);
-  for (const { key } of letters) count.set(key, (count.get(key) ?? 0) + 1);
+  for (const letter of letters)
+    count.set(letter.key, (count.get(letter.key) ?? 0) + pressesAt([letter]));
   return count;
 }
 
@@ -289,6 +294,8 @@ export function nextUp(
   const done = 'Nothing is owed now. Any isle will keep your keys warm.';
   if (summary.outcome === 'phase done') return done;
   if (record.checkPassed && !record.phaseDone) return owedWords(record);
+  const opened = summary.gateOpened ? isleFor(summary.gateOpened) : null;
+  if (opened) return `You have the stars. ${opened.name} is open now.`;
   if (summary.outcome === 'travels on') {
     const carried = inOrder(summary.carried.filter((e) => e.kind === 'key').map((e) => e.id));
     if (carried.length) return sentence(workOn(record, carried, praised));

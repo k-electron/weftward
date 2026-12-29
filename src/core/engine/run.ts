@@ -22,7 +22,7 @@ import type {
 } from '../types.ts';
 import { createHelp, usualTime } from './help.ts';
 import { metKeys, orderLine } from './order.ts';
-import { lineSettings, planRun, stepAt } from './plan.ts';
+import { lineSettings, planDiffers, planRun, stepAt } from './plan.ts';
 import { conclude, holding, type Progress, type RunFacts } from './progress.ts';
 import { dueEnds, requirementsFor, VOLUME } from './requirements.ts';
 import { sittingAt, untouched, waitsForRest } from './rest.ts';
@@ -361,6 +361,12 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     }
     const characters = texts.join('').length;
     const ms = lines.reduce((sum, line) => sum + line.duration, 0);
+    const newPlanNext =
+      completed &&
+      mode === 'level' &&
+      after.level === level &&
+      planDiffers(definition, opened.failedRuns, after.failedRuns);
+    const gateOpened = completed && starGate(phase, opened) && !starGate(phase, after);
     return {
       level,
       isle,
@@ -379,6 +385,8 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
       stars: { before: opened.stars[level] ?? 0, after: after.stars[level] ?? 0 },
       gate: completed ? starGate(phase, after) : null,
       ...(focus.length > 0 ? { focus } : {}),
+      ...(newPlanNext ? { newPlanNext } : {}),
+      ...(gateOpened ? { gateOpened: after.level } : {}),
     };
   }
 

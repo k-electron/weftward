@@ -276,14 +276,14 @@ describe('pickTip', () => {
     const waiting = record({ level: 10, failedRuns: 2 });
     for (let seed = 0; seed < 12; seed++) {
       const tip = pickTip(context({ record: waiting, isle: 4, seed }));
-      expect(tip?.text ?? '').not.toMatch(/No help today|practice changes/);
+      expect(tip?.text ?? '').not.toMatch(/No help today|practice here has changed/);
     }
     expect(pickTip(context({ record: record({ level: 10 }) }))?.text).toMatch(/No help today/);
   });
 
-  it('says the practice changes after two failed runs', () => {
+  it('says the practice has changed after two failed runs', () => {
     const tip = pickTip(context({ record: record({ level: 3, failedRuns: 2 }) }));
-    expect(tip?.text).toMatch(/practice changes/);
+    expect(tip?.text).toMatch(/practice here has changed/);
   });
 
   it('points at the isle with the most stars left when a gate is shut', () => {

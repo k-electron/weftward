@@ -107,8 +107,8 @@ function Next({ record, list, start }: { record: LearnerRecord; list: Finding[];
     return (
       <div class="panel empty">
         <p>
-          <strong>Not enough to go on yet.</strong> After about {left} more presses, this page will
-          point to the one thing most worth your time.
+          <strong>Not enough to go on yet.</strong> After about {left} more letters and spaces typed
+          with no help, this page will point to the one thing most worth your time.
         </p>
         <button
           type="button"
@@ -270,8 +270,8 @@ function Keys({ p, list, start }: { p: Profile; list: Finding[]; start: Start })
           <header>
             <h2 class="section-title">Your home row</h2>
             <p class="muted">
-              Choose a key to look closer. The numbers say how many of its last {BARS.of} presses
-              were right first time.
+              Choose a key to look closer. The numbers say how many of its last {BARS.of} tries were
+              right first time.
               {total && ` The bar fills towards ${BARS.total} clean ones.`}
             </p>
           </header>

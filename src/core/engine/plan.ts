@@ -34,6 +34,15 @@ export function planRun(level: Level, failedRuns: number, noMixups: boolean): Pl
   return { settings, steps, pass, why };
 }
 
+/** Whether the lines are made differently after `b` failed runs than after `a`. */
+export function planDiffers(level: Level, a: number, b: number): boolean {
+  const made = (failedRuns: number) => {
+    const { settings, steps } = planRun(level, failedRuns, false);
+    return JSON.stringify([settings, steps]);
+  };
+  return made(a) !== made(b);
+}
+
 /** The step for the `index`th line. A step with no count lasts; if all are counted they repeat. */
 export function stepAt(steps: readonly Step[], index: number): { step: Step; number: number } {
   let left = index;

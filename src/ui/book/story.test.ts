@@ -97,6 +97,11 @@ describe('what got better', () => {
     expect(betterLine(helped, [], [])).toContain('steps back by itself');
   });
 
+  it('counts the wrong tries in the presses it speaks of', () => {
+    const typed = letters('f', 8, 2).map((l) => ({ ...l, tries: l.verdict === 'missed' ? 3 : 0 }));
+    expect(better(summary(typed), [], newRecord()).text).toBe('16 presses on F, first time out');
+  });
+
   it('sets the share right against the last crossing here only when it rose', () => {
     const at = summary(letters('f', 20), { clean: 0.88 });
     const last = (clean: number) => [{ ...run('f', 20, 0), mode: 'level' as const, clean }];

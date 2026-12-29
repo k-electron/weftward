@@ -135,9 +135,17 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     finalIsle: run.isle === finalIsle,
     practice: run.mode === 'practice' && !filling,
     held: voyage.charms,
-    // One pick a crossing: leaving early doesn't earn another. Cards speak of Tension, so charms
-    // wait until the sum has been explained.
-    pick: known.charms && explained(first.game.tips).sum && voyage.picked !== first.game.crossings,
+    // One pick a crossing: leaving early doesn't earn another.
+    // Cards speak of Tension, so charms wait until the sum has been explained. The first cold
+    // opening has its own card, so the charms' first one waits a crossing for it.
+    pick:
+      known.charms &&
+      explained(first.game.tips).sum &&
+      voyage.picked !== first.game.crossings &&
+      !(
+        run.length.warmup > 0 &&
+        ['tut-kept', 'tut-voyage'].every((id) => !first.game.tips.includes(id))
+      ),
     last: voyage.last,
     bests: first.game.isleHeld ?? {},
     fewest: run.length.fewest,
@@ -298,7 +306,6 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   // ---------------------------------------------------------------- words around the line
 
   const cardJustShown = () => view.value.woven - cardAt < CARD_GAP;
-  const unseen = (id: string) => !profile.value?.game.tips.includes(id);
 
   /** Shows a tutorial card for this moment, once ever. */
   function teach(trigger: TutorialTrigger): boolean {
@@ -372,17 +379,12 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   function greet(): void {
     const { learner } = opening;
     const own = levelCard();
-    // The sum and the charms can't wait, so the word about kept keys does.
-    const owed =
-      (opening.game.crossings >= phase.showsFrom.sum && unseen('tut-sum')) ||
-      (known.charms && unseen('tut-voyage'));
-    const rested = () => !owed && teach('second-sitting');
-    // The first cold start comes first: that is the moment its card explains.
+    // The card about kept keys speaks of lines with no help, so only a cold opening may show it,
+    // and it comes first: that is the moment it explains.
     const taught =
-      (plan?.cold && rested()) ||
+      (plan?.cold && teach('second-sitting')) ||
       (gate && teach('first-gate')) ||
-      (own !== null && teach(own)) ||
-      (learner.sitting >= 2 && rested());
+      (own !== null && teach(own));
     if (taught) {
       holdFor('ready');
       return;
@@ -894,11 +896,16 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     });
     if (complete) {
       const { dust, weave, topLine, felled, retied } = result;
+      // Practice on an isle already passed has nothing to pass, so its results ask for nothing.
+      const free =
+        summary.mode === 'practice' &&
+        summary.isle === summary.level &&
+        (before.phaseDone || before.passed.includes(summary.level));
       const topBefore = opening.game.topLine ?? 0;
       lastResult.value = {
-        summary,
+        summary: free ? { ...summary, requirements: [] } : summary,
         before: opening.learner.keys,
-        asked: onSettingOut,
+        asked: free ? [] : onSettingOut,
         taught: cards > 0,
         dust,
         weave,

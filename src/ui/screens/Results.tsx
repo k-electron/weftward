@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { clock } from '../../app/clock.ts';
 import type { Profile } from '../../app/profile.ts';
+import { shareLastTime } from '../../app/runlog.ts';
 import { audio, type CrossingResult, go, lastResult, profile } from '../../app/store.ts';
 import { pickTip } from '../../content/advisor.ts';
 import { isleFor } from '../../content/isles.ts';
@@ -270,7 +271,10 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const last = p.runs
     .slice(0, -1)
     .findLast((run) => run.level === summary.level && run.mode === 'level');
-  const list = asks(summary.requirements, { requirements: result.asked, last });
+  const list = asks(summary.requirements, {
+    requirements: result.asked,
+    last: last && { clean: shareLastTime(last), wpm: last.wpm },
+  });
   const stretch = open.total && !p.learner.phaseDone;
   const at = { level: summary.level, asked: askedKeys(summary.requirements) };
   const ahead = gateAhead(p.learner);

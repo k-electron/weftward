@@ -293,6 +293,10 @@ export interface RunSummary {
   wpm: number;
   requirements: Requirement[];
   outcome: 'passed' | 'keep going' | 'travels on' | 'phase done';
+  /** The next crossing at this isle is built from a change of plan that this one wasn't. */
+  newPlanNext?: boolean;
+  /** The level whose star gate was shut on setting out and is open now. */
+  gateOpened?: number;
   /** Loose ends added or settled by this run. */
   tiedOff: LooseEnd[];
   carried: LooseEnd[];
