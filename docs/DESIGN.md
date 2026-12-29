@@ -1,0 +1,99 @@
+# Weftward: design
+
+**Type the torn sky back together.** A single-player browser game, for a physical keyboard, that teaches touch typing. Phase 1 is the home row: `a s d f j k l ;` and space, ten levels.
+
+## Three rules that settle arguments
+
+1. **The teaching core is in charge.** `src/core` decides the text, the help, the judging and who moves on. It never reads anything from `src/game`.
+2. **The economy never makes typing easier.** Dust, charms, town and finishes change spectacle, score and income. Nothing bought touches text, help, thresholds or progress.
+3. **Nothing is ever taken away.** No lives, countdowns, timers, lost points or failed screens. A run that didn't show enough yet says "keep going". Speed is never mentioned before level 9.
+
+## The world
+
+The sky is cloth. The First Weavers wove it on the Great Loom, and they wove with words, because in the old tongue _text_ and _textile_ were one word. When people stopped watching what they wove, the moths came. They ate the names first, then the sky the names held up. Now the isles drift apart over bare warp threads.
+
+You are a new **hand** aboard the **_Weftward_**, a loom-shuttle the size of a boat. A shuttle carries thread across a loom. Yours carries it across the sky. Type a line and you lay a thread. Lay enough and an isle comes home.
+
+- **Homerow**, the last town: eight houses and a long common (space). It's the edge of the cloth, the selvage, that keeps the rest from unravelling. That's why you start here.
+- **The Nine Strands**, one per key. F and J are the **Pins**, the two with a bump you can feel in the dark. D and K the Tall Pair, S and L the Ring-bound, A and ; the Small Hands, space the Common Thread. A strand is New, Settling, Solid or **Kept** (it held up on a later day).
+- **Bobbin**, a brass spool-bird who has crewed every shuttle since the first. Dry, kind, brief. The advisor.
+- **Moths**: nibblers, dusters, cocoons, lantern moths. They leave dust when a pull catches them. They don't hurt you. Missed ones fly off.
+- **The Ten**: one named guardian moth per isle, a rogues' gallery in the shipyard. A guardian is tied to its isle by **knots**, and _the knots are the level's real test_. It leaves when the learner has shown the skill. No charm loosens a knot.
+- **Loose ends**: what travelled on unfinished. Tied off by isle 5 or isle 10.
+
+Later phases go up to the Top Row, down to the Undertow, and out to capitals, numbers and code. Keep keys, rows and isles as data.
+
+## The loop
+
+**Homerow (map) -> crossing (a run of 5 to 10 lines) -> results -> spend dust -> next crossing.** A crossing takes three to eight minutes.
+
+**Time moves when you type.** The swarm advances one beat for each press. Stop to find a key and the sky holds its breath. No hurry, ever.
+
+### Scoring a line: Thread x Tension
+
+- Each clean letter: **+1 Thread**, and a needle flies at a moth.
+- Each group typed with no miss: **+1 Tension** (it starts at 1).
+- A miss adds nothing. It takes nothing away.
+- End of the line, the **pull**: Thread x Tension = **Weave**. A band of the bare sky is woven in, and the weave sweeps up moths. Moths leave **dust**.
+
+Both reset each line, so every line is a fresh hand.
+
+### Charms
+
+Before a crossing and after lines 3 and 6, pick one of three charms. They last for the crossing and bend the scoring. Charms reward things worth practising (little fingers, the weakest key, clean groups, getting back fast), never speed. Dust unlocks more for the draft.
+
+### Spending dust, at Homerow
+
+- **Charmwright:** unlock charms into the draft.
+- **Town:** raise buildings. They appear on the isle in 3D, each with a bit of lore. A few carry economy perks (a reroll, a fourth charm).
+- **Shipyard:** sails, hulls and threads in natural-dye colours.
+
+### Everything works from the home row
+
+`F` goes left, `J` goes right, `Space` chooses, in every menu. Arrows, Enter, Esc and the mouse work too. Choosing a charm must never take the hands off home.
+
+## Look
+
+A tapestry night sky. Bare warp threads where the sky is missing, woven cloth where it's mended. The first thing you'd show a friend: **the pull weaves a visible band of sky, thread by thread, right behind the words you just typed.**
+
+Natural dyes, not neon:
+
+| Token     | Hex       | Use                               |
+| --------- | --------- | --------------------------------- |
+| indigo    | `#141c33` | night, page background            |
+| woad      | `#3d6a8f` | woven sky, secondary              |
+| linen     | `#efe6d2` | text, bare thread                 |
+| weld      | `#e6b549` | focus, the current letter, dust   |
+| madder    | `#c2492f` | misses, danger red used sparingly |
+| verdigris | `#5a9c86` | solid, clean, success             |
+| walnut    | `#2a2320` | panels on cloth                   |
+
+Fonts: **Grenze Gotisch** for big titles only, **Atkinson Hyperlegible Next** for interface, **Atkinson Hyperlegible Mono** for everything typed. Never signal with colour alone.
+
+The typing line is DOM text, centred in the lower half, large, still. The canvas behind is PixiJS v8 with `@pixi/3d`: WebGPU first, WebGL as fallback. Nothing may move behind the letters strongly enough to pull the eye off them.
+
+## Teaching rules worth knowing by heart
+
+- The cursor waits on a wrong key. No backspace.
+- One slip costs one miss, however long the flurry after it. The reading with the fewest slips wins.
+- Solid = 17 of a key's last 20 right first time, no help showing. It stays solid until it drops to 11.
+- Kept = 17 of its first 20 in a later sitting.
+- A letter typed with help showing counts neither way.
+- 300 clean presses a key, over at least three sittings, finish the phase.
+- Help follows the key, never the level. It fades in and out in one fixed spot and never blinks.
+- We can't see fingers. Teach the right one, then trust the learner. Never claim otherwise.
+- After two runs without a pass, change the practice. After three, most levels let the rest travel on.
+
+A **sitting** ends after four hours without a press.
+
+## Code map
+
+| Folder        | Owns                                                               | May import                        |
+| ------------- | ------------------------------------------------------------------ | --------------------------------- |
+| `src/core`    | Teaching. Pure TypeScript, no DOM, no `Date.now`, no `Math.random` | itself                            |
+| `src/game`    | Loom, charms, moths, shop. Pure                                    | `core/types`                      |
+| `src/content` | Words: lore, almanac, advisor lines                                | types                             |
+| `src/render`  | Pixi scenes. Listens to `GameEvent`s                               | `game/types`, `core/types`        |
+| `src/audio`   | Web Audio synth. Listens to `GameEvent`s                           | same                              |
+| `src/ui`      | Preact screens                                                     | everything but `render` internals |
+| `src/app`     | Profile, saving, the controller that wires it all                  | everything                        |

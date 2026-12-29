@@ -1,0 +1,4 @@
+# Wait three days before taking a new release, so a hijacked package is likely caught first.
+minimumReleaseAge: 4320
+onlyBuiltDependencies:
+  - esbuild

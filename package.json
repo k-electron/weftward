@@ -1,0 +1,49 @@
+{
+  "name": "weftward",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A game that teaches touch typing. Type the torn sky back together.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "fix": "biome check --write .",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "ci:local": "pnpm check && pnpm e2e",
+    "levels:check": "node scripts/levels.ts check",
+    "levels:preview": "node scripts/levels.ts preview",
+    "levels:simulate": "node scripts/levels.ts simulate"
+  },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible-mono": "^6.0.0",
+    "@fontsource/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource/grenze-gotisch": "^6.0.0",
+    "@pixi/3d": "^0.2.1",
+    "@preact/signals": "^2.12.0",
+    "idb": "^8.0.4",
+    "pixi.js": "^8.24.0",
+    "preact": "^11.3.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@playwright/test": "1.63.0",
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^26.6.12",
+    "@types/web": "^0.0.369",
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

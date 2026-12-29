@@ -1,0 +1,221 @@
+# Phase 1 as data. Every number here is a starting value a designer may change.
+# The engine turns away any setting or signal it does not know: run `pnpm levels:check`.
+
+phase:
+  name: "Phase 1: the home row"
+  bars: { solid: 17, settling: 12, slipped: 11, of: 20 }
+  total: { presses: 300, required: yes } # decided: everyone reaches it
+  may_leave_unfinished: [noticed] # decided: carries into Phase 2
+  weights: { new: 2, settling: 1.5, behind: 1.5, pairs: 1 }
+  behind: 0.85
+
+recipes:
+  cold:
+    lines: 3
+    keys: known
+    size: 24
+    goal: none
+    moves: { any: 1, roll: 1, mirror: 1, cross: 1 }
+    read: 0
+    help: off
+  familiar: { lines: 1, keys: old, size: 10, moves: { any: 1 }, read: 0 }
+  meet:
+    lines: 1
+    keys: new
+    size: 8
+    moves: { single: 3, any: 1 }
+    read: 0
+    help: { first: 3 }
+  blend: { goal: none, moves: { rock: 1, roll: 2, mirror: 2, cross: 2 } }
+
+defaults:
+  # the text
+  keys: met
+  goal: none
+  moves: { rock: 2, roll: 2, mirror: 2, cross: 1 }
+  read: 0
+  kinds: {}
+  longest: 9
+  pairs: none
+  extra: {}
+  feed: yes
+  # the screen
+  show: line
+  sound: yes
+  beat: off
+  step_in: 3
+  say: "Feel for the bumps on F and J."
+  help:
+    # wait: seconds, or times this learner's usual, whichever is longer
+    new: { wait: 1, times: 2, misses: 1, show: finger and key }
+    settling: { wait: 2, times: 2, misses: 1, show: finger }
+    solid: { wait: 4, times: 2, misses: 2, show: finger }
+    first: 0 # presses of a new key that always come with help
+    leave: 2 # right in a row before help goes
+    swapped: 2 # swaps before both keys show together
+  # the run
+  start: { use: cold }
+  steps: [{}]
+  lines: [5, 10]
+  opens: any time
+  # reactions
+  when:
+    rough: # the next line
+      below: 0.70
+      size: 12
+      moves: { rock: 1, pair: 1 }
+      read: 0
+      goal: none
+    hand moved: # the next line
+      say: "Feel for the bumps on F and J."
+    stuck: {} # after this many failed runs, for the whole run
+  # moving on
+  pass: { unslipped: old, runs: 1 }
+  carry_after: 3
+
+levels:
+  1:
+    name: Find home
+    new: fj
+    size: 12
+    moves: { any: 1 }
+    steps: [{ use: meet }, {}]
+    when:
+      rough: { size: 8, moves: { single: 1, any: 1 } }
+      stuck: { 2: { size: 8, moves: { single: 1, any: 1 } } }
+    pass: { solid: "fj ", unslipped: none }
+    carry_after: never
+
+  2:
+    name: Middle fingers
+    new: dk
+    size: 16
+    moves: { rock: 3, pair: 2, mirror: 1 }
+    steps:
+      - { use: familiar }
+      - { lines: 4, help: { first: 3 } }
+      - { use: blend }
+    when:
+      stuck: { 2: { steps: [{ use: meet }, { moves: { rock: 1 } }] } }
+    pass: { solid: new }
+
+  3:
+    name: Ring fingers
+    new: sl
+    size: 18
+    moves: { roll: 3, rock: 2, pair: 1 }
+    steps: [{ use: meet }, { lines: 4 }, { use: blend }]
+    when:
+      stuck:
+        2:
+          steps:
+            - { lines: 3, moves: { roll: 1 } }
+            - { pairs: [sd, lk], moves: { mixup: 1 } }
+    pass: { solid: new }
+
+  4:
+    name: Little fingers
+    new: "a;"
+    size: 22
+    moves: { roll: 3, rock: 2, pair: 1, mixup: 1 }
+    pairs: [af, ;j]
+    read: 0.15
+    kinds: { piece: 1 }
+    steps: [{ use: meet }, { lines: 4 }, { use: blend }]
+    when:
+      stuck:
+        2: { read: 0, steps: [{ use: meet }, { moves: { mixup: 2, pair: 1 } }] }
+    pass: { solid: new }
+
+  5:
+    name: Any key, any order
+    size: 24
+    read: 0.3
+    kinds: { piece: 4, nonsense: 2, word: 2 }
+    longest: 3
+    when:
+      stuck:
+        2:
+          steps:
+            - { lines: 4, keys: weak, size: 14, moves: { rock: 1, pair: 1 }, read: 0 }
+            - {}
+    pass: { solid: all, unslipped: none, even: 1.5 }
+    carry_after: never
+
+  6:
+    name: One hand at a time
+    size: 22
+    goal: same hand
+    moves: { hand: 3, roll: 1 }
+    kinds: { piece: 1, nonsense: 2, word: 3 }
+    longest: 5
+    steps: # every step has a count, so they repeat
+      - { lines: 1, keys: asdf, read: 0.3, say: Left hand }
+      - { lines: 1, keys: "jkl;", say: Right hand }
+    pass: { moves: all, runs: 2 }
+
+  7:
+    name: Your own mix-ups
+    size: 24
+    goal: mix-ups
+    pairs: own
+    moves: { mixup: 1 }
+    read: 0.55
+    kinds: { piece: 1, nonsense: 3, word: 3 }
+    longest: 5
+    steps: [{ lines: 2, read: 0 }, { lines: 3 }, { use: blend }]
+    when:
+      no mix-ups: { lines: [4, 4], pass: { runs: 1 } }
+    pass: { pairs: own, runs: 2 }
+
+  8:
+    name: Eyes up
+    size: 24
+    goal: readable
+    read: 0.75
+    kinds: { piece: 1, nonsense: 3, word: 4, phrase: 2 }
+    extra: { a: 1.5 }
+    show: phrase
+    sound: no
+    step_in: 8
+    when:
+      stuck: { 2: { steps: [{ lines: 3, sound: yes }, {}] } }
+    pass: { noticed: yes, runs: 2 }
+
+  9:
+    name: Steady going
+    size: 34
+    goal: readable
+    read: 0.85
+    kinds: { nonsense: 2, word: 2, phrase: 6 }
+    extra: { a: 2 }
+    lines: [6, 6]
+    sound: no
+    step_in: 8
+    beat: 8
+    when:
+      stuck: { 1: { beat: off }, 2: { size: 24 } }
+    pass: { score: 0.85, pace: 8, fade: 0.10, runs: 2 }
+
+  10:
+    name: The check
+    size: 24
+    read: 0.6
+    kinds: { piece: 1, nonsense: 3, word: 3, phrase: 1 }
+    feed: no
+    lines: [8, 8]
+    start: none
+    sound: no
+    step_in: 8
+    help: off
+    opens: new session
+    when: { rough: off }
+    pass:
+      solid: all
+      unslipped: none
+      kept: all
+      score: 0.85
+      pace: 10
+      total: 1
+      sessions: 3
+    carry_after: never
