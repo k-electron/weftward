@@ -2,12 +2,12 @@
 name: OSV scan
 on:
   pull_request:
-    paths: ['pnpm-lock.yaml', '.github/workflows/osv.yml']
+    paths: ["pnpm-lock.yaml", ".github/workflows/osv.yml"]
   push:
     branches: [main]
-    paths: ['pnpm-lock.yaml', '.github/workflows/osv.yml']
+    paths: ["pnpm-lock.yaml", ".github/workflows/osv.yml"]
   schedule:
-    - cron: '23 5 * * 1'
+    - cron: "23 5 * * 1"
 permissions:
   contents: read
 concurrency:
