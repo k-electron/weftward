@@ -296,7 +296,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       list(
         'One star: you moved on, even with loose ends.',
         'Two stars: every knot untied.',
-        `Three stars: every knot untied, and one crossing there with ${percent(phase.stars.fine)} in 100 right. Help must show for only some of it: at least ${percent(phase.stars.judged)} in 100 letters typed without.`,
+        `Three stars: every knot untied, and one crossing there with ${percent(phase.stars.fine)} in 100 right. Only letters typed without help count, and they must be at least ${percent(phase.stars.judged)} in 100 of the crossing.`,
       ),
       p(
         `${gates
@@ -336,7 +336,10 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         ['Onwards', 'You move on and take the unfinished part with you.'],
         ['Good practice', 'A replay. It moves nothing on, but can win stars.'],
         ['The edge of the sky holds', 'The home row is finished.'],
-        ['Right first time', 'Letters you got on the first try, with no help showing.'],
+        [
+          'Right first time',
+          'Letters you got on the first try, with no help showing. With too much help, it cannot tell.',
+        ],
         ['Weave', 'Your score for the crossing.'],
         ['Best line', 'The biggest Weave from one line.'],
       ),

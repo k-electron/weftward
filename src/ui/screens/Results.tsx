@@ -1,4 +1,5 @@
 /** What a crossing brought home. No pass or fail: what changed, and the one thing to do next. */
+
 import { useEffect, useState } from 'preact/hooks';
 import { clock } from '../../app/clock.ts';
 import type { Profile } from '../../app/profile.ts';
@@ -7,6 +8,7 @@ import { pickTip } from '../../content/advisor.ts';
 import { isleFor } from '../../content/isles.ts';
 import { PAGES } from '../../content/pages.ts';
 import { type TutorialStep, type TutorialTrigger, tutorialSteps } from '../../content/tutorial.ts';
+import { runShare } from '../../core/scorer/measures.ts';
 import type { Requirement, RunSummary } from '../../core/types.ts';
 import { keyName } from '../book/analysis.ts';
 import { findings } from '../book/findings.ts';
@@ -15,7 +17,7 @@ import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
 import { Meter } from '../components/Meter.tsx';
 import { MoreBelow } from '../components/MoreBelow.tsx';
-import { setOut, waitsForRest } from '../components/play.ts';
+import { offeredIsle, setOut, waitsForRest } from '../components/play.ts';
 import { Stars } from '../components/Stars.tsx';
 import { useCountUp } from '../components/useCountUp.ts';
 import { useQuietScene } from '../components/useScene.ts';
@@ -111,6 +113,8 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const weave = useCountUp(result.weave, still);
   const best = useCountUp(result.bestLine, still);
   const clean = useCountUp(Math.round(summary.clean * 100), still);
+  // With help showing for most letters, a share right first time would mislead.
+  const { enough } = runShare(summary.lines, PHASE.stars.judged);
 
   useEffect(() => {
     const ids = [card?.id, tip?.id].filter((id): id is string => Boolean(id));
@@ -149,7 +153,11 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
         <ul class="tally">
           <li>
             <span class="muted">Right first time</span>
-            <strong>{clean}%</strong>
+            {enough ? (
+              <strong>{clean}%</strong>
+            ) : (
+              <span class="small">Not enough typed without help to tell</span>
+            )}
           </li>
           <li>
             <span class="muted">Weave</span>
@@ -254,7 +262,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
             class="btn btn-primary"
             data-nav
             data-nav-first
-            onClick={() => setOut(p.learner, p.learner.level)}
+            onClick={() => setOut(p.learner, offeredIsle(p.learner))}
           >
             Next crossing
           </button>

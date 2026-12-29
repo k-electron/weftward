@@ -5,7 +5,7 @@ import type { Profile } from '../../app/profile.ts';
 import { audio, go, profile, stage, updateProfile } from '../../app/store.ts';
 import { pickTip } from '../../content/advisor.ts';
 import { ISLES, type Isle, isleFor } from '../../content/isles.ts';
-import { isleToRaise, startRun } from '../../core/index.ts';
+import { startRun } from '../../core/index.ts';
 import type { LearnerRecord, StarGate } from '../../core/types.ts';
 import { phaseProgress } from '../book/analysis.ts';
 import { PHASE } from '../book/phase.ts';
@@ -13,7 +13,7 @@ import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
 import { Meter } from '../components/Meter.tsx';
 import { MothMark } from '../components/MothMark.tsx';
-import { gateFor, setOut, waitsForRest } from '../components/play.ts';
+import { gateFor, offeredIsle, setOut, waitsForRest } from '../components/play.ts';
 import { Stars } from '../components/Stars.tsx';
 import { useHomeScene } from '../components/useScene.ts';
 import { useScreenFocus } from '../components/useScreenFocus.ts';
@@ -39,13 +39,6 @@ function nextGate(record: LearnerRecord): StarGate | null {
   let have = 0;
   for (let level = 1; level <= at; level++) have += starsOn(record, level);
   return { level: at + 1, need: PHASE.levels[at]?.needsStars ?? 0, have };
-}
-
-/** The isle the big button points at when the screen opens. */
-function suggestion(record: LearnerRecord): number {
-  if (gateFor(record)) return isleToRaise(PHASE, record) ?? record.passed.at(-1) ?? record.level;
-  if (waitsForRest(record)) return record.passed.at(-1) ?? record.level;
-  return record.level;
 }
 
 /** What the guardian still holds on to, by name. */
@@ -101,7 +94,7 @@ function IsleCard({ p, isle }: { p: Profile; isle: Isle }) {
 
 export function Homerow() {
   const p = profile.value;
-  const [chosen, setChosen] = useState(() => (p ? suggestion(p.learner) : 1));
+  const [chosen, setChosen] = useState(() => (p ? offeredIsle(p.learner) : 1));
   const [said, setSaid] = useState('');
   const [seen, setSeen] = useState<number | null>(null);
   const [tip] = useState(() =>
@@ -137,7 +130,8 @@ export function Homerow() {
   const ahead = nextGate(record);
   const progress = progressWords(record);
   const total = ISLES.reduce((n, i) => n + starsOn(record, i.level), 0);
-  const playsOn = chosen === record.level && !gate && !resting && !record.phaseDone;
+  const playsOn =
+    chosen === record.level && !gate && !resting && !record.checkPassed && !record.phaseDone;
   const goLabel = playsOn
     ? `Set out to ${isle.name}`
     : gate

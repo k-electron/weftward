@@ -31,6 +31,8 @@ export interface Loom {
   readonly state: LoomState;
   lineStart(parts: LinePart[], text: string): void;
   press(reply: PressReply, expected: Key, hit: string): LoomPress;
+  /** A moved hand reached for this letter, so it earns nothing and breaks nothing. */
+  handMoved(index: number): void;
   lineEnd(score: LineScore): LoomPull;
   /** Extra share of moths the held charms call for. */
   swarm(): number;
@@ -59,6 +61,8 @@ export function createLoom(weakestKey: Key | null): Loom {
   const earned = new Set<number>();
   const missed = new Set<number>();
   const clean = new Set<number>();
+  /** Letters a moved hand was pressing for. They earn nothing and break nothing. */
+  const moved = new Set<number>();
   const done = new Set<number>();
   let helped = 0;
   let cleanGroups = 0;
@@ -117,7 +121,7 @@ export function createLoom(weakestKey: Key | null): Loom {
       slip = null;
     }
     // A letter taken back and typed again, or once missed, adds nothing.
-    if (!earned.has(index) && !missed.has(index)) {
+    if (!earned.has(index) && !missed.has(index) && !moved.has(index)) {
       earned.add(index);
       state.thread += 1;
       out.events.push({ type: 'stitch', key, index, thread: state.thread });
@@ -168,6 +172,7 @@ export function createLoom(weakestKey: Key | null): Loom {
       earned.clear();
       missed.clear();
       clean.clear();
+      moved.clear();
       done.clear();
       helped = 0;
       cleanGroups = 0;
@@ -176,17 +181,24 @@ export function createLoom(weakestKey: Key | null): Loom {
       slippedInGroup = false;
     },
 
+    handMoved(index) {
+      moved.add(index);
+    },
+
     press(reply, expected, hit) {
       const out: LoomPress = { events: [], needle: false, volley: false };
       if (reply.handMoved) out.events.push({ type: 'handMoved' });
       if (slip) slip.presses += 1;
       if (reply.live === 'right') {
         accept(reply.cursor - 1, expected, reply.cleanLetter, out);
-      } else if (reply.live === 'wrong') {
-        miss(reply.cursor);
-        out.events.push({ type: 'miss', index: reply.cursor, expected, hit });
       } else {
-        out.events.push({ type: 'lost', index: reply.cursor });
+        if (reply.handMoved) moved.add(reply.cursor);
+        // A real wrong key is still a miss on a letter the moved hand had already reached for.
+        else if (reply.live === 'wrong' || moved.has(reply.cursor)) miss(reply.cursor);
+        if (reply.live === 'lost') out.events.push({ type: 'lost', index: reply.cursor });
+        else if (!reply.handMoved) {
+          out.events.push({ type: 'miss', index: reply.cursor, expected, hit });
+        }
       }
       if (reply.steppedBackTo !== null) {
         miss(reply.steppedBackTo);

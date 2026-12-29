@@ -4,7 +4,7 @@
  */
 import type { Layer, Level, PassRules, Phase, Settings } from '../config/types.ts';
 import { generateLine } from '../generator/index.ts';
-import { applyLine, confusedPairs, keyState } from '../learner/record.ts';
+import { applyLine, keyState, weakerWays } from '../learner/record.ts';
 import { createLineScorer } from '../scorer/line.ts';
 import { isOffHome, runShare, wordsPerMinute } from '../scorer/measures.ts';
 import type {
@@ -105,7 +105,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
   const choice = chooseLevel(phase, opened, options);
   const { level, mode } = choice;
   const definition = phase.levels[level - 1] as Level;
-  const noMixups = definition.pass.pairs === 'own' && confusedPairs(opened).length === 0;
+  const noMixups = definition.pass.pairs === 'own' && weakerWays(opened).length === 0;
   const plan = planRun(definition, mode === 'level' ? opened.failedRuns : 0, noMixups);
   const volume = phase.levels.at(-1)?.pass;
   const pass: PassRules = choice.filling

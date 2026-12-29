@@ -11,6 +11,7 @@ import {
   missEndings,
   paceSeries,
   phaseProgress,
+  toldApart,
 } from './analysis.ts';
 import { SKILL_LEVEL } from './phase.ts';
 
@@ -92,6 +93,11 @@ describe('the Pattern Book sums', () => {
       { sitting: 1, clean: 8, judged: 10 },
       { sitting: 3, clean: 10, judged: 10 },
     ]);
+  });
+
+  it('has nothing to say about a crossing typed nearly all with help', () => {
+    expect(toldApart(run({ keys: { f: [0, 0, 40, 0] } }))).toBe(false);
+    expect(toldApart(run({ keys: { f: [30, 2, 8, 300] } }))).toBe(true);
   });
 
   it('marks where each sitting starts', () => {

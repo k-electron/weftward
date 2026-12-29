@@ -485,6 +485,7 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
       'may_leave_unfinished',
       'weights',
       'mixup_share',
+      'mixup_pairs',
       'behind',
       'sitting_gap_hours',
     ],
@@ -518,6 +519,7 @@ function phaseSettings(reader: Reader, value: unknown): PhaseSettings {
     mayLeaveUnfinished: leave.map(String),
     weights: numbers('weights', ['new', 'settling', 'behind', 'pairs']),
     mixupShare: reader.share(raw.mixup_share, 'phase', 'mixup_share'),
+    mixupPairs: reader.number(raw.mixup_pairs, 'phase', 'mixup_pairs', 1),
     behind: reader.number(raw.behind, 'phase', 'behind'),
     sittingGapHours: reader.number(raw.sitting_gap_hours, 'phase', 'sitting_gap_hours'),
   };

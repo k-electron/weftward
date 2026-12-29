@@ -100,7 +100,7 @@ export function orderLine(
     settings.pairs === 'none'
       ? []
       : settings.pairs === 'own'
-        ? confusedPairs(record)
+        ? confusedPairs(record).slice(0, phase.mixupPairs)
         : settings.pairs;
   const moves = { ...settings.moves };
   if (settings.feed) {

@@ -25,6 +25,8 @@ export const DEFAULT_BARS: Bars = { solid: 17, settling: 12, slipped: 11, of: 20
 /** Skills (moves, mix-ups, noticing) are judged on their last ten. */
 const SKILL_WINDOW = 10;
 const MIXUP_AFTER = 3;
+/** A mix-up is sorted once each way round is right this often in its last ten. */
+export const PAIR_RIGHT_NEEDED = 8;
 const NOTICED_WITHIN = 2;
 /** Clean times before a key's pace can be compared. */
 export const TIMES_NEEDED = 5;
@@ -186,11 +188,21 @@ export function weakerWays(record: LearnerRecord): { id: string; tries: Verdicts
   return [...ways.values()];
 }
 
-/** Undirected pairs the learner mixes up, e.g. ["sd", "kl"], the least steady first. */
+/**
+ * Undirected pairs still to be sorted, e.g. ["sd", "kl"], the most swapped first. A sorted pair
+ * leaves the list, and is back on it as soon as either way round stops holding.
+ */
 export function confusedPairs(record: LearnerRecord): string[] {
   const share = (tries: Verdicts) => (tries.length === 0 ? 0 : rightOf(tries) / tries.length);
+  const swapped = (id: string) => {
+    const [a, b] = id.split('/') as [Key, Key];
+    const hits = (asked: Key, hit: Key) =>
+      record.keys[asked]?.wrong.filter((w) => w === hit).length ?? 0;
+    return hits(a, b) + hits(b, a);
+  };
   return weakerWays(record)
-    .sort((a, b) => share(a.tries) - share(b.tries))
+    .filter((way) => rightOf(way.tries) < PAIR_RIGHT_NEEDED)
+    .sort((a, b) => swapped(b.id) - swapped(a.id) || share(a.tries) - share(b.tries))
     .map(({ id }) => {
       const [a, b] = id.split('/') as [Key, Key];
       return (KEYS[a]?.col ?? 0) <= (KEYS[b]?.col ?? 0) ? a + b : b + a;

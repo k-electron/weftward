@@ -19,6 +19,7 @@ import {
   percent,
   share,
   shareFloor,
+  toldApart,
 } from './analysis.ts';
 import { Figure, type Mark } from './Figure.tsx';
 import { SKILL_LEVEL } from './phase.ts';
@@ -413,7 +414,7 @@ function pointMarks(
 }
 
 export function CleanChart({ runs }: { runs: readonly RunLog[] }) {
-  const points = crossingSeries(runs);
+  const points = crossingSeries(runs.filter(toldApart));
   const floor = shareFloor(points.map((p) => p.clean));
   const { x, y: at } = lineFrame(points.length);
   const y = (v: number) => at((v - floor) / (1 - floor));

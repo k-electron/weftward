@@ -363,7 +363,8 @@ export function startSession(practiceLevel?: number): Session {
     const mark = (i: number) => {
       marks = new Set(marks).add(i);
     };
-    if (reply.live === 'wrong') mark(cursor);
+    // A moved hand is not a miss: no red, on the letter or as a flash.
+    if (reply.live === 'wrong' && !reply.handMoved) mark(cursor);
     if (reply.steppedBackTo !== null) mark(reply.steppedBackTo);
 
     let message = reply.live === 'right' ? null : view.value.message;
@@ -380,7 +381,7 @@ export function startSession(practiceLevel?: number): Session {
     set({
       cursor: reply.cursor,
       missed: marks,
-      wrongs: reply.live === 'right' ? 0 : wrongs + 1,
+      wrongs: reply.live === 'right' ? 0 : reply.handMoved ? wrongs : wrongs + 1,
       message,
       thread: crossing.loom.thread,
       tension: crossing.loom.tension,
@@ -406,6 +407,7 @@ export function startSession(practiceLevel?: number): Session {
     if (key !== 'CapsLock') return;
     const reply = run.press({ key, t: performance.now() - shift, helped: false });
     if (!reply.handMoved) return;
+    crossing.handMoved(reply.cursor);
     emit([{ type: 'handMoved' }]);
     set({ message: HAND_MOVED, announce: HAND_MOVED });
   }

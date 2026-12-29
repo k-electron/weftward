@@ -68,6 +68,27 @@ describe('the loom', () => {
     expect(events).toContainEqual({ type: 'miss', index: 3, expected: 'a', hit: 'g' });
   });
 
+  it('treats a letter only a moved hand got wrong as neutral', () => {
+    const line = (caps: boolean, after: Parameters<typeof reply>[0][]) => {
+      const loom = createLoom(null);
+      loom.lineStart([{ text: 'fj', kind: 'any' }], 'fj');
+      if (caps) loom.handMoved(0);
+      const events = [...after, { cursor: 1 }, { cursor: 2, lineDone: true }].flatMap(
+        (more, i) => loom.press(reply(more), i < after.length + 1 ? 'f' : 'j', 'g').events,
+      );
+      return { loom, events: events.map((e) => e.type) };
+    };
+    const offHome = { live: 'wrong', cursor: 0, handMoved: true } as const;
+
+    for (const { loom, events } of [line(false, [offHome]), line(true, [])]) {
+      expect(loom.state).toMatchObject({ thread: 1, tension: 2 });
+      expect(events).not.toContain('miss');
+    }
+    // A real wrong key on the same letter is a miss all the same.
+    const both = line(false, [offHome, { live: 'lost', cursor: 0 }]);
+    expect(both.loom.state).toMatchObject({ thread: 1, tension: 1 });
+  });
+
   it('counts a helped letter and lets its group stay whole', () => {
     expect(weave([], () => 'helped').lines).toEqual(weave([]).lines);
   });

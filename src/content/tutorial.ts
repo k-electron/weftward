@@ -88,7 +88,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-stars',
     trigger: 'first-stars',
     title: 'Stars come back',
-    text: 'The moths took the stars too. An isle gives one for moving on, two for untying every knot, three for a very clean crossing as well. Your best counts.',
+    text: 'The moths took the stars too. An isle gives one for moving on, two for untying every knot, three for a very clean crossing typed mostly without help. Your best counts.',
   },
   {
     id: 'tut-gate',

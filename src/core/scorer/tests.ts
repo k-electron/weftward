@@ -8,6 +8,7 @@ import { ALL, KEYS } from '../layout.ts';
 import {
   ALL_MOVES,
   type Bars,
+  PAIR_RIGHT_NEEDED,
   practiceShare,
   rightOf,
   slowKeys,
@@ -33,7 +34,6 @@ export interface RequirementInput {
 }
 
 const MOVE_TRIES_NEEDED = 3;
-const PAIR_RIGHT_NEEDED = 8;
 const NOTICED_NEEDED = 8;
 const SKILL_WINDOW = 10;
 const NOTICING_WAIVED_AT = 0.95;
@@ -119,7 +119,7 @@ function even({ pass, record }: RequirementInput): Requirement[] {
   const untimed = ALL.filter((key) => (record.keys[key]?.times.length ?? 0) < TIMES_NEEDED);
   const slow = slowKeys(record, pass.even);
   const missing = ALL.filter((key) => untimed.includes(key) || slow.includes(key));
-  const label = 'No key is much slower than the rest';
+  const label = 'Every key comes about as easily as the rest';
   return [tally('even', label, ALL, missing, (key) => untimed.includes(key))];
 }
 
@@ -224,7 +224,7 @@ function kept({ pass, record, bars }: RequirementInput): Requirement[] {
   if (pass.kept !== 'all') return [];
   const missing = ALL.filter((key) => !record.keys[key]?.kept);
   const waiting = (key: Key) => (record.keys[key]?.sittingFirst.length ?? 0) < bars.of;
-  return [tally('kept', 'Every key held up on a later day', ALL, missing, waiting)];
+  return [tally('kept', 'Every key held up in a later sitting', ALL, missing, waiting)];
 }
 
 function total({ pass, record, totalTarget }: RequirementInput): Requirement[] {
@@ -243,7 +243,7 @@ function total({ pass, record, totalTarget }: RequirementInput): Requirement[] {
 function sessions({ pass, record }: RequirementInput): Requirement[] {
   if (pass.sessions === undefined) return [];
   const done = Math.min(record.sitting, pass.sessions);
-  const label = `Practised on ${pass.sessions} separate visits`;
+  const label = `Practised in ${pass.sessions} separate sittings`;
   return [make('sessions', label, done, pass.sessions)];
 }
 

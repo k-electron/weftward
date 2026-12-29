@@ -9,6 +9,7 @@ phase:
   may_leave_unfinished: [noticed] # decided: carries into Phase 2
   weights: { new: 2, settling: 1.5, behind: 1.5, pairs: 1 }
   mixup_share: 0.7 # of a mix-up line's presses, at least this share goes to the confused keys
+  mixup_pairs: 3 # the worst mix-ups still to sort, worked on together
   behind: 0.85
   sitting_gap_hours: 4
 

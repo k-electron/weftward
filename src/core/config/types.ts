@@ -131,6 +131,8 @@ export interface PhaseSettings {
   weights: { new: number; settling: number; behind: number; pairs: number };
   /** In a mix-up line, the share of the presses that go to the confused keys, at least. */
   mixupShare: number;
+  /** How many of the learner's mix-ups are worked on at once. */
+  mixupPairs: number;
   /** A key is behind when its clean presses are under this share of the average. */
   behind: number;
   sittingGapHours: number;

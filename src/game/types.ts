@@ -138,6 +138,8 @@ export interface Crossing {
   readonly dust: number;
   lineStart(parts: LinePart[], text: string): GameEvent[];
   press(reply: PressReply, expected: Key, hit: string): GameEvent[];
+  /** Caps Lock went down while this letter waited. It is not a press, so no beat passes. */
+  handMoved(index: number): void;
   lineEnd(score: LineScore, before: Requirement[], after: Requirement[]): GameEvent[];
   /** Three charms to choose from, or null when no draft is due. */
   draft(): Charm[] | null;

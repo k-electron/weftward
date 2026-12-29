@@ -2,7 +2,7 @@
 import type { RunLog } from '../../app/profile.ts';
 import { ALL, HOME, KEYS, LEFT, RIGHT } from '../../core/layout.ts';
 import type { Key, KeyRecord, LearnerRecord } from '../../core/types.ts';
-import { BARS, SKILL_LEVEL } from './phase.ts';
+import { BARS, PHASE, SKILL_LEVEL } from './phase.ts';
 
 export { BARS };
 
@@ -168,6 +168,17 @@ export interface CrossingPoint {
   presses: number;
   wpm: number;
   newSitting: boolean;
+}
+
+/** Enough of the run was typed without help for its share right to mean something. */
+export function toldApart(run: RunLog): boolean {
+  let judged = 0;
+  let typed = 0;
+  for (const [clean, missed, helped] of Object.values(run.keys)) {
+    judged += clean + missed;
+    typed += clean + missed + helped;
+  }
+  return judged >= PHASE.stars.judged * typed - 1e-9;
 }
 
 export function crossingSeries(runs: readonly RunLog[], most = 60): CrossingPoint[] {

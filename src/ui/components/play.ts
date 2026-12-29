@@ -1,7 +1,7 @@
 /** Where a crossing can go from here: star gates and the isle that waits for a rest. */
 import { clock } from '../../app/clock.ts';
 import { audio, go } from '../../app/store.ts';
-import { isleToRaise, waitsForRest as restNeeded, starGate } from '../../core/index.ts';
+import { waitsForRest as restNeeded, starGate, startRun } from '../../core/index.ts';
 import type { LearnerRecord, StarGate } from '../../core/types.ts';
 import { PHASE } from '../book/phase.ts';
 
@@ -11,18 +11,19 @@ export const waitsForRest = (record: LearnerRecord, now = clock.now()): boolean 
 
 export const gateFor = (record: LearnerRecord): StarGate | null => starGate(PHASE, record);
 
-/** Whether playing the current level for real is possible right now. */
-const canAdvance = (record: LearnerRecord): boolean =>
-  !record.phaseDone && !gateFor(record) && !waitsForRest(record);
+/** The isle the engine would play next: the learner's own, or another while that one has to wait. */
+export const offeredIsle = (record: LearnerRecord, now = clock.now()): number =>
+  startRun(PHASE, { record, now, seed: 1 }).level;
 
 /**
- * Sets out. The current level counts; any other isle picked is practice. While a star gate is shut
- * the offered isle is the engine's to choose, so the try counts and the offer can move on.
+ * Sets out. The offered isle is left to the engine, so it counts for what the engine chose it for
+ * (at a shut gate, the offer can then move on). Any other isle is practice picked by hand.
  */
 export function setOut(record: LearnerRecord, level: number): void {
   audio.value?.ui('choose');
-  const planned = gateFor(record)
-    ? level === isleToRaise(PHASE, record)
-    : level === record.level && canAdvance(record);
-  go(planned ? { name: 'crossing' } : { name: 'crossing', practiceLevel: level });
+  go(
+    level === offeredIsle(record)
+      ? { name: 'crossing' }
+      : { name: 'crossing', practiceLevel: level },
+  );
 }

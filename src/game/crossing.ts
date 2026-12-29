@@ -107,6 +107,10 @@ export function createCrossing(opts: CrossingOptions): Crossing {
       return out.events;
     },
 
+    handMoved(index) {
+      loom.handMoved(index);
+    },
+
     lineEnd(score, before, after) {
       const out = loom.lineEnd(score);
       const events = out.events;

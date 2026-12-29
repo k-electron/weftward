@@ -90,6 +90,19 @@ describe('the crossing screen', () => {
     expect(view.value.missed.size).toBe(0);
   });
 
+  it('shows no red and pays no Thread for a letter only a moved hand got wrong', () => {
+    const { view } = open();
+    home();
+    const [first, second] = view.value.text;
+    press('KeyG');
+    expect(view.value).toMatchObject({ cursor: 0, wrongs: 0 });
+    expect(view.value.missed.size).toBe(0);
+    press(codeOf(first as string));
+    press('CapsLock');
+    press(codeOf(second as string));
+    expect(view.value).toMatchObject({ cursor: 2, thread: 0 });
+  });
+
   it('deals a cold line to someone who left it open past a break, and dates their presses', () => {
     const { view } = open();
     const shown = view.value.text;

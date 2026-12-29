@@ -96,6 +96,16 @@ describe('skills', () => {
     expect(confusedPairs(record)).toEqual(['sd']);
   });
 
+  it('lets a mix-up go once it is right 8 of the last 10 both ways, and takes it back', () => {
+    let record = line(times(fresh(), 2, 's', 'ds'), 's', 'ds');
+    record = times(record, 7, 'sd');
+    expect(confusedPairs(record)).toEqual(['sd']);
+    record = times(record, 2, 'sd');
+    expect(confusedPairs(record)).toEqual([]);
+    record = times(record, 3, 's', 'ds');
+    expect(confusedPairs(record)).toEqual(['sd']);
+  });
+
   it('records whether each miss was caught within two presses', () => {
     let record = line(fresh(), 'fj dk', 'fdj dk');
     record = line(record, 'dfd jk fds lkj', 'dfd k fdsjk fds lkj');

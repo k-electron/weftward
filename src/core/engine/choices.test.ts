@@ -120,6 +120,20 @@ it('gives a lone weak key company under the same hand', () => {
   }
 });
 
+it('works on the three worst mix-ups at a time', () => {
+  const pairs = ['s/d', 'k/l', 'f/j', 'a/s'];
+  const mixups = Object.fromEntries(pairs.map((id) => [id, [false]]));
+  const record = learner(7, { mixups });
+  // Every pair but A and S has turned up often lately.
+  for (const [asked, hit] of ['sd', 'kl', 'fj']) {
+    const state = record.keys[asked as string];
+    if (state) state.wrong = [...state.wrong, hit as string, hit as string, hit as string];
+  }
+  const plan = start(record).nextLine() as LinePlan;
+  expect(plan.text).not.toContain('as');
+  expect(plan.text).not.toContain('sa');
+});
+
 it.each([[['s/d']], [['s/d', 'k/l']], [['s/d', 'k/l', 'f/j']]])(
   'gives most of a mix-up line to the confused keys %j',
   (ids) => {
@@ -140,7 +154,8 @@ it.each([[['s/d']], [['s/d', 'k/l']], [['s/d', 'k/l', 'f/j']]])(
           presses++;
           if (keys.includes(key)) confused++;
         }
-        type(run, plan);
+        // Typed with help showing, so the pairs never count as sorted and stay under test.
+        type(run, plan, () => true);
       }
     }
     expect(met / lines).toBeGreaterThanOrEqual(0.9);

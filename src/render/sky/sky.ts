@@ -195,11 +195,15 @@ export function createSky(renderer: Renderer): Sky {
     node,
     u,
     resize(w, h) {
+      const { resolution } = renderer;
+      const same = texture?.source.resolution === resolution && u.uRes[0] === w && u.uRes[1] === h;
       u.uRes[0] = w;
       u.uRes[1] = h;
-      const resolution = renderer.resolution;
+      stale = true;
       // A whole number of device pixels, so the copy to the screen stays sharp.
       margin = Math.ceil(MARGIN * resolution) / resolution;
+      node.position.set(-margin, -margin);
+      if (same) return;
       const old = texture;
       texture = RenderTexture.create({
         width: w + margin * 2,
@@ -209,8 +213,6 @@ export function createSky(renderer: Renderer): Sky {
       });
       node.texture = texture;
       old?.destroy(true);
-      node.position.set(-margin, -margin);
-      stale = true;
     },
     reset() {
       u.uBand.fill(0);
