@@ -1,0 +1,213 @@
+/** What we remember about one learner, and the only ways it changes. Every update returns a copy. */
+import { ALL, KEYS, LEFT, RIGHT } from '../layout.ts';
+import { isMixable } from '../scorer/measures.ts';
+import type {
+  Key,
+  KeyRecord,
+  KeyState,
+  LearnerRecord,
+  LetterVerdict,
+  LineScore,
+  PairId,
+  Verdicts,
+} from '../types.ts';
+
+/** Of the last `of` presses: `solid` right makes a key solid, `slipped` right means it slipped. */
+export interface Bars {
+  solid: number;
+  settling: number;
+  slipped: number;
+  of: number;
+}
+
+export const DEFAULT_BARS: Bars = { solid: 17, settling: 12, slipped: 11, of: 20 };
+
+/** Skills (moves, mix-ups, noticing) are judged on their last ten. */
+const SKILL_WINDOW = 10;
+const MIXUP_AFTER = 3;
+const NOTICED_WITHIN = 2;
+/** Clean times before a key's pace can be compared. */
+export const TIMES_NEEDED = 5;
+
+/** The 24 moves from one finger to another on the same hand. */
+export const ALL_MOVES: readonly PairId[] = [LEFT, RIGHT].flatMap((hand) =>
+  hand.flatMap((from) => hand.filter((to) => to !== from).map((to) => `${from}>${to}`)),
+);
+
+export function newRecord(): LearnerRecord {
+  return {
+    keys: Object.fromEntries(ALL.map((key) => [key, newKey()])),
+    moves: {},
+    mixups: {},
+    noticed: [],
+    sitting: 0,
+    runsThisSitting: 0,
+    lastPressAt: 0,
+    level: 1,
+    failedRuns: 0,
+    runsAtLevel: 0,
+    passed: [],
+    stars: {},
+    loose: [],
+    checkPassed: false,
+    phaseDone: false,
+  };
+}
+
+function newKey(): KeyRecord {
+  return {
+    last: [],
+    solid: false,
+    slipped: false,
+    kept: false,
+    solidSitting: null,
+    sittingFirst: [],
+    clean: 0,
+    judged: 0,
+    wrong: [],
+    times: [],
+  };
+}
+
+/** A sitting is new on the first visit, or after `gapMs` without a press. */
+export function openSitting(
+  record: LearnerRecord,
+  now: number,
+  gapMs: number,
+): { record: LearnerRecord; isNew: boolean } {
+  if (record.sitting > 0 && now - record.lastPressAt < gapMs) return { record, isNew: false };
+  const keys = Object.fromEntries(
+    Object.entries(record.keys).map(([key, k]) => [key, { ...k, sittingFirst: [] }]),
+  );
+  return {
+    record: { ...record, keys, sitting: record.sitting + 1, runsThisSitting: 0, lastPressAt: now },
+    isNew: true,
+  };
+}
+
+const push = <T>(list: readonly T[], item: T, cap: number): T[] => [...list, item].slice(-cap);
+
+export const rightOf = (verdicts: Verdicts): number => verdicts.filter(Boolean).length;
+
+function judge(k: KeyRecord, letter: LetterVerdict, sitting: number, bars: Bars): KeyRecord {
+  const right = letter.verdict === 'clean';
+  const next: KeyRecord = {
+    ...k,
+    last: push(k.last, right, bars.of),
+    wrong: push(k.wrong, right ? null : (letter.hit ?? null), bars.of),
+    times: right ? push(k.times, letter.ms, bars.of) : k.times,
+    sittingFirst: k.sittingFirst.length < bars.of ? [...k.sittingFirst, right] : k.sittingFirst,
+    clean: k.clean + (right ? 1 : 0),
+    judged: k.judged + 1,
+  };
+  const count = rightOf(next.last);
+  if (!next.solid && count >= bars.solid) {
+    next.solid = true;
+    next.slipped = false;
+    next.solidSitting = sitting;
+  } else if (next.solid && count <= bars.slipped) {
+    next.solid = false;
+    next.slipped = true;
+    next.kept = false;
+    next.solidSitting = null;
+  }
+  if (next.solidSitting !== null && sitting > next.solidSitting) {
+    next.kept ||= rightOf(next.sittingFirst) >= bars.solid;
+  }
+  return next;
+}
+
+export function applyLine(
+  record: LearnerRecord,
+  score: LineScore,
+  text: string,
+  bars: Bars,
+): LearnerRecord {
+  const keys = { ...record.keys };
+  const moves = { ...record.moves };
+  const mixups = { ...record.mixups };
+  let noticed = record.noticed;
+  const near = (index: number, key: Key) => text[index - 1] === key || text[index + 1] === key;
+
+  for (const letter of score.letters) {
+    if (letter.verdict === 'helped') continue;
+    const { index, key } = letter;
+    const right = letter.verdict === 'clean';
+    const updated = judge(keys[key] ?? newKey(), letter, record.sitting, bars);
+    keys[key] = updated;
+
+    const from = text[index - 1];
+    if (from && from !== key && isMixable(from) && isMixable(key)) {
+      const id = `${from}>${key}`;
+      moves[id] = push(moves[id] ?? [], right, SKILL_WINDOW);
+    }
+
+    const { hit } = letter;
+    if (hit && isMixable(key) && isMixable(hit)) {
+      if (updated.wrong.filter((w) => w === hit).length >= MIXUP_AFTER) {
+        mixups[`${key}/${hit}`] ??= [];
+      }
+    }
+    for (const [id, tries] of Object.entries(mixups)) {
+      const [asked, other] = id.split('/') as [Key, Key];
+      // The other key typed right beside the asked one is a try at telling them apart too.
+      if (key === asked || (key === other && near(index, asked))) {
+        mixups[id] = push(tries, right, SKILL_WINDOW);
+      }
+    }
+
+    if (!right) noticed = push(noticed, letter.pressesLost <= NOTICED_WITHIN, SKILL_WINDOW);
+  }
+  return { ...record, keys, moves, mixups, noticed };
+}
+
+export function keyState(rec: KeyRecord | undefined, bars: Bars = DEFAULT_BARS): KeyState {
+  if (rec?.solid) return 'solid';
+  return rec && rightOf(rec.last) >= bars.settling ? 'settling' : 'new';
+}
+
+/** Undirected pairs the learner mixes up, e.g. ["sd", "kl"], the least steady first. */
+export function confusedPairs(record: LearnerRecord): string[] {
+  const share = (tries: Verdicts) => (tries.length === 0 ? 0 : rightOf(tries) / tries.length);
+  const pairs = Object.entries(record.mixups)
+    .sort(([, a], [, b]) => share(a) - share(b))
+    .map(([id]) => {
+      const [a, b] = id.split('/') as [Key, Key];
+      return (KEYS[a]?.col ?? 0) <= (KEYS[b]?.col ?? 0) ? a + b : b + a;
+    });
+  return [...new Set(pairs)];
+}
+
+/** Letter keys that have been typed and are not solid, weakest first. Never space. */
+export function weakKeys(record: LearnerRecord): Key[] {
+  const share = (k: KeyRecord) => (k.last.length === 0 ? 0 : rightOf(k.last) / k.last.length);
+  return Object.entries(record.keys)
+    .filter(([key, k]) => key !== ' ' && k.judged > 0 && !k.solid)
+    .sort(([, a], [, b]) => share(a) - share(b))
+    .map(([key]) => key);
+}
+
+const median = (values: readonly number[]): number => {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  const high = sorted[mid] ?? 0;
+  return sorted.length % 2 ? high : ((sorted[mid - 1] ?? high) + high) / 2;
+};
+
+/** Keys that take over `factor` times as long as this learner's usual key, slowest first. */
+export function slowKeys(record: LearnerRecord, factor: number): Key[] {
+  const timed = Object.entries(record.keys)
+    .filter(([, k]) => k.times.length >= TIMES_NEEDED)
+    .map(([key, k]) => ({ key, ms: median(k.times) }));
+  const usual = median(timed.map((t) => t.ms));
+  return timed
+    .filter((t) => t.ms > factor * usual)
+    .sort((a, b) => b.ms - a.ms)
+    .map((t) => t.key);
+}
+
+/** 0..1 of the practice total. Each key fills only its own share. */
+export function practiceShare(record: LearnerRecord, target = 300): number {
+  const filled = ALL.reduce((sum, key) => sum + Math.min(record.keys[key]?.clean ?? 0, target), 0);
+  return filled / (target * ALL.length);
+}
