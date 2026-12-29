@@ -16,7 +16,7 @@ A browser game that teaches touch typing. Read `docs/DESIGN.md` first. Its three
 ## Easy to get wrong
 
 - Levels are data: `src/core/config/phase1.yaml`. No code may name a level number. After editing it run `pnpm levels:check` and `pnpm levels:simulate`.
-- The curriculum comes from the owner's four private artifacts. Never copy their text into this public repo:
+- The curriculum comes from the owner's four private artifacts. Never copy their text into this public repo. The level file is the one exception, and the owner is happy for it to be public:
   [research](https://claude.ai/artifact/76BRrWg7z5Du9FufBeiHm9), [Phase 1](https://claude.ai/artifact/V6dJjYNYXfsG9THjU7NGm8), [scoring](https://claude.ai/artifact/FeP6KGewPHHV929vq1BSAG), [level system](https://claude.ai/artifact/76wokxQLGHmpTSkFnGybMk).
 - Use the official `@pixi/3d`, not the abandoned `pixi3d`.
 - Keys are matched by position (`event.code`), not by character.
