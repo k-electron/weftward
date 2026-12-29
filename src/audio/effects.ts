@@ -1,0 +1,317 @@
+/**
+ * What each moment sounds like. The world is a wooden boat in a woven sky: knocks, strings, felt,
+ * small bells, breath and wings.
+ */
+import type { CharmId } from '../game/types.ts';
+import type { UiSound } from './api.ts';
+import { type Harmony, keyNote, midiToHz, pullTier, scaleNote, strandIndex } from './scale.ts';
+import type { Synth } from './synth.ts';
+
+export interface Kit {
+  synth: Synth;
+  dest: AudioNode;
+  harmony: Harmony;
+}
+
+const around = (spread: number): number => (Math.random() * 2 - 1) * spread;
+
+/** A clean letter. Tension makes it brighter and adds overtones, so a clean line builds. */
+export function stitch({ synth, dest, harmony }: Kit, at: number, key: string, tension: number) {
+  if (key === ' ') {
+    drum(synth, dest, at, midiToHz(36 + harmony.root));
+    return;
+  }
+  const lift = Math.min(Math.max(tension - 1, 0), 8);
+  const midi = keyNote(harmony, key);
+  const pan = (strandIndex(key) - 3.5) * 0.1;
+  synth.pluck({
+    dest,
+    at,
+    midi,
+    pan,
+    cents: around(6),
+    cutoff: (1700 + lift * 600) * (1 + around(0.1)),
+    gain: 0.3 * (1 + around(0.12)),
+    decay: 0.9,
+    priority: 2,
+  });
+  if (lift >= 2) {
+    const hz = midiToHz(midi) * 2;
+    synth.tone({ dest, at, pan, hz, gain: Math.min(0.009 * lift, 0.045), decay: 0.3 });
+  }
+  if (lift >= 5) {
+    const hz = midiToHz(midi) * 3;
+    synth.tone({ dest, at, pan, hz, gain: 0.012, decay: 0.2 });
+  }
+}
+
+/** Thumb drum for space. The upper partial keeps it audible on small speakers. */
+function drum(synth: Synth, dest: AudioNode, at: number, hz: number) {
+  const tune = 1 + around(0.015);
+  synth.tone({ dest, at, hz: hz * 1.7 * tune, to: hz, gain: 0.17, decay: 0.2, priority: 2 });
+  synth.tone({ dest, at, hz: hz * 3 * tune, gain: 0.05, decay: 0.09, type: 'triangle' });
+  synth.noise({ dest, at, gain: 0.06, decay: 0.03, filter: { type: 'lowpass', hz: 700 } });
+}
+
+export function cleanGroup({ synth, dest, harmony }: Kit, at: number) {
+  [0, 2, 4].forEach((degree, i) => {
+    synth.pluck({
+      dest,
+      at: at + 0.06 + i * 0.028,
+      midi: scaleNote(harmony, degree, 69),
+      cutoff: 3200,
+      gain: 0.07,
+      decay: 0.7,
+    });
+  });
+}
+
+/** Soft felt. Short, low and without any pitch that could sound like "wrong". */
+export function miss({ synth, dest }: Kit, at: number) {
+  synth.noise({
+    dest,
+    at,
+    attack: 0.008,
+    gain: 0.2,
+    decay: 0.09,
+    filter: { type: 'lowpass', hz: 420 },
+    priority: 2,
+  });
+  synth.tone({ dest, at, attack: 0.008, hz: 170, to: 105, gain: 0.12, decay: 0.1, priority: 2 });
+}
+
+export function recovered({ synth, dest, harmony }: Kit, at: number) {
+  [3, 5].forEach((degree, i) => {
+    const midi = scaleNote(harmony, degree, 64);
+    synth.pluck({ dest, at: at + 0.05 + i * 0.075, midi, cutoff: 3000, gain: 0.1, decay: 0.6 });
+  });
+}
+
+/** A wooden bead, then the interval that belongs to this charm. */
+export function charm({ synth, dest, harmony }: Kit, at: number, id: CharmId) {
+  let hash = 0;
+  for (const c of id) hash = (hash * 31 + (c.codePointAt(0) ?? 0)) % 1009;
+  const low = hash % 4;
+  const high = low + 2 + (hash % 3);
+  bead(synth, dest, at, 1150);
+  [low, high].forEach((degree, i) => {
+    const midi = scaleNote(harmony, degree, 69);
+    synth.pluck({ dest, at: at + 0.03 + i * 0.06, midi, cutoff: 3600, gain: 0.08, decay: 0.5 });
+  });
+}
+
+function bead(synth: Synth, dest: AudioNode, at: number, hz: number) {
+  synth.tone({ dest, at, hz, to: hz * 0.82, gain: 0.08, decay: 0.045 });
+  synth.noise({ dest, at, gain: 0.1, decay: 0.022, filter: { type: 'bandpass', hz: 2400, q: 3 } });
+}
+
+/** A knock on the hull. */
+function knock(synth: Synth, dest: AudioNode, at: number, hz: number, gain: number) {
+  synth.tone({ dest, at, hz: hz * 1.15, to: hz, gain, decay: 0.09, priority: 2 });
+  synth.tone({ dest, at, hz: hz * 2.57, gain: gain * 0.3, decay: 0.045 });
+  synth.noise({
+    dest,
+    at,
+    gain: gain * 0.5,
+    decay: 0.025,
+    filter: { type: 'bandpass', hz: hz * 5, q: 1.5 },
+  });
+}
+
+/** A small struck bell: a fundamental and two uneven partials. */
+function bell(
+  synth: Synth,
+  dest: AudioNode,
+  at: number,
+  hz: number,
+  gain: number,
+  decay: number,
+  pan = 0,
+) {
+  synth.tone({ dest, at, hz, gain, decay, pan });
+  synth.tone({ dest, at, hz: hz * 2.76, gain: gain * 0.32, decay: decay * 0.45, pan });
+  synth.tone({ dest, at, hz: hz * 5.4, gain: gain * 0.1, decay: decay * 0.2, pan });
+}
+
+/** Threads drawn through, the comb beaten home, then a chord as big as the weave. */
+export function pull({ synth, dest, harmony }: Kit, at: number, weave: number) {
+  synth.noise({
+    dest,
+    at,
+    attack: 0.3,
+    gain: 0.13,
+    decay: 0.22,
+    filter: { type: 'bandpass', hz: 320, to: 2600, q: 1.4 },
+    priority: 3,
+  });
+  const beat = at + 0.42;
+  synth.tone({ dest, at: beat, hz: 190, to: 92, gain: 0.25, decay: 0.2, priority: 3 });
+  knock(synth, dest, beat, 310, 0.13);
+
+  const tier = pullTier(weave);
+  const degrees = { 1: [0, 2, 3], 2: [0, 2, 3, 5], 3: [0, 2, 3, 5, 7, 9] }[tier];
+  degrees.forEach((degree, i) => {
+    synth.pluck({
+      dest,
+      at: beat + 0.04 + i * 0.045,
+      midi: scaleNote(harmony, degree, 57),
+      pan: around(0.3),
+      cutoff: 1800 + tier * 700,
+      gain: 0.12,
+      decay: 1.2,
+      priority: 3,
+    });
+  });
+  if (tier >= 2) {
+    const midi = 36 + harmony.root;
+    synth.pad({
+      dest,
+      at: beat,
+      midis: [midi + 12, midi + 19],
+      cutoff: 600,
+      attack: 0.08,
+      gain: 0.05,
+      decay: 1.3,
+      priority: 3,
+    });
+  }
+  if (tier === 3) {
+    [5, 7, 9].forEach((degree, i) => {
+      const hz = midiToHz(scaleNote(harmony, degree, 74));
+      bell(synth, dest, beat + 0.3 + i * 0.11, hz, 0.035, 1.4, (i - 1) * 0.4);
+    });
+  }
+}
+
+/** Dust shaken loose. A crowd of moths makes one shimmer, not thirty chimes. */
+export function felled({ synth, dest, harmony }: Kit, at: number, count: number) {
+  const chimes = Math.min(count, 6);
+  for (let i = 0; i < chimes; i++) {
+    const degree = (i * 3 + Math.floor(Math.random() * 3)) % 8;
+    const hz = midiToHz(scaleNote(harmony, degree, 81));
+    bell(synth, dest, at + i * 0.065 + around(0.012), hz, 0.035, 0.55, around(0.6));
+  }
+  if (count > chimes) {
+    synth.noise({
+      dest,
+      at,
+      attack: 0.12,
+      gain: 0.025,
+      decay: 0.55,
+      filter: { type: 'bandpass', hz: 6200, q: 1.2 },
+    });
+  }
+  if (count > 0) flutter(synth, dest, at, 0.05, around(0.5));
+}
+
+/** Moth wings: quick soft puffs of air. */
+export function flutter(synth: Synth, dest: AudioNode, at: number, gain: number, pan: number) {
+  for (let i = 0; i < 6; i++) {
+    synth.noise({
+      dest,
+      at: at + i * 0.052 + around(0.006),
+      attack: 0.012,
+      gain: gain * (1 - i * 0.13),
+      decay: 0.03,
+      pan,
+      filter: { type: 'bandpass', hz: 950, q: 0.9 },
+      priority: 0,
+    });
+  }
+}
+
+/** A thread snaps and a bell answers. */
+export function knot({ synth, dest, harmony }: Kit, at: number) {
+  synth.noise({ dest, at, gain: 0.11, decay: 0.03, filter: { type: 'highpass', hz: 2600 } });
+  synth.tone({ dest, at, hz: 950, to: 210, type: 'triangle', gain: 0.1, decay: 0.08 });
+  bell(synth, dest, at + 0.1, midiToHz(scaleNote(harmony, 5, 69)), 0.09, 1.6);
+}
+
+/** A short cadence while the guardian beats its way off and away. */
+export function guardianLeaves({ synth, dest, harmony }: Kit, at: number) {
+  const low = 36 + harmony.root;
+  const chords = [harmony.chords[1], harmony.chords[3], harmony.chords[0]];
+  chords.forEach((chord, i) => {
+    synth.pad({
+      dest,
+      at: at + i * 0.85,
+      midis: (chord ?? []).map((step) => low + 12 + step),
+      cutoff: 1100,
+      attack: 0.25,
+      hold: i === 2 ? 0.8 : 0.3,
+      gain: 0.04,
+      decay: i === 2 ? 2.2 : 0.7,
+      priority: 3,
+    });
+  });
+  [2, 3, 5, 4, 6, 5].forEach((degree, i) => {
+    synth.pluck({
+      dest,
+      at: at + i * 0.34,
+      midi: scaleNote(harmony, degree, 62),
+      cutoff: 3000,
+      gain: 0.11,
+      decay: i === 5 ? 1.2 : 0.8,
+      priority: 3,
+    });
+  });
+  bell(synth, dest, at + 2.1, midiToHz(scaleNote(harmony, 0, 81)), 0.06, 2);
+  // Great wings, slower and further off with each beat.
+  let beat = at + 0.3;
+  for (let i = 0; i < 7; i++) {
+    synth.noise({
+      dest,
+      at: beat,
+      attack: 0.09,
+      gain: 0.14 * (1 - i / 8),
+      decay: 0.16,
+      pan: i * 0.11,
+      filter: { type: 'lowpass', hz: 760 - i * 70 },
+      priority: 2,
+    });
+    beat += 0.32 + i * 0.035;
+  }
+}
+
+export function uiSound({ synth, dest, harmony }: Kit, at: number, sound: UiSound) {
+  const string = (degree: number, after: number, gain: number) =>
+    synth.pluck({
+      dest,
+      at: at + after,
+      midi: scaleNote(harmony, degree, 64),
+      cutoff: 2800,
+      gain,
+      decay: 0.45,
+    });
+  switch (sound) {
+    case 'move':
+      bead(synth, dest, at, 760 * (1 + around(0.04)));
+      break;
+    case 'choose':
+      knock(synth, dest, at, 330, 0.13);
+      string(5, 0.015, 0.09);
+      break;
+    case 'back':
+      knock(synth, dest, at, 235, 0.11);
+      string(2, 0.02, 0.06);
+      break;
+    case 'buy':
+      for (let i = 0; i < 3; i++) bead(synth, dest, at + i * 0.055, 900 + i * 190);
+      bell(synth, dest, at + 0.17, midiToHz(scaleNote(harmony, 5, 76)), 0.07, 1);
+      break;
+    case 'deny':
+      knock(synth, dest, at, 165, 0.09);
+      knock(synth, dest, at + 0.11, 150, 0.07);
+      break;
+    case 'page':
+      synth.noise({
+        dest,
+        at,
+        attack: 0.07,
+        gain: 0.09,
+        decay: 0.15,
+        filter: { type: 'bandpass', hz: 800, to: 3200, q: 0.8 },
+      });
+      break;
+  }
+}
