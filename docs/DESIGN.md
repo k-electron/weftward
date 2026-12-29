@@ -29,7 +29,7 @@ Each isle can win back up to three stars, from typing alone. Your best counts, a
 - **Two:** every knot undone.
 - **Three:** every knot undone, and one crossing there was very clean (`fine` in the level file).
 
-Isle 5 and isle 10 open at a star **total** from the isles below. You choose where the stars come from, so a strong isle makes up for one that was only just enough. Stars can't stand in for the key checks at 5 and 10: every key still has to be solid there. Without that, a weak key hides behind strong ones.
+Isle 5 (7 of 12) and isle 10 (16 of 27) open at a star **total** from the isles below. You choose where the stars come from, so a strong isle makes up for one that was only just enough. Stars can't stand in for the key checks at 5 and 10: every key still has to be solid there. Without that, a weak key hides behind strong ones.
 
 Later phases go up to the Top Row, down to the Undertow, and out to capitals, numbers and code. Keep keys, rows and isles as data.
 

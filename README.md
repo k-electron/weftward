@@ -2,9 +2,9 @@
 
 **Type the torn sky back together.** A browser game that teaches touch typing, for anyone with a real keyboard.
 
-The sky is cloth, woven with words. Moths ate the names first, then the sky. You crew the *Weftward*, a loom-shuttle the size of a boat, and every line you type lays a thread.
+The sky is cloth, woven with words. Moths ate the names first, then the sky. You crew the _Weftward_, a loom-shuttle the size of a boat, and every line you type lays a thread.
 
-Phase 1 covers the home row: `A S D F J K L ;` and space, across ten isles. *It is being built right now.*
+Phase 1 covers the home row: `A S D F J K L ;` and space, across ten isles. _It is being built right now._
 
 ## What makes it different
 

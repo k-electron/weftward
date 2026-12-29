@@ -238,7 +238,12 @@ class Reader {
   private help(value: unknown, where: string): HelpLayer {
     if (value === 'off' || value === false) return { on: false };
     const raw = this.map(value, where, 'help');
-    this.only(raw, ['new', 'settling', 'solid', 'first', 'leave', 'swapped'], where, 'help setting');
+    this.only(
+      raw,
+      ['new', 'settling', 'solid', 'first', 'leave', 'swapped'],
+      where,
+      'help setting',
+    );
     const out: HelpLayer = { on: true };
     for (const state of ['new', 'settling', 'solid'] as const) {
       if (state in raw) out[state] = this.helpRule(raw[state], `${where}, help for ${state} keys`);
@@ -464,9 +469,7 @@ function level(reader: Reader, defaults: Block, value: unknown, number: number):
     },
     pass: { ...defaults.pass, ...own.pass },
     carryAfter:
-      raw.carry_after === 'never'
-        ? null
-        : reader.number(raw.carry_after, where, 'carry_after', 1),
+      raw.carry_after === 'never' ? null : reader.number(raw.carry_after, where, 'carry_after', 1),
   };
 }
 

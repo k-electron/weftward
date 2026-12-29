@@ -202,7 +202,7 @@ levels:
 
   10:
     name: The check
-    needs_stars: 17 # of the 27 below
+    needs_stars: 16 # of the 27 below
     size: 24
     read: 0.6
     kinds: { piece: 1, nonsense: 3, word: 3, phrase: 1 }

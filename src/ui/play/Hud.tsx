@@ -80,7 +80,6 @@ export function Stitches({ woven }: { woven: number }) {
   return (
     <div class="stitches" role="img" aria-label={`Lines woven: ${woven}`}>
       {Array.from({ length: woven }, (_, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: stitches are only ever added
         <i key={i} class="sewn" />
       ))}
       <i />

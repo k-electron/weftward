@@ -1,6 +1,6 @@
 /** A level's test as this run sees it: the level's own rules, plus loose ends now due. */
 import type { PassRules, Phase } from '../config/types.ts';
-import { readRequirements, type RequirementInput } from '../scorer/tests.ts';
+import { type RequirementInput, readRequirements } from '../scorer/tests.ts';
 import type { LearnerRecord, LineScore, LooseEnd, Requirement } from '../types.ts';
 
 export interface Evidence {

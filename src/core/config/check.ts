@@ -4,8 +4,8 @@
  */
 import { orderLine } from '../engine/order.ts';
 import { lineSettings, planRun, stepAt } from '../engine/plan.ts';
-import { generateLine } from '../generator/index.ts';
 import { readablePresses } from '../generator/goal.ts';
+import { generateLine } from '../generator/index.ts';
 import { KEYS } from '../layout.ts';
 import { newRecord } from '../learner/record.ts';
 import type { GeneratedLine, Key, LearnerRecord, LineGoal } from '../types.ts';

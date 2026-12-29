@@ -4,7 +4,7 @@
  * quicker with practice, and get a key right far more often when help is showing.
  */
 import { ALL, HOME, MIRROR } from '../layout.ts';
-import { createRng, type Rng } from '../rng.ts';
+import { createRng } from '../rng.ts';
 import type { HelpDirective, Key, LinePlan, PressReply, Run } from '../types.ts';
 
 export interface Kind {
@@ -85,11 +85,11 @@ export interface Typist {
 export function createTypist(kind: Kind, seed: number): Typist {
   const rng = createRng(seed);
   const practised = new Map<Key, number>();
-  // Each learner mixes up one pair of neighbours and one mirrored pair to begin with.
+  // Each learner starts out mixing up one pair of neighbours, and F with J a little.
   const left = rng.int(3);
   const swaps = new Map<string, number>([
     [`${HOME[left]}${HOME[left + 1]}`, 0.08 + 0.08 * rng.next()],
-    [`${HOME[3 + 0]}${MIRROR[HOME[3] as Key]}`, 0.04 * rng.next()],
+    ['fj', 0.04 * rng.next()],
   ]);
   let t = 0;
   let presses = 0;

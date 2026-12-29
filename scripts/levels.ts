@@ -48,7 +48,9 @@ function preview(phase: Phase, level: number, name: string): void {
 const median = (values: number[]) => values.sort((a, b) => a - b)[values.length >> 1];
 
 function simulate(phase: Phase, learners: number): void {
-  console.log('| Made-up learner | Finished within 30 runs | Usual runs | Usual presses | Gate runs |');
+  console.log(
+    '| Made-up learner | Finished within 30 runs | Usual runs | Usual presses | Gate runs |',
+  );
   console.log('| --- | --- | --- | --- | --- |');
   for (const kind of Object.values(KINDS)) {
     const journeys: Journey[] = Array.from({ length: learners }, (_, i) =>

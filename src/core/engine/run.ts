@@ -192,7 +192,9 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     const line = generateLine(order);
     const usual = usualTime(working);
 
-    const reasons = [`Level ${level}: ${definition.name}${mode === 'practice' ? ', practice' : ''}`];
+    const reasons = [
+      `Level ${level}: ${definition.name}${mode === 'practice' ? ', practice' : ''}`,
+    ];
     if (choice.forStars) reasons.push('A replay for stars, to open the next isle');
     if (isCold) reasons.push('Cold start: keys you have typed, with no help');
     else if (plan.steps.length > 1) reasons.push(`Step ${planned.number} of ${plan.steps.length}`);

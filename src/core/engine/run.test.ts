@@ -1,0 +1,115 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parsePhase } from '../config/parse.ts';
+import { newRecord } from '../learner/record.ts';
+import type { LearnerRecord, LinePlan, Run } from '../types.ts';
+import { startRun } from './run.ts';
+import { starGate } from './stars.ts';
+
+const phase = parsePhase(readFileSync(new URL('../config/phase1.yaml', import.meta.url), 'utf8'));
+const NOW = Date.UTC(2027, 0, 1);
+
+/** Types a line without a single miss, at a gentle even pace. */
+function type(run: Run, plan: LinePlan, helped = false) {
+  return [...plan.text].map((key, i) => run.press({ key, t: i * 400, helped })).at(-1);
+}
+
+function typeAll(run: Run) {
+  for (let plan = run.nextLine(); plan; plan = run.nextLine()) type(run, plan);
+  return run.finish();
+}
+
+/** A learner at `level` who knows every key met before it, partway through a sitting. */
+function learner(level: number, change: Partial<LearnerRecord> = {}): LearnerRecord {
+  const record = newRecord();
+  const met = [' ', ...phase.levels.slice(0, level - 1).flatMap((l) => l.newKeys)];
+  for (const key of met) {
+    Object.assign(record.keys[key] ?? {}, {
+      last: Array(20).fill(true),
+      sittingFirst: Array(20).fill(true),
+      solid: true,
+      kept: true,
+      solidSitting: 1,
+      clean: 100,
+      judged: 100,
+      times: Array(20).fill(400),
+    });
+  }
+  const stars = Object.fromEntries(Array.from({ length: level - 1 }, (_, i) => [i + 1, 2]));
+  return { ...record, level, stars, sitting: 2, lastPressAt: NOW - 60_000, ...change };
+}
+
+const start = (record: LearnerRecord, now = NOW) => startRun(phase, { record, now, seed: 7 });
+const tomorrow = NOW + 86_400_000;
+
+describe('a run', () => {
+  it('shows help for a new key from the first letter', () => {
+    const plan = start(newRecord()).nextLine();
+    expect(plan?.cold).toBe(false);
+    expect(plan?.help.now).toEqual([{ key: plan?.text[0], show: 'finger and key' }]);
+  });
+
+  it('opens a sitting cold, on typed keys only, with no help', () => {
+    const run = start(learner(3), tomorrow);
+    const plan = run.nextLine() as LinePlan;
+    expect(plan.cold).toBe(true);
+    expect(plan.help).toEqual({ now: [], ifIdle: null });
+    expect(plan.text).toMatch(/^[fjdk ]+$/);
+    const reply = run.press({ key: 'x', t: 0, helped: false });
+    expect(reply.help).toEqual({ now: [], ifIdle: null });
+  });
+
+  it('does not count a letter typed with help showing', () => {
+    const run = start(newRecord());
+    const reply = type(run, run.nextLine() as LinePlan, true);
+    expect(reply?.score?.judged).toBe(0);
+    expect(Object.values(run.record().keys).every((key) => key.judged === 0)).toBe(true);
+  });
+
+  it('keeps the practice but moves nothing on when left early', () => {
+    const run = start(newRecord());
+    type(run, run.nextLine() as LinePlan);
+    const { record, summary } = run.finish();
+    expect(record.keys.f?.clean).toBeGreaterThan(0);
+    expect(record).toMatchObject({ level: 1, runsAtLevel: 0, failedRuns: 0, passed: [] });
+    expect(summary.outcome).toBe('keep going');
+  });
+
+  it('changes the plan after two runs without a pass', () => {
+    const fresh = start(learner(4)).nextLine() as LinePlan;
+    const stuck = start(learner(4, { failedRuns: 2 })).nextLine() as LinePlan;
+    expect(fresh.why.join(' ')).not.toContain('change of plan');
+    expect(stuck.why.join(' ')).toContain('change of plan');
+  });
+
+  it('keeps level 10 for the start of a sitting', () => {
+    const midSitting = start(learner(10));
+    expect(midSitting.mode).toBe('practice');
+    expect(midSitting.level).toBeLessThan(10);
+
+    const nextDay = start(learner(10), tomorrow);
+    expect(nextDay).toMatchObject({ level: 10, mode: 'level' });
+    expect(nextDay.nextLine()?.help).toEqual({ now: [], ifIdle: null });
+  });
+});
+
+describe('stars and gates', () => {
+  const short = learner(5, { stars: { 1: 2, 2: 1, 3: 1, 4: 2 } });
+
+  it('replays the isle with fewest stars while the next one waits', () => {
+    expect(starGate(phase, short)).toEqual({ level: 5, have: 6, need: 7 });
+    expect(start(short)).toMatchObject({ level: 2, mode: 'practice' });
+  });
+
+  it('gives stars for passing an older test in practice, and ties off its loose ends', () => {
+    const owing = {
+      ...short,
+      loose: [{ kind: 'key' as const, id: 'd', fromLevel: 2, dueLevel: 5 }],
+    };
+    const { record, summary } = typeAll(start(owing));
+    expect(summary.stars).toEqual({ before: 1, after: 3 });
+    expect(summary.tiedOff).toHaveLength(1);
+    expect(summary.gate).toBeNull();
+    expect(record).toMatchObject({ level: 5, loose: [], failedRuns: 0 });
+  });
+});

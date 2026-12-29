@@ -227,7 +227,7 @@ export const ALMANAC: readonly Entry[] = [
       'Three stars: every knot undone, and one crossing there with 93 in 100 right.',
     ),
     p(
-      'Isle 5 opens at 7 stars from isles 1 to 4. Isle 10 opens at 17 from isles 1 to 9. You choose where they come from. Two ways to reach 7:',
+      'Isle 5 opens at 7 stars from isles 1 to 4. Isle 10 opens at 16 from isles 1 to 9. You choose where they come from. Two ways to reach 7:',
     ),
     table(
       ['Way', 'Isle 1', 'Isle 2', 'Isle 3', 'Isle 4', 'Total'],

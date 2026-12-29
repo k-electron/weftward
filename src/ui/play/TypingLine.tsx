@@ -55,7 +55,6 @@ export function TypingLine({ text, parts, show, cursor, missed, wrongs }: Typing
             i === cursor && wrongs ? (wrongs % 2 ? 'wrong-a' : 'wrong-b') : '',
           ];
           return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the letters of a line never reorder
             <span key={i} class={cls.filter(Boolean).join(' ')}>
               {c}
             </span>
