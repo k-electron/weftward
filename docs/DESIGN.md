@@ -44,14 +44,16 @@ Later phases go up to the Top Row, down to the Undertow, and out to capitals, nu
 - Each letter or space with no miss: **+1 Thread**, this line only. A **clean** one (no help showing either) sends a needle at a moth.
 - Each group typed with no miss: **+1 Tension**, from 1, **all crossing**. Nothing takes it down. A moved hand (G or H) stops its group adding.
 - The **pull**: charms add their shares in turn, then Thread x Tension = **Weave**, under 1.5 s and skippable. It sweeps up moths, which leave **dust**.
-- How loud a pull is goes by the line's worth with Tension from 1. "New best!" at most twice a crossing (`game/pull.ts`).
-- Marks (`shows_from.marks`) and bests count only a crossing's first N lines, N the fewest it can take, so longer never pays more.
+- A clean group stitches into Tension, its note a step higher for each in a row. Timing never matters.
+- A pull is as loud as the line's worth with Tension from 1. "New best!" goes by the number shown against any line before, at most twice a crossing (`game/pull.ts`).
+- Marks (`shows_from.marks`) and best crossings count only the first N lines, N the fewest a crossing can take (warm-up aside for bests), so longer never pays more.
+- The **reckoning** ends a crossing in under 2.5 s: a woven band per line, then the total. Any key skips to the results.
 
 ### Charms: a visit is a voyage
 
 One pick of three a crossing, after `shows_from.charms` finished crossings, and never before the crossing's new keys have been shown. Kept until the learner rests, up to five; then swap or skip. Each card replays the last line with it.
 
-Charms reward things worth practising, never speed. **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Balance (`game/balance.test.ts`): no one charm usually best, pairs worth finding, a strong five about 20 to 40 times a charmless crossing. Dust unlocks more.
+Charms reward things worth practising, never speed, and none is offered where it would hardly pay (`needs`, `notOn`). **Clean** means right first time with no help, and a miss never pays. No charm needs a spotless line. Balance (`game/balance.test.ts`): no one charm usually best, pairs worth finding, a strong five about 20 to 40 times a charmless crossing. Dust unlocks more.
 
 ### Spending dust, at Homerow
 

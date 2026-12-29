@@ -42,6 +42,23 @@ function play(crossing: Crossing, lines: number, level = 1) {
 }
 
 describe('the charm pick', () => {
+  it('leaves out charms that could hardly pay on this isle', () => {
+    const offered = (more: Partial<CrossingOptions>) => {
+      const all = newGameSave().charmsKnown.concat('practice-patch', 'mirror-loom');
+      const seen = new Set<string>();
+      for (let seed = 0; seed < 60; seed++) {
+        const crossing = createCrossing(options({ seed, charmsKnown: all, ...more }));
+        for (const c of crossing.draft() ?? []) seen.add(c.id);
+      }
+      return seen;
+    };
+    expect(offered({ keysInPlay: ['f', 'j', ' '] })).not.toContain('practice-patch');
+    const sameHand = offered({ keysInPlay: keysFor(2), goal: 'same hand' });
+    expect(sameHand).toContain('practice-patch');
+    for (const id of ['hand-in-hand', 'mirror-loom', 'west-wind'])
+      expect(sameHand).not.toContain(id);
+  });
+
   const taken = (crossing: Crossing) => (crossing.draft() ?? []).map((c) => c.id);
   const five = ['first-stitch', 'short-hems', 'long-yarn', 'whole-cloth', 'common-thread'];
 
@@ -245,7 +262,7 @@ describe('the size of a line', () => {
   };
 
   it('is the line’s own, so carried Tension makes no line big, and says new best twice', () => {
-    const past = createCrossing(options({ bests: { 1: { 0: 100_000 } } }));
+    const past = createCrossing(options({ bests: { 1: { 0: 100_000 } }, topLine: 100_000 }));
     expect(sizes(past, 0.95)).toEqual(Array(8).fill('small'));
     const first = sizes(createCrossing(options()), 0.95);
     expect(first.filter((size) => size === 'best').length).toBeGreaterThan(0);
@@ -265,6 +282,23 @@ describe('the size of a line', () => {
     expect(haul.bestLine).toBe(Math.max(...weaves.slice(0, 4)));
     expect(haul.bestLine).toBeLessThan(Math.max(...weaves));
     expect(haul.rate).toBe(weaves.slice(0, 4).reduce((n, w) => n + w) / 4);
+  });
+});
+
+describe('a new best', () => {
+  it('is never said of a number a line has already shown, counted or not', () => {
+    // Four lines count, but the best this crossing shows comes after them.
+    const first = createCrossing(options({ fewest: 4 }));
+    const shown = play(first, 8).events.flatMap((e) => (e.type === 'pull' ? [e.weave] : []));
+    const haul = first.finish(ended('passed'));
+    expect(haul.topLine).toBe(Math.max(...shown));
+    expect(haul.topLine).toBeGreaterThan(haul.bestLine);
+
+    const next = createCrossing(options({ fewest: 4, topLine: haul.topLine }));
+    for (const event of play(next, 8).events) {
+      if (event.type === 'pull' && event.size === 'best')
+        expect(event.weave).toBeGreaterThan(haul.topLine);
+    }
   });
 });
 

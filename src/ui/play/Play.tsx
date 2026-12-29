@@ -16,8 +16,10 @@ import { Hands } from './Hands.tsx';
 import { Pills, Score, Thread } from './Hud.tsx';
 import { cueCaption, type HelpView, helpView } from './helpView.ts';
 import { FirstKeys, Knots } from './Knots.tsx';
+import { ReckoningView } from './Reckoning.tsx';
 import { TypingLine } from './TypingLine.tsx';
 import { Voice } from './Voice.tsx';
+import { WordStitch } from './WordStitch.tsx';
 
 const FIND_HOME: HelpCue[] = [
   { key: 'f', show: 'finger and key' },
@@ -179,7 +181,9 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
   const open = profile.value ? shows(PHASE, profile.value.learner) : null;
   const market = open?.market ?? false;
   // Before the first line, a card has the screen to itself.
-  const lineUp = !ready && !drafting && !(v.phase === 'card' && v.woven === 0 && v.cursor === 0);
+  // Once the crossing is being added up, the line and its sum have had their say.
+  const lineUp =
+    !v.reckoning && !ready && !drafting && !(v.phase === 'card' && v.woven === 0 && v.cursor === 0);
 
   const openAlmanac = () => {
     from.current = document.activeElement as HTMLElement | null;
@@ -199,8 +203,8 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
           <FirstKeys view={v} isle={isle?.name ?? 'This'} />
         )}
       </div>
-      {/* Out of the way of the guardian as it goes. */}
-      <div class={v.leaving ? 'hud-middle parting' : 'hud-middle'}>
+      {/* Out of the way of the guardian as it goes, and of the reckoning after. */}
+      <div class={v.leaving || v.reckoning ? 'hud-middle parting' : 'hud-middle'}>
         <Thread view={v} />
         {/* At the pick they are listed under the cards instead. */}
         {v.charms.length > 0 && v.phase !== 'draft' && <Pills charms={v.charms} pull={v.pull} />}
@@ -230,6 +234,7 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
               wrongs={v.wrongs}
             />
           )}
+          <WordStitch stitch={v.stitch} />
           <Help cues={v.help} wanted={v.text[v.cursor] ?? ''} />
           {/* It stands where help would, so it makes way for a rescue. */}
           {v.cold && !v.tip && v.help.length === 0 && (
@@ -241,6 +246,7 @@ export function Play({ practiceLevel, focus }: { practiceLevel?: number; focus?:
         </>
       )}
       {ready && <Ready homed={v.homed} intro={v.intro} />}
+      {v.reckoning && <ReckoningView reckoning={v.reckoning} />}
 
       {v.tip && !drafting && <Lesson tip={v.tip} onDone={run.carryOn} />}
       {!v.tip && v.bark && v.cursor === 0 && !drafting && (

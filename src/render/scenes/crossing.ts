@@ -42,6 +42,8 @@ const LEAVE = LEAVE_MS / 1000;
 const MENDS_AT = 0.95;
 /** Seconds between a last press and the swarm all but freezing. */
 const BEAT_GLOW = 0.32;
+/** Half the width of the middle column, where the charms and the sum stand, in the page's rem. */
+const MIDDLE = 16;
 
 /** A few soft flashes, used over and over. */
 function createBursts(texture: Texture) {
@@ -164,9 +166,11 @@ export function createCrossingScene(
     const still = env.settings().reduceMotion;
     const drift = still ? 0 : 1;
     const k = easeInOut(nearShown);
-    isle.x = lerp(0.68, 0.755, k) * w;
-    isle.y = lerp(0.33, 0.36, k) * h + Math.sin(time * 0.5) * 3 * u * drift;
     isleRadius = lerp(108, 142, k) * u;
+    // Clear of the charms and the sum in the middle, as far as the window allows.
+    const clear = Math.min(w / 2 + MIDDLE * remFor() + isleRadius * 0.75, w - isleRadius * 1.05);
+    isle.x = Math.max(lerp(0.68, 0.755, k) * w, clear);
+    isle.y = lerp(0.33, 0.36, k) * h + Math.sin(time * 0.5) * 3 * u * drift;
 
     const camera = world.view.camera;
     const px = worldPerPx(10, h);
@@ -214,6 +218,10 @@ export function createCrossingScene(
     );
   }
 
+  /** The page's rem, as the stylesheet sets it. */
+  const remFor = () =>
+    17 * (frame.w >= 2300 && frame.h >= 1300 ? 1.45 : frame.w >= 1700 && frame.h >= 900 ? 1.18 : 1);
+
   function placeGuardian(still: boolean, drift: number): void {
     const { w, h, u } = frame;
     const gone = Math.max(leaving, 0);
@@ -221,13 +229,8 @@ export function createCrossingScene(
     perch.x = isle.x + berth.perch[0] * isleRadius;
     perch.y = Math.max(span * 1.05 + 6, isle.y - berth.perch[1] * isleRadius);
     perch.y += Math.sin(time * 0.9) * 3 * u * drift;
-    // A moth that rides high stays clear of the thread, pennants and charms at the top middle.
-    // These are that block's sizes in the stylesheet, in its own rem.
-    const rem = 17 * (w >= 2300 && h >= 1300 ? 1.45 : w >= 1700 && h >= 900 ? 1.18 : 1);
-    if (perch.y - span < 9 * rem) {
-      const hudHalf = Math.min(15 * rem, Math.max(12 * rem, (w - 36 * rem) / 2));
-      perch.x = Math.max(perch.x, Math.min(w / 2 + hudHalf + rem + span, w - span));
-    }
+    // The moth stays clear of the thread, charms and sum down the middle.
+    perch.x = Math.max(perch.x, Math.min(w / 2 + MIDDLE * remFor() + span, w - span));
 
     let open = 0.62;
     let flap = Math.sin(swarmClock * 1.7) * 0.07 + flinch * 0.14;
@@ -364,7 +367,9 @@ export function createCrossingScene(
 
       const drop = clamp((t - (STRIKE - 0.14)) / 0.14);
       comb.node.visible = drop > 0 && t < 0.82;
-      comb.node.y = bandTop - (1 - drop * drop) * 90 * s - ramp(t, STRIKE + 0.14, 0.82) * 50 * s;
+      // It never rises past the sum's labels: the lowest the stylesheet puts them, above the line.
+      const floor = h * TEXT_LINE - (h <= 700 ? 68 : 90) + 44 * frame.u;
+      comb.node.y = Math.max(bandTop, floor) - (1 - drop * drop) * 26 * s;
       comb.node.alpha = Math.min(drop * 2, 1 - ramp(t, STRIKE + 0.18, 0.82));
       if (!pull.struck && t >= STRIKE) {
         pull.struck = true;

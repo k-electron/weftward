@@ -3,6 +3,7 @@
  * Every purchase function returns the same save when the purchase isn't allowed.
  */
 import { CHARMS, STARTER_CHARMS } from './charms.ts';
+import { counted, sum } from './pull.ts';
 import type { ByHeld, CharmId, Finish, GameSave, Haul, TownPiece, Voyage } from './types.ts';
 
 export const TOWN: readonly TownPiece[] = [
@@ -344,9 +345,16 @@ export function latestFor(byIsle: Record<number, number> | undefined, level: num
 export function bankCrossing(
   save: GameSave,
   result: Pick<Haul, 'dust' | 'weave' | 'bestLine'> &
-    Partial<Pick<Haul, 'level' | 'opening' | 'rate' | 'heldBest' | 'held'>>,
+    Partial<
+      Pick<
+        Haul,
+        'level' | 'opening' | 'rate' | 'heldBest' | 'held' | 'topLine' | 'lines' | 'counting'
+      >
+    >,
 ): GameSave {
-  const { level, opening, rate, heldBest = {}, held = 0 } = result;
+  const { level, opening, rate, heldBest = {}, held = 0, lines = [], counting = 0 } = result;
+  /** A crossing that ran its course has at least as many lines as count. */
+  const whole = counting > 0 && lines.length >= counting;
   const most = (byIsle: Record<number, number> | undefined, isle: number, value: number) => ({
     ...byIsle,
     [isle]: Math.max(byIsle?.[isle] ?? 0, value),
@@ -355,11 +363,21 @@ export function bankCrossing(
     ...save,
     dust: save.dust + result.dust,
     bestLine: Math.max(save.bestLine, result.bestLine),
+    topLine: Math.max(save.topLine ?? 0, result.topLine ?? result.bestLine),
     crossings: save.crossings + 1,
     ...(level === undefined
       ? {}
       : {
           isleLine: most(save.isleLine, level, result.bestLine),
+          ...(whole
+            ? {
+                isleCross: {
+                  ...save.isleCross,
+                  [level]: most(save.isleCross?.[level], counting, sum(counted(lines, counting))),
+                },
+                isleTotal: most(save.isleTotal, level, sum(lines)),
+              }
+            : {}),
           isleHeld: {
             ...save.isleHeld,
             [level]: Object.entries(heldBest).reduce(

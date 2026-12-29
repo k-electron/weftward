@@ -46,8 +46,25 @@ export type ReadResult =
   /** 'newer' was written by a later version of the game and must be left alone. */
   | { ok: false; reason: 'newer' | 'broken' };
 
+/** What the First Weaver's knot cost while it was for sale. */
+const KNOT_PRICE = 480;
+
 /** One step per version: `MIGRATIONS[n]` turns a version n document into version n+1. */
-const MIGRATIONS: Record<number, (doc: Obj) => Obj> = {};
+const MIGRATIONS: Record<number, (doc: Obj) => Obj> = {
+  // Version 2: the knot is free, so a buyer gets the dust back, once. And claims about a best line
+  // need the best ever shown, which was never stored: no line can have beaten a whole crossing.
+  1: (doc) => {
+    const { game, runs } = doc;
+    if (!isObj(game) || !isNum(game.dust) || !Array.isArray(runs)) return doc;
+    const back = items(game.charmsKnown, isId).includes('weavers-knot') ? KNOT_PRICE : 0;
+    const topLine = runs.reduce<number>(
+      (most, run) => Math.max(most, isObj(run) ? whole(run.weave) : 0),
+      whole(game.bestLine),
+    );
+    const refund = whole(game.refund) + back;
+    return { ...doc, game: { ...game, dust: game.dust + back, refund, topLine } };
+  },
+};
 
 // A save can come from any file, and one wrong value can blank a screen. So every value is checked
 // on the way in: what is wrong takes its default, what is unknown is left out, and lists are capped.
@@ -236,6 +253,9 @@ function gameSave(v: Obj): GameSave {
     finishes,
     worn: { sail: wearing('sail'), hull: wearing('hull'), thread: wearing('thread') },
     bestLine: whole(v.bestLine),
+    topLine: whole(v.topLine),
+    isleCross: readByHeld(v.isleCross),
+    isleTotal: readByIsle(v.isleTotal),
     crossings: whole(v.crossings),
     isleLine: readByIsle(v.isleLine),
     isleRate: readByIsle(v.isleRate),

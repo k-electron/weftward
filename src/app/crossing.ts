@@ -3,7 +3,7 @@
  * The screen clock for help lives here, and so does the keyboard.
  */
 import { type Signal, signal } from '@preact/signals';
-import { SUM_LEAD, SUM_STEP, slamAt } from '../audio/api.ts';
+import { RECKON_MS, SUM_LEAD, SUM_STEP, slamAt } from '../audio/api.ts';
 import { pickTip } from '../content/advisor.ts';
 import { isleIntro } from '../content/intro.ts';
 import { homeIsles } from '../content/isles.ts';
@@ -34,6 +34,7 @@ import { createQuietGate } from '../ui/quiet.ts';
 import { clock } from './clock.ts';
 import { CHARM_COLOURS } from './pays.ts';
 import type { Profile } from './profile.ts';
+import { type Reckoning, reckon, reckonNote, type WovenLine } from './reckoning.ts';
 import { toRunLog } from './runlog.ts';
 import { askToPersist } from './storage.ts';
 import { audio, go, lastResult, profile, stage, updateProfile } from './store.ts';
@@ -45,8 +46,8 @@ const BEAT_MS = 900;
 const WEAVE_MS = 560;
 /** A space this soon after the last word is habit, not a wish to move on. */
 const HABIT_MS = 350;
-/** After the last line: time to watch the sky close. */
-const END_MS = 2200;
+/** The last pull stays up this long after its Weave lands, to be enjoyed. */
+const HOLD_MS = 1500;
 /** A look at the mended cloth once the guardian has gone. */
 const MENDED_MS = 400;
 /** The soft beat waits for someone who has stopped, and starts again with their next press. */
@@ -85,6 +86,8 @@ export const session = signal<Session | null>(null);
 const phase = loadPhase();
 
 const HAND_MOVED = 'Your hand may have moved. Find the little bumps on F and J.';
+/** Keys that are the browser's own, and so don't cut the reckoning short. */
+const BROWSER_KEY = /^F\d+$/;
 
 /** A line with no help that still helps someone stuck. */
 const rescues = (plan: LinePlan | null): boolean => plan?.help.ifIdle?.sinceRight === true;
@@ -127,6 +130,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     town: first.game.town,
     keysInPlay: metKeys(phase, run.level),
     weakestKey: weakKeys(first.learner)[0] ?? null,
+    goal: phase.levels[run.level - 1]?.settings.goal ?? 'none',
+    topLine: first.game.topLine ?? 0,
     finalIsle: run.isle === finalIsle,
     practice: run.mode === 'practice' && !filling,
     held: voyage.charms,
@@ -168,7 +173,11 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   let said = '';
   const fired = new Map<CharmId, number>();
   let ended = false;
-  let departing = false;
+  /** How the crossing came out, once it is over. */
+  let outcome: RunSummary['outcome'] = 'keep going';
+  /** Every line's Weave, for the reckoning. */
+  const wovenLines: WovenLine[] = [];
+  let stitches = 0;
   /** Dust already in the save. It goes in line by line, so closing the tab loses none of it. */
   let banked = 0;
   let cards = 0;
@@ -220,6 +229,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     tension: 1,
     dust: 0,
     pull: null,
+    stitch: null,
+    reckoning: null,
     woven: 0,
     lines: lineCount(requirementsBefore, 0),
     early: false,
@@ -449,6 +460,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       drilling: drilling(),
       help: [],
       tip: null,
+      stitch: null,
     });
     waiting = true;
     clearTimeout(idle);
@@ -602,12 +614,18 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       // Read at Homerow if the tab is closed before the crossing is banked.
       midCrossing: true,
       learner: run.record(),
-      game: keepVoyage({ ...p.game, dust: p.game.dust + earned }),
+      // The most any line has shown is kept as it goes, so a crossing left early still counts.
+      game: keepVoyage({
+        ...p.game,
+        dust: p.game.dust + earned,
+        topLine: Math.max(p.game.topLine ?? 0, pulled?.weave ?? 0),
+      }),
     }));
 
     let beats = 0;
     if (pulled) {
       const { thread, tension, weave, size, steps } = pulled;
+      wovenLines.push({ weave, size });
       const { charms } = view.value;
       beats = steps.length;
       pulls += 1;
@@ -653,15 +671,32 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       if (early) audio.value?.ui('early');
       // Banked now, so a reload while the sky closes loses nothing. Only the move on waits.
       const ending = bank();
+      outcome = ending.summary.outcome;
       askToPersist();
-      const still = profile.value?.settings.reduceMotion;
-      const farewell = (still ? LEAVE_MS_REDUCED : LEAVE_MS) + MENDED_MS;
-      beat = setTimeout(() => finish(ending.outcome), departing ? farewell : END_MS);
+      beat = setTimeout(
+        () => {
+          const { departure, reckoning } = ending;
+          if (departure) depart({ ...departure, reckoning });
+          else addUp(reckoning);
+        },
+        slamAt(beats) * 1000 + HOLD_MS,
+      );
       return;
     }
     // Leave the finished line up for a moment so the last letter is seen to land.
     waiting = true;
     beat = setTimeout(moveOn, Math.max(BEAT_MS, slamAt(beats) * 1000 + WEAVE_MS));
+  }
+
+  /** A clean word gets its stitch: the letters it covers, counted from the groups before it. */
+  function stitchFor(events: readonly GameEvent[]): Partial<CrossingView> {
+    const word = events.find((e) => e.type === 'group' && e.clean);
+    if (word?.type !== 'group') return {};
+    const { parts } = view.value;
+    const from = parts.slice(0, word.index).reduce((n, part) => n + part.text.length + 1, 0);
+    const to = from + (parts[word.index]?.text.length ?? 1) - 1;
+    stitches += 1;
+    return { stitch: { from, to, id: stitches } };
   }
 
   function press(code: string, timeStamp: number): void {
@@ -704,6 +739,7 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     }
 
     set({
+      ...stitchFor(events),
       pending,
       cursor: reply.cursor,
       missed: marks,
@@ -762,7 +798,41 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
     });
   }
 
-  function bank(): RunSummary {
+  interface Ending {
+    summary: RunSummary;
+    /** The guardian's going, if it goes: shown once the last pull has had its moment. */
+    departure: { events: GameEvent[]; summary: RunSummary; before: LearnerRecord } | null;
+    reckoning: Reckoning;
+  }
+
+  function depart(departure: NonNullable<Ending['departure']> & { reckoning: Reckoning }): void {
+    const { events, summary, before, reckoning } = departure;
+    if (summary.outcome === 'phase done' && view.value.level !== finalIsle) toLastIsle(before);
+    emit(events);
+    set({
+      dust: crossing.dust,
+      leaving: true,
+      bark: null,
+      announce: `${view.value.announce} The guardian moth leaves.`,
+    });
+    const still = profile.value?.settings.reduceMotion;
+    const farewell = (still ? LEAVE_MS_REDUCED : LEAVE_MS) + MENDED_MS;
+    beat = setTimeout(() => addUp(reckoning), farewell);
+  }
+
+  /** The crossing, added up in one short moment, and then the results. */
+  function addUp(reckoning: Reckoning): void {
+    const note = reckonNote(reckoning);
+    set({
+      reckoning,
+      bark: null,
+      announce: `This crossing wove ${reckoning.total}.${note ? ` ${note}.` : ''}`,
+    });
+    audio.value?.reckon(reckoning.lines.length, reckoning.best !== null);
+    beat = setTimeout(finish, RECKON_MS);
+  }
+
+  function bank(): Ending {
     const before = run.record();
     const { record, summary } = run.finish();
     // Practice can pass an isle travelled on from, and its guardian leaves then like any other.
@@ -773,19 +843,20 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       !before.passed.includes(summary.level) &&
       record.passed.includes(summary.level);
     const result = crossing.finish(beaten ? { ...summary, outcome: 'passed' } : summary);
-    departing = result.events.some((e) => e.type === 'guardianLeaves');
-    if (departing) {
-      if (summary.outcome === 'phase done' && view.value.level !== finalIsle) toLastIsle(before);
-      emit(result.events);
-      set({
-        dust: crossing.dust,
-        leaving: true,
-        bark: null,
-        announce: `${view.value.announce} The guardian moth leaves.`,
-      });
-    }
+    const departing = result.events.some((e) => e.type === 'guardianLeaves');
+    const reckoning = reckon(
+      wovenLines,
+      run.length.fewest - run.length.warmup,
+      run.isle,
+      opening.game,
+    );
+    const ending: Ending = {
+      summary,
+      departure: departing ? { events: result.events, summary, before } : null,
+      reckoning,
+    };
     const p = profile.value;
-    if (!p) return summary;
+    if (!p) return ending;
     const complete = plan === null;
     const log = toRunLog(summary, {
       at: clock.now(),
@@ -815,7 +886,8 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
       };
     });
     if (complete) {
-      const { dust, weave, bestLine, felled, retied } = result;
+      const { dust, weave, topLine, felled, retied } = result;
+      const topBefore = opening.game.topLine ?? 0;
       lastResult.value = {
         summary,
         before: opening.learner.keys,
@@ -823,18 +895,19 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
         taught: cards > 0,
         dust,
         weave,
-        bestLine,
+        bestLine: topLine,
         felled,
-        newRecord: p.game.bestLine > 0 && bestLine > p.game.bestLine,
+        newRecord: topBefore > 0 && topLine > topBefore,
+        reckoning,
         page: page?.id ?? null,
         retied,
         guardianLeft: departing,
       };
     }
-    return summary;
+    return ending;
   }
 
-  function finish(outcome: RunSummary['outcome']): void {
+  function finish(): void {
     if (ended) return;
     destroy();
     guardNav(800);
@@ -885,6 +958,13 @@ export function startSession(practiceLevel?: number, focus?: readonly Key[]): Se
   function onKey(e: KeyboardEvent): void {
     // Menus take their keys first and mark them used.
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Any key goes straight on from the reckoning, and does nothing else.
+    if (view.value.reckoning) {
+      if (BROWSER_KEY.test(e.code)) return;
+      e.preventDefault();
+      if (!e.repeat) finish();
+      return;
+    }
     const now = view.value.phase;
     if (now === 'paused') return;
     if (e.code === 'Escape') {

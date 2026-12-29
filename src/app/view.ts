@@ -11,6 +11,7 @@ import type {
   StarGate,
 } from '../core/types.ts';
 import type { Charm, CharmId, Marks, PullSize, PullStep } from '../game/types.ts';
+import type { Reckoning } from './reckoning.ts';
 
 /** 'card': a tutorial card is up, between lines, and waits to be read. */
 export type Phase = 'draft' | 'card' | 'ready' | 'typing' | 'paused' | 'ending';
@@ -78,6 +79,10 @@ export interface CrossingView {
   tension: number;
   dust: number;
   pull: Pull | null;
+  /** A clean word just finished, as its first and last letters: its stitch flies to Tension. */
+  stitch: { from: number; to: number; id: number } | null;
+  /** The crossing added up, once it is over and about to give way to the results. */
+  reckoning: Reckoning | null;
   woven: number;
   /** The most lines this crossing can take: the length of the thread. */
   lines: number;
@@ -121,9 +126,13 @@ export interface CrossingResult {
   taught: boolean;
   dust: number;
   weave: number;
+  /** The most any line of the crossing showed. */
   bestLine: number;
   felled: number;
+  /** `bestLine` is more than any line has ever shown before. */
   newRecord: boolean;
+  /** Line by line and against the best, as the crossing's last moment showed it. */
+  reckoning: Reckoning;
   /** Lore page found, if any. */
   page: string | null;
   /** Knots shown loose that did not hold to the end, as they ended: `missing` says why. */

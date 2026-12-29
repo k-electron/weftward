@@ -266,7 +266,7 @@ export function almanac(phase: Phase, reached: number): Entry[] {
       ['cross-pull'],
       p('The dashes are lines: as many as the crossing could take. Type well and it ends sooner.'),
       p(
-        `From isle ${phase.showsFrom.marks} a gold thread fills with the Weave of your first lines, so a long crossing wins nothing extra. Each mark passed rings a bell and leaves a little dust.`,
+        `From isle ${phase.showsFrom.marks} a gold thread fills with the Weave of your first lines. Each mark passed leaves a little dust. Bests go by first lines too, so longer wins no extra.`,
       ),
     ),
     entry(

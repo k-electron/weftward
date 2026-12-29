@@ -326,6 +326,22 @@
   font: normal 700 1.15em / 1 var(--font-type);
   color: var(--charm);
 }
+/* A short window: five pills in two rows, so the Weave has room under them. */
+@media (max-height: 700px) {
+  .hud-middle {
+    top: var(--s3);
+    gap: var(--s1);
+    width: min(34rem, 100vw - 30rem);
+  }
+  .charm-tags {
+    gap: var(--s1);
+  }
+  .charm-tags li {
+    gap: var(--s1);
+    padding: 0 var(--s2);
+    font-size: 0.72em;
+  }
+}
 
 .hud-purse {
   position: absolute;
@@ -354,7 +370,8 @@
   position: absolute;
   left: 50%;
   translate: -50% 0;
-  bottom: calc(100% - var(--line-y) + 72px * var(--text-scale) + var(--half));
+  /* Room under it for the line's message, so the two never read as one. */
+  bottom: calc(100% - var(--line-y) + 92px * var(--text-scale) + var(--half));
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
@@ -463,15 +480,23 @@
   animation: ring 900ms 160ms var(--ease) both;
 }
 /* A short window: the Weave must not run up into the charms. */
-@media (max-height: 700px) {
+@media (max-height: 820px) {
   .score {
-    --big: 0.68;
-    bottom: calc(100% - var(--line-y) + 48px * var(--text-scale) + var(--half));
+    --big: 0.78;
   }
 }
-/* The guardian crosses here on its way off: the sum is read, then makes room. */
+@media (max-height: 700px) {
+  .score {
+    --big: 0.64;
+    bottom: calc(100% - var(--line-y) + 70px * var(--text-scale) + var(--half));
+  }
+  .message {
+    --lift: 42px;
+  }
+}
+/* The guardian crosses here on its way off: the sum has been read, and makes room. */
 .score.parting {
-  animation: fade-out 500ms 700ms var(--ease) forwards;
+  animation: fade-out 400ms var(--ease) forwards;
 }
 .hud-middle.parting {
   animation: fade-out 500ms 300ms var(--ease) forwards;
@@ -482,7 +507,7 @@
   z-index: 1;
   left: var(--s5);
   right: var(--s5);
-  bottom: calc(100% - var(--line-y) + 52px * var(--text-scale) + var(--half));
+  bottom: calc(100% - var(--line-y) + var(--lift, 48px) * var(--text-scale) + var(--half));
   text-align: center;
   font-weight: 600;
 }
@@ -608,6 +633,149 @@
 }
 .ch.missed.now::after {
   top: -0.22em;
+}
+/* The line is done and the sum has the screen: its crosses go. */
+.typing.finished .ch.missed::after {
+  animation: fade-out 250ms linear forwards;
+}
+
+/* ------------------------------------------------------------ a clean word */
+
+.word-stitches {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.word-stitches i {
+  position: absolute;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, var(--verdigris-soft) 0 11px, #0000 11px 15px);
+  border-radius: 4px;
+  filter: drop-shadow(0 0 3px var(--verdigris-soft)) drop-shadow(0 0 9px var(--verdigris));
+}
+
+/* ------------------------------------------------------------ the reckoning */
+
+/* A card of its own, in the middle of the sky. */
+.reckoning.panel {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(30rem, 100vw - 2 * var(--s5));
+  max-height: calc(100vh - 2 * var(--s3));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s1);
+  padding-block: var(--s4);
+  pointer-events: none;
+  animation: reckon-show 200ms linear backwards;
+}
+.reckoning.is-best {
+  box-shadow:
+    0 0 0 2px var(--weld),
+    0 0 48px #e6b54955;
+}
+.reckon-label {
+  color: var(--linen-dim);
+}
+.reckon-total {
+  font: 700 calc((68px + 56px * var(--rich)) * var(--ui-scale)) / 1.05 var(--font-type);
+  font-variant-numeric: tabular-nums;
+  color: var(--linen);
+  animation: reckon-land 320ms var(--ease) backwards;
+}
+.is-best .reckon-total {
+  color: var(--weld);
+  text-shadow:
+    0 0 24px #e6b549aa,
+    0 1px 4px var(--indigo);
+}
+.reckon-note {
+  min-height: 1.5em;
+  font-weight: 700;
+  text-align: center;
+  animation: reckon-show 250ms linear backwards;
+}
+.is-best .reckon-note {
+  color: var(--weld);
+  font-size: 1.2em;
+}
+.cloth {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+  width: min(100% - 7em, 22rem);
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: calc(4px + var(--tall) * (1.8vh + 2.2vh * var(--rich)));
+  animation: reckon-drop 240ms cubic-bezier(0.5, 0, 0.6, 1.4) backwards;
+}
+/* A weft of one dye over the warp threads. Better lines are woven richer. */
+.band i {
+  flex: 1;
+  height: 100%;
+  border-block: 2px solid var(--linen-dim);
+  background: repeating-linear-gradient(90deg, #0000 0 5px, #141c3370 5px 8px), var(--woad);
+}
+.band.size-good i {
+  background:
+    repeating-linear-gradient(90deg, #0000 0 5px, #141c3370 5px 8px),
+    repeating-linear-gradient(180deg, var(--woad) 0 4px, var(--verdigris) 4px 7px);
+}
+.band.size-near i,
+.band.size-best i {
+  border-color: var(--weld);
+  background:
+    repeating-linear-gradient(90deg, #0000 0 5px, #141c3360 5px 8px),
+    repeating-linear-gradient(180deg, var(--verdigris) 0 4px, var(--weld) 4px 7px);
+}
+.band.size-best i {
+  box-shadow: 0 0 12px var(--weld);
+}
+.band span {
+  position: absolute;
+  left: calc(100% + var(--s3));
+  font: 400 0.85em / 1 var(--font-type);
+  color: var(--linen);
+}
+/* The lines past the ones that count towards a best. */
+.band.extra i {
+  margin-inline: var(--s6);
+}
+.band.first-extra {
+  margin-bottom: 5px;
+}
+.reckon-skip {
+  margin-top: var(--s2);
+  font-size: 0.82em;
+  color: var(--linen-dim);
+  animation: reckon-show 250ms linear backwards;
+}
+@keyframes reckon-drop {
+  from {
+    transform: translateY(-9vh);
+    opacity: 0;
+  }
+}
+@keyframes reckon-land {
+  from {
+    scale: 1.7;
+    opacity: 0;
+  }
+}
+@keyframes reckon-show {
+  from {
+    opacity: 0;
+  }
 }
 
 /* ------------------------------------------------------------ help and finding home */

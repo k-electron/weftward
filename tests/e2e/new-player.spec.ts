@@ -120,6 +120,25 @@ test('the save survives a reload, mid-crossing and after results', async ({ page
   expect((await saved(page)).game.dust).toBe(after.game.dust);
 });
 
+test('any key cuts the reckoning short, and does nothing else', async ({ page, baseURL }) => {
+  await open(page, baseURL as string);
+  await onboard(page);
+  const reckoning = page.locator('.reckoning');
+  await Promise.all([
+    playCrossing(page),
+    (async () => {
+      await reckoning.waitFor({ timeout: 90_000 });
+      // Space would take the results' main button if it counted there too.
+      await page.keyboard.press('Space');
+      // Well inside the time it would have stayed up by itself.
+      await expect(page.locator('.results-head')).toBeVisible({ timeout: 1200 });
+    })(),
+  ]);
+  await expect(reckoning).toHaveCount(0);
+  await page.waitForTimeout(1200);
+  await expect(page.locator('.results-head')).toBeVisible();
+});
+
 test('leaving a crossing banks its dust once', async ({ page, baseURL }) => {
   await open(page, baseURL as string);
   await onboard(page);
