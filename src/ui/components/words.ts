@@ -75,7 +75,12 @@ export function leftWords(knots: readonly Requirement[]): string {
 }
 
 /** A line under the headline, only where the headline needs one. */
-export function subline(summary: RunSummary, guardian: string, guardianLeft: boolean): string {
+export function subline(
+  summary: RunSummary,
+  guardian: string,
+  guardianLeft: boolean,
+  news = '',
+): string {
   if (summary.outcome === 'phase done') return 'Every key is yours. Phase 1 is complete.';
   if (replayed(summary)) return '';
   if (summary.outcome === 'travels on') return 'What is not finished yet comes with you.';
@@ -84,7 +89,9 @@ export function subline(summary: RunSummary, guardian: string, guardianLeft: boo
   if (summary.isle !== summary.level) return `${stays}.`;
   if (summary.outcome !== 'passed')
     return summary.mode === 'level' ? leftWords(summary.requirements) : '';
-  return guardianLeft ? 'The isle is mended.' : `${stays}, on ${BARS.sittings} visits or more.`;
+  // The guardian has the headline, so what the learner did to earn it goes here.
+  if (guardianLeft) return news ? `${news}. The isle is mended.` : 'The isle is mended.';
+  return `${stays}, on ${BARS.sittings} visits or more.`;
 }
 
 /** Knots that showed loose during the crossing and were tight again at the end. */

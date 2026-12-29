@@ -277,7 +277,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   useScreenFocus(card === null, true);
 
   const guardian = isle?.guardian.name ?? 'The guardian';
-  const under = subline(summary, guardian, result.guardianLeft);
+  const under = subline(summary, guardian, result.guardianLeft, said.better.text);
   const knots = openKnots(summary.requirements, oldKnots(p.runs, summary.isle));
   const tied = knots.filter((r) => !r.met);
   const retied = retiedWords(result.retied);
