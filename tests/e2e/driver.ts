@@ -164,7 +164,8 @@ const focused = (page: Page): Promise<string> =>
 async function spaceClicks(page: Page): Promise<boolean> {
   const flag = await page.evaluateHandle(() => {
     const seen = { clicked: false };
-    document.activeElement?.addEventListener('click', () => (seen.clicked = true), { once: true });
+    // On the document: the control itself may be redrawn between here and the press.
+    document.addEventListener('click', () => (seen.clicked = true), { capture: true, once: true });
     return seen;
   });
   await page.keyboard.press('Space');
@@ -174,6 +175,7 @@ async function spaceClicks(page: Page): Promise<boolean> {
 /** Steps to a control with J, as a player would, and chooses it with Space. */
 export async function choose(page: Page, name: RegExp): Promise<void> {
   const seen = new Set<string>();
+  let stuck = 0;
   for (let i = 0; i < 150; i++) {
     const at = await focused(page);
     if (name.test(at)) {
@@ -183,8 +185,10 @@ export async function choose(page: Page, name: RegExp): Promise<void> {
     }
     seen.add(at);
     await page.keyboard.press('KeyJ');
-    // Menu keys are ignored for a moment after some screens open.
-    if ((await focused(page)) === at) await sleep(60);
+    // Menu keys are ignored for a moment after some screens open, and in the pause menu until no key
+    // has been pressed for a while: then stop pressing, as a player would.
+    stuck = (await focused(page)) === at ? stuck + 1 : 0;
+    if (stuck > 0) await sleep(stuck % 4 === 0 ? 700 : 60);
   }
   throw new Error(`No control like ${name} by keyboard. Reached: ${[...seen].join(' | ')}`);
 }
