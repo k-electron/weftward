@@ -1,0 +1,79 @@
+/**
+ * Every menu works from the home row: F back, J on, Space choose. Arrows, Enter and Esc too.
+ *
+ * Put `data-nav` on anything focusable. Give an overlay `data-nav-scope`: the last scope in the
+ * page wins, so what's under it can't be reached. `data-nav-first` gets focus when a scope appears.
+ */
+import { audio, back } from '../app/store.ts';
+
+let quietUntil = 0;
+let off = false;
+
+/** Ignore menu keys briefly, so the end of a typed line can't choose something by accident. */
+export function guardNav(ms = 450): void {
+  quietUntil = performance.now() + ms;
+}
+
+/** Turn menu keys off while the player is typing a line. */
+export function setNavEnabled(on: boolean): void {
+  off = !on;
+}
+
+function scope(): ParentNode {
+  const all = document.querySelectorAll('[data-nav-scope]');
+  return all[all.length - 1] ?? document;
+}
+
+function items(): HTMLElement[] {
+  return [...scope().querySelectorAll<HTMLElement>('[data-nav]')].filter(
+    (el) => el.offsetParent !== null && !el.hasAttribute('disabled'),
+  );
+}
+
+export function focusFirst(): void {
+  const all = items();
+  (all.find((el) => el.hasAttribute('data-nav-first')) ?? all[0])?.focus();
+}
+
+function step(by: number): void {
+  const all = items();
+  if (!all.length) return;
+  const at = all.indexOf(document.activeElement as HTMLElement);
+  const next = at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length;
+  all[next]?.focus();
+  all[next]?.scrollIntoView({ block: 'nearest' });
+  audio.value?.ui('move');
+}
+
+function onKey(e: KeyboardEvent): void {
+  if (off || e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = document.activeElement as HTMLElement | null;
+  const typing = el?.matches('input:not([type=range]):not([type=checkbox]), textarea') ?? false;
+  if (typing && e.code !== 'Escape' && e.code !== 'Enter') return;
+  const slider = el?.matches('input[type=range]') ?? false;
+
+  const move =
+    e.code === 'KeyF' || e.code === 'ArrowUp' || (e.code === 'ArrowLeft' && !slider)
+      ? -1
+      : e.code === 'KeyJ' || e.code === 'ArrowDown' || (e.code === 'ArrowRight' && !slider)
+        ? 1
+        : 0;
+  const choose = e.code === 'Space' || e.code === 'Enter';
+  if (!move && !choose && e.code !== 'Escape') return;
+  e.preventDefault();
+  if (performance.now() < quietUntil) return;
+  if (move) return step(move);
+  if (e.repeat) return;
+  if (e.code === 'Escape') {
+    const close = scope().querySelector<HTMLElement>('[data-nav-back]');
+    audio.value?.ui('back');
+    return close ? close.click() : back();
+  }
+  if (el && items().includes(el)) el.click();
+  else focusFirst();
+}
+
+export function startNav(): () => void {
+  window.addEventListener('keydown', onKey);
+  return () => window.removeEventListener('keydown', onKey);
+}

@@ -1,0 +1,32 @@
+:root {
+  --indigo: #141c33;
+  --indigo-2: #1d2847;
+  --woad: #3d6a8f;
+  --woad-soft: #8fb3cc;
+  --linen: #efe6d2;
+  --linen-dim: #b9b19f;
+  --weld: #e6b549;
+  --madder: #c2492f;
+  --madder-soft: #ef9079;
+  --verdigris: #5a9c86;
+  --verdigris-soft: #93cbb7;
+  --walnut: #2a2320;
+  --walnut-2: #3a302b;
+  --seam: #ffffff1f;
+
+  --font-title: "Grenze Gotisch", serif;
+  --font-ui: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-type: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 72px;
+  --radius: 6px;
+  --text-scale: 1;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
