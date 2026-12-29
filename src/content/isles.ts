@@ -158,7 +158,7 @@ export const ISLES: readonly Isle[] = [
   {
     level: 10,
     name: 'Morrow',
-    skill: 'Show all nine keys cold, with no help, on a new day.',
+    skill: 'Show all nine keys cold, with no help, after a rest.',
     arrive:
       'The last isle only comes out after a rest. It is quiet, a bit chilly, and it does not do hints.',
     mended: 'Morning arrives on all ten isles at once. The edge of the sky holds.',
@@ -176,6 +176,11 @@ export function isleFor(level: number): Isle | null {
   return ISLES.find((isle) => isle.level === level) ?? null;
 }
 
-/** The isles to show as mended. The last guardian stays until the whole phase is done. */
+/**
+ * The isles to show as mended. The last guardian stays until the whole phase is done, and then
+ * every isle is home, those travelled on from too.
+ */
 export const homeIsles = (record: LearnerRecord): number[] =>
-  record.passed.filter((level) => level !== ISLES.length || record.phaseDone);
+  record.phaseDone
+    ? ISLES.map((isle) => isle.level)
+    : record.passed.filter((level) => level !== ISLES.length);

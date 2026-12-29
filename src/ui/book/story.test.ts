@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { RunLog } from '../../app/profile.ts';
 import { newRecord } from '../../core/index.ts';
-import type { LetterVerdict, Requirement, RunSummary } from '../../core/types.ts';
+import type {
+  KeyRecord,
+  LearnerRecord,
+  LetterVerdict,
+  Requirement,
+  RunSummary,
+} from '../../core/types.ts';
 import { headline, subline } from '../components/words.ts';
-import { better, nextUp } from './story.ts';
+import { better, nextUp, waitingWords } from './story.ts';
 
 const letters = (key: string, clean: number, missed = 0, helped = 0): LetterVerdict[] =>
   [
@@ -108,11 +114,39 @@ describe('what to work on next', () => {
   });
 });
 
+describe('while the check waits', () => {
+  /** Every key kept but D, which was solid before this visit and has had `first` tries in it. */
+  function waiting(first: boolean[], solid = true): LearnerRecord {
+    const record = { ...newRecord(), sitting: 3 };
+    for (const [key, k] of Object.entries(record.keys))
+      record.keys[key] = { ...k, solid: true, solidSitting: 1, kept: true };
+    const d = record.keys.d as KeyRecord;
+    record.keys.d = { ...d, kept: false, solid, sittingFirst: first };
+    return record;
+  }
+
+  it('puts a key that has had its turn off to the next visit', () => {
+    expect(waitingWords(waiting([false, false, false, false]))).toBe(
+      'D gets its next chance at your next visit. Use your left middle finger.',
+    );
+  });
+
+  it('does not say the next visit of a key the visit can still keep', () => {
+    expect(waitingWords(waiting([false]))).toContain('The check can do that');
+  });
+
+  it('asks for a slipped key to be made solid first', () => {
+    expect(waitingWords(waiting([], false))).toContain('solid again first');
+  });
+});
+
 describe('the headline', () => {
   it('only says a guardian has gone when it was seen to go', () => {
     const passed = summary([], { outcome: 'passed' });
     expect(headline(passed, 'Hush', false, '')).toBe('You passed the check');
     expect(headline(passed, 'Hush', true, '')).toBe('Hush has gone');
+    const replay = summary([], { mode: 'practice' });
+    expect(headline(replay, 'Vell', true, 'F is solid')).toBe('Vell has gone');
   });
 
   it('says the news where nothing is over, and what is left under it', () => {

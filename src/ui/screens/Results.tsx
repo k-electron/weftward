@@ -1,6 +1,6 @@
 /**
  * What a crossing brought home, in order: the news, what is left here, what to work on and the way
- * on. Then a short row of numbers and the knots. The rest is behind "More".
+ * on. Then a short row of numbers, the knots and any story page. The rest is behind "More".
  */
 
 import { useState } from 'preact/hooks';
@@ -24,7 +24,7 @@ import type { Requirement, RunSummary, StarGate } from '../../core/types.ts';
 import { keyMark, keyName, MARK_LABEL } from '../book/analysis.ts';
 import { DataTable } from '../book/Figure.tsx';
 import { PHASE } from '../book/phase.ts';
-import { better, keyShares, nextUp } from '../book/story.ts';
+import { better, keyShares, nextUp, waitingWords } from '../book/story.ts';
 import { checkAhead, checkWords } from '../components/check.ts';
 import { Dialog } from '../components/Dialog.tsx';
 import { Dust } from '../components/Dust.tsx';
@@ -82,6 +82,8 @@ const saidAbout = new WeakMap<CrossingResult, Said>();
 
 function sayAbout(p: Profile, result: CrossingResult): Said {
   const { summary } = result;
+  // A guardian beaten in practice is a pass, to the words about what comes next too.
+  const told: RunSummary = result.guardianLeft ? { ...summary, outcome: 'passed' } : summary;
   // The crossing just ended is already the newest in the record.
   const said = saidAbout.get(result) ?? {
     card: dueCard(p, summary),
@@ -89,13 +91,13 @@ function sayAbout(p: Profile, result: CrossingResult): Said {
       trigger: 'results',
       record: p.learner,
       game: p.game,
-      summary,
+      summary: told,
       quiet: !shows(PHASE, p.learner).advisor,
       now: clock.now(),
       seed: p.game.crossings,
     }),
     better: better(summary, p.runs.slice(0, -1)),
-    next: nextUp(p.learner, summary, p.runs),
+    next: nextUp(p.learner, told, p.runs),
   };
   saidAbout.set(result, said);
   return said;
@@ -190,7 +192,6 @@ function More({ p, result, tip, onClose }: MoreProps) {
   const open = shows(PHASE, p.learner);
   const knots = openKnots(summary.requirements, oldKnots(p.runs, summary.isle));
   const changes = changeWords(summary);
-  const page = open.story ? PAGES.find((pg) => pg.id === result.page) : undefined;
   return (
     <Dialog title="More about this crossing" class="more">
       <div class="more-body scroll">
@@ -240,13 +241,6 @@ function More({ p, result, tip, onClose }: MoreProps) {
             <p>{tip.text}</p>
           </section>
         )}
-        {page && (
-          <section>
-            <h3>A page turned up: {page.title}</h3>
-            <p>{page.text}</p>
-            <p class="muted small">It is kept in the Almanac, your rule book.</p>
-          </section>
-        )}
       </div>
       <MoreBelow />
       <button type="button" class="btn" data-nav data-nav-first data-nav-back onClick={onClose}>
@@ -265,6 +259,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const [said] = useState(() => sayAbout(p, result));
   const [card, setCard] = useState(said.card);
   const [more, setMore] = useState(false);
+  const [reading, setReading] = useState(false);
   const still = p.settings.reduceMotion;
   const dust = useCountUp(result.dust, still);
   const weave = useCountUp(result.weave, still);
@@ -282,12 +277,20 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
   const tied = knots.filter((r) => !r.met);
   const retied = retiedWords(result.retied);
   const check = checkAhead(p.learner);
-  const page = PAGES.find((pg) => pg.id === result.page);
+  const page = open.story ? PAGES.find((pg) => pg.id === result.page) : undefined;
   const { gate } = summary;
   const resting = waitsForRest(p.learner);
   const done = p.learner.phaseDone;
   const onward = !gate && !resting && !done;
   const replay = summary.isle !== p.learner.level || done;
+  // While the check rests, this screen says what Homerow says: stop, and come back to it.
+  const waiting = check && !check.open ? check : null;
+  const failedCheck =
+    summary.mode === 'level' && summary.level === PHASE.levels.length && !summary.newlyKept.length;
+  const next = waiting
+    ? (waitingWords(p.learner) ??
+      (failedCheck ? said.next : 'Nothing to practise first. Go straight to the check next visit.'))
+    : said.next;
 
   const putAway = () => {
     if (!card) return;
@@ -315,8 +318,8 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
             {under && <p class="results-left">{under}</p>}
           </header>
 
-          <p class="results-next">{said.next}</p>
-          {check && !check.open && <p class="results-note">{checkWords(check)}</p>}
+          <p class="results-next">{next}</p>
+          {waiting && <p class="results-note">{checkWords(waiting)}</p>}
 
           {onward ? (
             <button
@@ -337,7 +340,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
               data-nav-back
               onClick={() => go({ name: 'homerow' })}
             >
-              {gate ? 'Choose an isle' : 'Home'}
+              {gate ? 'Choose an isle' : resting ? 'Finish for today' : 'Home'}
             </button>
           )}
 
@@ -383,9 +386,20 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
 
           {starsHere && <StarLine summary={summary} ahead={gateAhead(p)} />}
 
+          {page && (
+            <section class="results-page" aria-label="A page turned up">
+              <p>
+                <strong>A page turned up: {page.title}.</strong> {page.text}
+              </p>
+              <button type="button" class="btn btn-small" data-nav onClick={() => setReading(true)}>
+                Read on
+              </button>
+            </section>
+          )}
+
           <nav class="results-actions" aria-label="More and where next">
             <button type="button" class="btn btn-small" data-nav onClick={showMore}>
-              More{page && open.story ? ': a page turned up' : ''}
+              More
             </button>
             {onward && (
               <button
@@ -399,7 +413,7 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
               </button>
             )}
             {/* Going back over an isle is for stars, so it waits for them. */}
-            {replay && open.stars && (
+            {replay && open.stars && !resting && (
               <button
                 type="button"
                 class="btn btn-small"
@@ -439,6 +453,22 @@ function Report({ p, result }: { p: Profile; result: CrossingResult }) {
         <More p={p} result={result} tip={said.tip} onClose={() => setMore(false)} />
       )}
       {warning}
+      {page && reading && !card && (
+        <Dialog title={page.title}>
+          <p>{page.text}</p>
+          <p class="muted small">It is kept in the Almanac, your rule book.</p>
+          <button
+            type="button"
+            class="btn"
+            data-nav
+            data-nav-first
+            data-nav-back
+            onClick={() => setReading(false)}
+          >
+            Close
+          </button>
+        </Dialog>
+      )}
       {card && (
         <Dialog title={card.title} class="results-card">
           <p>{card.text}</p>

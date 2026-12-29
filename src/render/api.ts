@@ -16,6 +16,8 @@ export type StageScene =
   | {
       name: 'homerow';
       town: string[];
+      /** Keys that have held up after a rest, 0..9: a lantern in town for each. */
+      kept?: number;
       passed: number[];
       /** Null until stars mean something to the player: none are drawn. */
       stars: Record<number, number> | null;

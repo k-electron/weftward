@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { loadPhase } from '../core/index.ts';
 import { ALL } from '../core/layout.ts';
+import { newRecord } from '../core/learner/record.ts';
+import { createTypist, KINDS } from '../core/sim/learner.ts';
+import { playRun } from '../core/sim/play.ts';
 import type { KeyRecord, LearnerRecord, RunSummary } from '../core/types.ts';
 import { DRAFT_AFTER } from '../game/crossing.ts';
 import { pickTip, TIPS, type TipContext } from './advisor.ts';
 import { almanac, SECTIONS } from './almanac.ts';
-import { ISLES } from './isles.ts';
-import { nextPage, PAGES } from './pages.ts';
+import { homeIsles, ISLES } from './isles.ts';
+import { nextPage, PAGES, turnsUp } from './pages.ts';
 import { STRANDS } from './strands.ts';
 import { TUTORIAL, type TutorialTrigger, tutorialSteps } from './tutorial.ts';
 
@@ -32,6 +35,12 @@ describe('content', () => {
     for (const set of [PAGES, TUTORIAL, TIPS, BOOK]) {
       expect(new Set(set.map((item) => item.id)).size).toBe(set.length);
     }
+  });
+
+  it('brings every isle home once the phase is done, those travelled on from too', () => {
+    const passed = [1, 2, 3, 4, 5, 6, 9, 10];
+    expect(homeIsles({ ...record(), passed })).not.toContain(7);
+    expect(homeIsles({ ...record(), passed, phaseDone: true })).toHaveLength(ISLES.length);
   });
 
   it('covers every level and key', () => {
@@ -127,6 +136,33 @@ describe('pages and tutorial', () => {
     expect(nextPage([], false)).toBe(PAGES[0]);
     expect(nextPage(early, false)).toBeNull();
     expect(nextPage(early, true)?.last).toBe(true);
+  });
+
+  // Real learners, played through the whole phase: the story should last about as long as they do.
+  it.each(['quick', 'steady', 'levels-at-90'] as const)('lasts a %s learner the phase', (kind) => {
+    const typist = createTypist(KINDS[kind], 1);
+    let learner = newRecord();
+    let now = NOW;
+    const found: string[] = [];
+    const turned: number[] = [];
+    let crossings = 0;
+    while (!learner.phaseDone && crossings < 60) {
+      now += crossings % 6 === 0 ? 86_400_000 : 360_000;
+      learner = playRun(phase, learner, typist, now, crossings).record;
+      crossings++;
+      const page =
+        learner.level >= phase.showsFrom.story ? turnsUp(found, learner, crossings) : null;
+      if (page) {
+        found.push(page.id);
+        turned.push(crossings);
+      }
+    }
+    const story = PAGES.length - 1;
+    expect(found.length).toBeGreaterThanOrEqual(story - 2);
+    // Not used up early, and never long without one.
+    expect(turned.at(-1)).toBeGreaterThanOrEqual(crossings - 3);
+    const gaps = turned.map((at, i) => at - (turned[i - 1] ?? at));
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(6);
   });
 
   it('does not repeat a tutorial step', () => {

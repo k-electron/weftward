@@ -1,4 +1,6 @@
-/** The backstory, as pages found one per crossing, in order. */
+/** The backstory, as pages found in order, spread over the phase. */
+import type { LearnerRecord } from '../core/types.ts';
+import { ISLES } from './isles.ts';
 
 export interface Page {
   id: string;
@@ -82,18 +84,45 @@ export const PAGES: readonly Page[] = [
   {
     id: 'page-bobbin-tally',
     title: "Bobbin's tally, scratched inside the hatch",
-    text: 'Visitors to the ship since she left. One man after the cheese. One woman who wanted the sail for curtains. Several brisk people who laid a great deal of thread and watched none of it. I have told all of them I am waiting for a hand. That is not quite honest. I have been waiting for Maudry. I leave her cushion by the tiller. I do not think she is coming back to sit on it.',
+    text: 'Visitors to the ship since Maudry went up. One man after the cheese. One woman who wanted the sail for curtains. Several brisk people who laid a great deal of thread and watched none of it. I have told all of them I am waiting for a hand. That is not quite honest. I have been waiting for Maudry. I leave her cushion by the tiller. I do not think she is coming back to sit on it.',
   },
   {
     id: 'page-look-up',
     title: 'A new page, in fresh ink',
     last: true,
-    text: 'The edge holds. Ten isles, ten names, nine strands pulling true. I was not waiting for you, and I will not pretend. You are only the one who came and watched what you wove. That turns out to be the better thing to be. You typed all nine home keys with nothing on the screen to help. If your eyes stayed up here, that is typing without looking. It is one row. The rest of the keyboard is still ahead of you, under sky nobody has said aloud in years. E is up there, which I am told is very popular. So, I hope, is Maudry. Bring the cushion.',
+    text: 'Hush has gone. The first of the moths was the last to let go, and it gave back the first name it ever kept. The edge holds. I am Bobbin, the brass bird on your ship. Maudry made me, had this ship built, and went up to mend the high rows. Wait for a hand, she said. You typed all nine home keys with nothing on the screen to help. The other rows are still up there, under sky nobody has said aloud in years. So, I hope, is Maudry. Bring her cushion.',
   },
 ];
 
 /** The one that ends Phase 1. */
 export const LAST_PAGE = PAGES.find((p) => p.last) as Page;
+
+/**
+ * How many pages a learner may have by now: one when the story opens, more for isles mended, keys
+ * kept and the check, and a slow trickle for time at the loom. A crossing turns up one at most.
+ */
+function pagesDue(record: LearnerRecord, crossings: number): number {
+  const mended = record.passed.filter((level) => level < ISLES.length).length;
+  const kept = Object.values(record.keys).filter((key) => key.kept).length;
+  return (
+    1 +
+    Math.floor(mended / 2) +
+    Math.floor(kept / 3) +
+    (record.checkPassed ? 2 : 0) +
+    Math.floor(crossings / 4)
+  );
+}
+
+/** The page this crossing turns up, if one is due. `crossings` counts it. */
+export function turnsUp(
+  found: readonly string[],
+  record: LearnerRecord,
+  crossings: number,
+): Page | null {
+  const page = nextPage(found, record.phaseDone);
+  const held = PAGES.filter((p) => !p.last && found.includes(p.id)).length;
+  return page && (page.last || held < pagesDue(record, crossings)) ? page : null;
+}
 
 /** The page the next crossing turns up, or null when there's nothing to find yet. */
 export function nextPage(found: readonly string[], phaseDone: boolean): Page | null {

@@ -1,7 +1,7 @@
 /** The hub and the map: ten isles in a row, the one you're headed for, and the way out. */
 import { useEffect, useState } from 'preact/hooks';
 import { clock } from '../../app/clock.ts';
-import type { Profile } from '../../app/profile.ts';
+import type { Profile, RunLog } from '../../app/profile.ts';
 import { audio, go, profile, stage, updateProfile } from '../../app/store.ts';
 import { pickTip } from '../../content/advisor.ts';
 import { homeIsles, ISLES, type Isle, isleFor } from '../../content/isles.ts';
@@ -12,7 +12,8 @@ import { CHART } from '../../render/chart.ts';
 import { phaseProgress } from '../book/analysis.ts';
 import { type Finding, findings } from '../book/findings.ts';
 import { PHASE } from '../book/phase.ts';
-import { atCheck, checkAhead, checkWords } from '../components/check.ts';
+import { waitingWords } from '../book/story.ts';
+import { atCheck, type Check, checkAhead, checkWords } from '../components/check.ts';
 import { Dust } from '../components/Dust.tsx';
 import { KeyHint } from '../components/KeyHint.tsx';
 import { knotCount, knotShort, oldKnots, openKnots } from '../components/knotwords.ts';
@@ -162,14 +163,48 @@ function PhaseDone({ useful }: { useful: Finding | undefined }) {
   );
 }
 
+/** What has been typed this visit and today, which for most people are the same thing. */
+function todayWords(runs: readonly RunLog[], sitting: number, now: number): string | null {
+  const day = new Date(now).toDateString();
+  const today = runs.filter((r) => r.sitting === sitting || new Date(r.at).toDateString() === day);
+  if (!today.length) return null;
+  const right = today
+    .flatMap((r) => Object.values(r.keys))
+    .reduce((sum, [clean]) => sum + clean, 0);
+  const crossings = `${today.length} ${today.length === 1 ? 'crossing' : 'crossings'}`;
+  return `Today: ${crossings} and ${right.toLocaleString('en-GB')} letters right first time.`;
+}
+
+/** The check waits for a rest, so the thing to do is stop: a goodbye, and when to come back. */
+function Goodbye({ p, check }: { p: Profile; check: Check }) {
+  const today = todayWords(p.runs, p.learner.sitting, clock.now());
+  const keys = waitingWords(p.learner);
+  const lit = phaseProgress(p.learner).kept;
+  return (
+    <section class="panel goodbye" aria-labelledby="goodbye-title">
+      <h2 id="goodbye-title">Good work today</h2>
+      {today && <p>{today}</p>}
+      {lit > 0 && (
+        <p>{lit} of 9 town lanterns are lit, one for each key that held up after a rest.</p>
+      )}
+      {keys && <p>{keys}</p>}
+      <p class="goodbye-when">{checkWords(check)}</p>
+    </section>
+  );
+}
+
 export function Homerow() {
   const p = profile.value;
   const [useful] = useState(() =>
     p?.learner.phaseDone ? findings(p.learner, p.runs, 1)[0] : undefined,
   );
-  const [chosen, setChosen] = useState(() => useful?.level ?? (p ? offeredIsle(p.learner) : 1));
+  // Until an isle is picked it is the one on offer, which changes when the check opens.
+  const [picked, setPicked] = useState<number | null>(useful?.level ?? null);
+  const chosen = picked ?? (p ? offeredIsle(p.learner) : 1);
   /** The isle on the card: the chosen one, or one still ahead that was asked about. */
-  const [shown, setShown] = useState(chosen);
+  const [asked, setShown] = useState<number | null>(null);
+  const shown = asked ?? chosen;
+  const [, redraw] = useState(0);
   // Said once: the crossing that was under way when the game was closed.
   const [cutShort] = useState(() => p?.midCrossing === true);
   useEffect(() => {
@@ -194,6 +229,15 @@ export function Homerow() {
   useHomeScene();
   useScreenFocus();
 
+  // A page left open while the check rests has to show it when it opens.
+  const ahead10 = p ? checkAhead(p.learner) : null;
+  const opensAt = ahead10 && !ahead10.open ? ahead10.opensAt : null;
+  useEffect(() => {
+    if (opensAt === null) return;
+    const timer = setTimeout(() => redraw((n) => n + 1), opensAt - clock.now() + 1000);
+    return () => clearTimeout(timer);
+  }, [opensAt]);
+
   useEffect(() => {
     if (tip)
       updateProfile((now) => ({ ...now, game: { ...now.game, tips: [...now.game.tips, tip.id] } }));
@@ -211,7 +255,9 @@ export function Homerow() {
   const open = shows(PHASE, record);
   const gate = gateFor(record);
   const resting = waitsForRest(record);
-  const check = checkAhead(record);
+  const check = ahead10;
+  /** The check is next and still resting: stopping is the main choice, practice the other. */
+  const waiting = check && !check.open ? check : null;
   const ahead = nextGate(record);
   const progress = progressWords(record);
   const total = ISLES.reduce((n, i) => n + starsOn(record, i.level), 0);
@@ -235,8 +281,11 @@ export function Homerow() {
     }
     audio.value?.ui('choose');
     setSaid('');
-    setChosen(level);
-    document.querySelector<HTMLElement>('.go')?.focus();
+    setPicked(level);
+    // A frame later, when the button says where it goes.
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(waiting ? '.go-on' : '.go')?.focus(),
+    );
   };
 
   const looked = isleFor(seen ?? shown) ?? isle;
@@ -261,9 +310,13 @@ export function Homerow() {
           </p>
         )}
 
-        <IsleCard p={p} isle={isleFor(shown) ?? isle} />
+        {waiting ? (
+          <Goodbye p={p} check={waiting} />
+        ) : (
+          <IsleCard p={p} isle={isleFor(shown) ?? isle} />
+        )}
 
-        {check && <p class="notice-line">{checkWords(check)}</p>}
+        {check && !waiting && <p class="notice-line">{checkWords(check)}</p>}
         {record.phaseDone && <PhaseDone useful={useful} />}
         {record.checkPassed && !record.phaseDone && (
           <p class="notice-line">
@@ -276,10 +329,15 @@ export function Homerow() {
           class="btn btn-primary go"
           data-nav
           data-nav-first
-          onClick={() => start(chosen)}
+          onClick={() => (waiting ? go({ name: 'title' }) : start(chosen))}
         >
-          {goLabel}
+          {waiting ? 'Goodbye for now' : goLabel}
         </button>
+        {waiting && (
+          <button type="button" class="btn btn-small go-on" data-nav onClick={() => start(chosen)}>
+            {goLabel} (moves the check)
+          </button>
+        )}
 
         <section class={`panel route ${gate ? 'route-gated' : ''}`} aria-label="The ten isles">
           {open.stars && (

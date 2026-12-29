@@ -11,6 +11,8 @@ export interface RunFacts {
   pass: PassRules;
   /** Practice chosen by the engine because the learner's level is waiting for stars. */
   forStars: boolean;
+  /** Practice still owed after the last check. It is no test of the level it is typed on. */
+  filling: boolean;
   lines: readonly LineScore[];
   texts: readonly string[];
 }
@@ -123,7 +125,7 @@ function practice(phase: Phase, facts: RunFacts, before: LearnerRecord): Progres
   const { runs: _, ...pass } = facts.pass;
   const requirements = requirementsFor(phase, facts.level, pass, [], evidence);
   let record = before;
-  const older = facts.level < record.level;
+  const older = facts.level < record.level && !facts.filling;
   if (older && requirements.every((r) => r.met) && !record.passed.includes(facts.level)) {
     record = { ...record, passed: [...record.passed, facts.level] };
   }
@@ -133,7 +135,7 @@ function practice(phase: Phase, facts: RunFacts, before: LearnerRecord): Progres
 function tieOff(phase: Phase, facts: RunFacts, progress: Progress): Progress {
   const { record } = progress;
   const evidence: Evidence = { ...facts, record, runsAtLevel: 0 };
-  const passedNow = progress.requirements.every((r) => r.met);
+  const passedNow = !facts.filling && progress.requirements.every((r) => r.met);
   const tiedOff = record.loose.filter(
     (end) =>
       !progress.carried.includes(end) &&
@@ -157,6 +159,7 @@ function phaseEnd(phase: Phase, progress: Progress): Progress {
 }
 
 function award(phase: Phase, facts: RunFacts, progress: Progress): Progress {
+  if (facts.filling) return progress;
   const { level } = facts;
   let { record } = progress;
   const before = record.stars[level] ?? 0;

@@ -234,7 +234,7 @@ export async function setOut(page: Page): Promise<void> {
     await settle();
   }
   if ((await read(page)).screen === 'results') {
-    await choose(page, /^(Next crossing|Home|Choose an isle)$/);
+    await choose(page, /^(Next crossing|Home|Finish for today|Choose an isle)$/);
     await page.waitForFunction(
       () => (window as unknown as { __weftward: State }).__weftward.screen !== 'results',
     );

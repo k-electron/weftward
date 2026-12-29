@@ -42,8 +42,8 @@ const rest = `after at least ${PHASE.sittingGapHours} hours without playing`;
 const spoils = 'Any practice first, even a warm-up, moves it to your next visit';
 
 export function checkWords(check: Check, now = clock.now()): string {
-  if (check.open) return `${check.isle}’s check is open now, with no help. ${spoils}, ${rest}.`;
-  return `${check.isle}’s check comes first thing on a new visit, ${rest}. ${spoils}. Stop now and it opens at ${whenWords(check.opensAt, now)}.`;
+  if (check.open) return `${check.isle}’s check is open now, with no help. ${spoils}.`;
+  return `${check.isle}’s check opens at ${whenWords(check.opensAt, now)}, after ${PHASE.sittingGapHours} hours without playing. Practice today can’t pass it, and even a warm-up moves it later.`;
 }
 
 export const spoilWords = `${spoils}, ${rest}.`;

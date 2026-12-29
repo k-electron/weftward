@@ -18,7 +18,7 @@ You are a new **hand** aboard the **_Weftward_**, a loom-shuttle the size of a b
 - **The Nine Strands**, one per key. F and J are the **Pins**, the two with a bump you can feel in the dark. D and K the Tall Pair, S and L the Ring-bound, A and ; the Small Hands, space the Common Thread. A strand is New, Settling, Solid or **Kept** (it held up on a later day).
 - **Bobbin**, a brass spool-bird who has crewed every shuttle since the first. Dry, kind, brief. The advisor.
 - **Moths**: nibblers, dusters, cocoons, lantern moths. They leave dust when a pull catches them. They don't hurt you. Missed ones fly off.
-- **The Ten**: one named guardian moth per isle, a rogues' gallery in the shipyard. A guardian is tied to its isle by **knots**, and _the knots are the level's real test_. A knot comes loose the moment it is met and stays loose for that crossing. The guardian leaves only at the finish of a crossing that passes the isle (isle 10: when the phase is done), taking the moths still out, and their dust, with it. No charm loosens a knot.
+- **The Ten**: one named guardian moth per isle, a rogues' gallery in the shipyard. A guardian is tied to its isle by **knots**, and _the knots are the level's real test_. A knot comes loose the moment it is met and stays loose for that crossing. The guardian leaves only at the finish of a crossing that passes the isle (isle 10: when the phase is done, and then every isle still adrift comes home too), taking the moths still out, and their dust, with it. No charm loosens a knot.
 - **Loose ends**: what travelled on unfinished. Tied off by isle 5 or isle 10.
 
 ### Stars and gates

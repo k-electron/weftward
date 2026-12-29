@@ -186,6 +186,17 @@ describe('after the check, with practice still owed', () => {
     for (const paid of 'asdfjkl') expect(gained(';'), paid).toBeGreaterThan(2 * gained(paid));
   });
 
+  it('says nothing about the isle it is played on', () => {
+    const record = owing();
+    const isle = last - 1;
+    record.passed = passed.filter((level) => level !== isle);
+    record.stars = { [isle]: 1 };
+    const { record: after, summary } = typeAll(start(record));
+    expect(summary.outcome).toBe('phase done');
+    expect(after.passed).not.toContain(isle);
+    expect(after.stars[isle]).toBe(1);
+  });
+
   it('leaves a replay picked by hand on the isle picked', () => {
     const run = startRun(phase, { record: owing(), now: NOW, seed: 7, practiceLevel: last - 1 });
     expect(run).toMatchObject({ isle: last - 1, level: last - 1 });

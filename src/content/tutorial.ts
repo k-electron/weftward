@@ -124,7 +124,7 @@ export const TUTORIAL: readonly TutorialStep[] = [
     id: 'tut-check',
     trigger: 'check',
     title: 'The check',
-    text: 'First thing on a new visit, with no help at all: 85 in 100 letters right, at 10 words a minute. If it is not there yet, you practise and try on another visit.',
+    text: 'First thing on a new visit, with no help: 85 in 100 letters right, at 10 words a minute. Every key must also hold up after a rest. Not there yet? Try again another visit.',
   },
   {
     id: 'tut-loose-knot',

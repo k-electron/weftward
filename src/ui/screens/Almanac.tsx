@@ -240,7 +240,7 @@ export function Almanac({ entry: asked, onClose }: { entry?: string; onClose?: (
                         {inSection(name).map(link)}
                         {name === STORY && story.length === 0 && (
                           <li class="muted toc-empty">
-                            No pages yet. Each crossing can turn one up.
+                            No pages yet. They turn up as you mend the sky.
                           </li>
                         )}
                       </ul>

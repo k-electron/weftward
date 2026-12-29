@@ -66,6 +66,12 @@ function door(t: Town, x: number, y: number, z: number, lit: boolean): void {
   if (lit) pane(t, [0.02, 0.022, 0.008], WARM, { at: [x, y + 0.072, z] });
 }
 
+const TALL = [0.075, 0.1, 0.15, 0.115, 0.115, 0.15, 0.1, 0.075];
+const ROOF_XS = [-0.6, -0.45, -0.3, -0.14, 0.14, 0.3, 0.45, 0.6];
+const width = (i: number): number => (i === 0 || i === 7 ? 0.085 : 0.105);
+/** The ridge of the `i`th house above its ground, as `gable` builds it. */
+const houseTop = (i: number): number => (TALL[i] as number) + width(i) * 0.62;
+
 /** The eight houses. F and J carry the bump you can feel in the dark. */
 function houses(t: Town): void {
   const walls = [0xd9c9a6, 0xc7a47e, 0xbfc4c0, 0xd8b98a, 0xd8b98a, 0xbfc4c0, 0xc7a47e, 0xd9c9a6];
@@ -79,14 +85,12 @@ function houses(t: Town): void {
     0x4f7d6d,
     0x7a4a5c,
   ];
-  const tall = [0.075, 0.1, 0.15, 0.115, 0.115, 0.15, 0.1, 0.075];
-  const xs = [-0.6, -0.45, -0.3, -0.14, 0.14, 0.3, 0.45, 0.6];
   for (let i = 0; i < 8; i++) {
-    const x = xs[i] as number;
+    const x = ROOF_XS[i] as number;
     const z = 0.02;
     const y = ground(x, z);
-    const w = i === 0 || i === 7 ? 0.085 : 0.105;
-    const h = tall[i] as number;
+    const w = width(i);
+    const h = TALL[i] as number;
     gable(t, [x, y, z], w, h, 0.12, walls[i] as number, roofs[i] as number);
     door(t, x - 0.014, y, z + 0.062, true);
     pane(t, [0.022, 0.022, 0.008], WARM, { at: [x + 0.026, y + h * 0.66, z + 0.062] });
@@ -100,6 +104,37 @@ function houses(t: Town): void {
         return [x - 0.012 + Math.cos(a) * 0.022, y + h * 0.82 + Math.sin(a) * 0.022, z + 0.064];
       });
       t.solid.tube(ring, 0.005, DYE.brass, 4);
+    }
+  }
+}
+
+/**
+ * A line of lanterns over the roofs, one for each of the nine keys, lit once the key has held up
+ * after a rest. It goes up with the first, so the town changes without anything being bought.
+ */
+function lanterns(t: Town, lit: number): void {
+  if (lit <= 0) return;
+  // The ends are posts; between them, the front of each roof.
+  const roofs = ROOF_XS.map((x, i): V3 => [x, ground(x, 0.02) + houseTop(i) + 0.012, 0.1]);
+  const posts = [-0.72, 0.72].map((x): V3 => [x, ground(x, 0.1) + 0.2, 0.1]);
+  for (const [x, y, z] of posts) {
+    t.solid.box([0.012, y - ground(x, z), 0.012], DYE.oakDark, {
+      at: [x, (y + ground(x, z)) / 2, z],
+    });
+  }
+  const line = [posts[0] as V3, ...roofs, posts[1] as V3];
+  for (let i = 0; i < 9; i++) {
+    const [ax, ay, az] = line[i] as V3;
+    const [bx, by, bz] = line[i + 1] as V3;
+    const at: V3 = [(ax + bx) / 2, (ay + by) / 2 - 0.022, (az + bz) / 2];
+    const sag: V3 = [at[0], at[1] + 0.012, at[2]];
+    t.solid.tube([[ax, ay, az], sag, [bx, by, bz]], 0.003, DYE.linen, 3);
+    const size: V3 = [0.02, 0.026, 0.02];
+    if (i < lit) {
+      t.glow.ball(size, 0xffdc8a, { at }, 7);
+      t.lamps.push(at);
+    } else {
+      t.solid.ball(size, DYE.walnut, { at }, 7);
     }
   }
 }
@@ -479,11 +514,12 @@ function cairn(t: Town, i: number): void {
   }
 }
 
-export function buildTown(built: readonly string[]): Town {
+export function buildTown(built: readonly string[], kept = 0): Town {
   const t: Town = { solid: meshBuilder(), glow: meshBuilder(), lamps: [] };
   const rand = rng(21);
   houses(t);
   common(t);
+  lanterns(t, kept);
   let unknown = 0;
   for (const id of built) {
     const piece = PIECES[id];

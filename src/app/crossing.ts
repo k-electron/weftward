@@ -6,7 +6,7 @@ import { type Signal, signal } from '@preact/signals';
 import { pickTip } from '../content/advisor.ts';
 import { isleIntro } from '../content/intro.ts';
 import { homeIsles } from '../content/isles.ts';
-import { LAST_PAGE, nextPage } from '../content/pages.ts';
+import { LAST_PAGE, turnsUp } from '../content/pages.ts';
 import { shows } from '../content/shows.ts';
 import { explained, type TutorialTrigger, tutorialSteps } from '../content/tutorial.ts';
 import { confusedPairs, loadPhase, metKeys, starGate, startRun, weakKeys } from '../core/index.ts';
@@ -585,7 +585,14 @@ export function startSession(practiceLevel?: number): Session {
   function bank(): RunSummary {
     const before = run.record();
     const { record, summary } = run.finish();
-    const result = crossing.finish(summary);
+    // Practice can pass an isle travelled on from, and its guardian leaves then like any other.
+    const beaten =
+      summary.isle === summary.level &&
+      summary.mode === 'practice' &&
+      !before.phaseDone &&
+      !before.passed.includes(summary.level) &&
+      record.passed.includes(summary.level);
+    const result = crossing.finish(beaten ? { ...summary, outcome: 'passed' } : summary);
     departing = result.events.some((e) => e.type === 'guardianLeaves');
     if (departing) {
       if (summary.outcome === 'phase done' && view.value.level !== finalIsle) toLastIsle(before);
@@ -606,11 +613,12 @@ export function startSession(practiceLevel?: number): Session {
       weave: result.weave,
       dust: result.dust,
     });
-    // The crossing that ends the phase turns up the last page too, read at the finale.
+    // The crossing that ends the phase turns up the last page, read at the finale, and no other.
     const last = summary.outcome === 'phase done' ? LAST_PAGE.id : null;
-    const page = complete
-      ? nextPage(last ? [...p.game.pages, last] : p.game.pages, record.phaseDone)
-      : null;
+    const page =
+      complete && !last && shows(phase, record).story
+        ? turnsUp(p.game.pages, record, p.game.crossings + 1)
+        : null;
     const found = [page?.id, last].filter((id) => id != null);
     const owed = result.dust - banked;
     banked = result.dust;

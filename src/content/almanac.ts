@@ -467,10 +467,10 @@ export function almanac(phase: Phase, reached: number): Entry[] {
         `A visit is one go at the loom. It ends after ${phase.sittingGapHours} hours without a key press. The next one starts with a few lines and no help, to see what stayed. If you get stuck on a letter there, help for that letter comes.`,
       ),
       p(
-        'Practice spread over days sticks better than the same amount in one lump. A key is only Kept after it holds up on a later visit.',
+        'Practice spread over days sticks better than the same amount in one lump. A key is only Kept after it holds up on a later visit. Homerow lights a lantern for each one.',
       ),
       p(
-        `Isle ${phase.levels.length} is the check. It comes first thing on a new visit, with no help at all. If it is not there yet, you practise and try again on another visit.`,
+        `Isle ${phase.levels.length} is the check. It comes first thing on a new visit, with no help at all. Go straight to it: practising first puts it off to the next visit. Every key must also hold up after a rest. If it is not there yet, you try again on another visit.`,
       ),
     ),
     entry(

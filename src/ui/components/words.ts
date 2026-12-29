@@ -54,8 +54,9 @@ export function headline(
   news: string,
 ): string {
   if (summary.outcome === 'phase done') return 'The edge of the sky holds';
-  if (summary.outcome === 'passed' && !replayed(summary))
-    return guardianLeft ? `${guardian} has gone` : 'You passed the check';
+  // A guardian can be beaten on a practice crossing too, and that is news all the same.
+  if (guardianLeft) return `${guardian} has gone`;
+  if (summary.outcome === 'passed' && !replayed(summary)) return 'You passed the check';
   if (summary.outcome === 'travels on' && !replayed(summary)) return 'Onwards';
   return news;
 }
@@ -82,7 +83,8 @@ export function subline(
   news = '',
 ): string {
   if (summary.outcome === 'phase done') return 'Every key is yours. Phase 1 is complete.';
-  if (replayed(summary)) return '';
+  const mended = news ? `${news}. The isle is mended.` : 'The isle is mended.';
+  if (replayed(summary)) return guardianLeft ? mended : '';
   if (summary.outcome === 'travels on') return 'What is not finished yet comes with you.';
   const stays = `${guardian} stays until every key has ${BARS.total} clean presses`;
   // Filling the total: the check is passed, and this is all that is left.
@@ -90,7 +92,7 @@ export function subline(
   if (summary.outcome !== 'passed')
     return summary.mode === 'level' ? leftWords(summary.requirements) : '';
   // The guardian has the headline, so what the learner did to earn it goes here.
-  if (guardianLeft) return news ? `${news}. The isle is mended.` : 'The isle is mended.';
+  if (guardianLeft) return mended;
   return `${stays}, on ${BARS.sittings} visits or more.`;
 }
 

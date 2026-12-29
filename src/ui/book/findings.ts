@@ -97,7 +97,7 @@ function roughFindings(record: LearnerRecord): Ranked[] {
     return {
       id: `rough:${r.key}`,
       kind: 'rough',
-      title: `${name === 'space' ? 'Space' : name} is solid but wobbly`,
+      title: `Steady ${name}`,
       evidence: `Right first time on ${r.right} of its last ${r.of}.`,
       why: `It still counts as solid. A few careful turns will steady it, with your ${fingerWords(r.key)}.`,
       keys: [r.key],
@@ -240,7 +240,7 @@ function totalFinding(record: LearnerRecord, stats: readonly KeyStat[]): Ranked[
     {
       id: `total:${behind.key}`,
       kind: 'total',
-      title: `Give ${name} more practice`,
+      title: `${name === 'space' ? 'Space' : name} is behind on practice`,
       evidence: `${name} has ${behind.total} of its ${BARS.total} clean presses.`,
       why: late
         ? 'You passed the check. Every key needs its full count before the phase is done.'

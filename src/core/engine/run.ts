@@ -146,6 +146,7 @@ export function startRun(phase: Phase, options: EngineOptions): Run {
     mode,
     pass,
     forStars: choice.forStars,
+    filling: choice.filling,
     lines,
     texts,
   });

@@ -7,7 +7,7 @@ import type { Key, LearnerRecord, LetterVerdict, RunSummary } from '../../core/t
 import { list, sentence } from '../components/words.ts';
 import { keyName, percent, roughKey, toldApart } from './analysis.ts';
 import { findings } from './findings.ts';
-import { introLevel, PHASE } from './phase.ts';
+import { BARS, introLevel, PHASE } from './phase.ts';
 
 export interface Better {
   /** False when nothing got better: the text then only says what was practised. */
@@ -138,6 +138,40 @@ function workOn(record: LearnerRecord, keys: readonly Key[]): string {
   return `Work on ${names(two)} ${first}: ${fingers(two)}.`;
 }
 
+/** Whether practising now could still keep this key: the first presses of a visit decide. */
+function canKeepNow(record: LearnerRecord, key: Key): boolean {
+  const k = record.keys[key];
+  if (!k?.solid || k.solidSitting === null || k.solidSitting >= record.sitting) return false;
+  const missed = k.sittingFirst.filter((right) => !right).length;
+  return k.sittingFirst.length < BARS.of && missed <= BARS.of - BARS.solid;
+}
+
+/** While the check waits for a rest: what the keys still owe it. Null when they owe nothing. */
+export function waitingWords(record: LearnerRecord): string | null {
+  const owed = ALL.filter((k) => !record.keys[k]?.kept);
+  const loose = owed.filter((k) => !record.keys[k]?.solid);
+  const some = loose.length ? loose : owed;
+  if (!some.length) return null;
+  const one = some.length === 1;
+  const who = some.length > 3 ? `${some.length} keys` : names(some);
+  const how = some.length > 3 ? '' : ` ${sentence(fingers(some))}.`;
+  if (loose.length)
+    return `${sentence(who)} ${one ? 'has' : 'have'} to be solid again first.${how}`;
+  if (some.some((k) => canKeepNow(record, k)))
+    return `${sentence(who)} still ${one ? 'has' : 'have'} to hold up after a rest. The check can do that, at your next visit.`;
+  return `${sentence(who)} ${one ? 'gets its' : 'get their'} next chance at your next visit.${how}`;
+}
+
+/** Practice still owed once the check is passed: the next crossing is filled with what is behind. */
+function owedWords(record: LearnerRecord): string | null {
+  const clean = (k: Key) => record.keys[k]?.clean ?? 0;
+  const two = ALL.filter((k) => clean(k) < BARS.total)
+    .sort((a, b) => clean(a) - clean(b))
+    .slice(0, 2);
+  if (!two.length) return null;
+  return `Your next crossing has more ${names(two)} in it: ${fingers(two)}.`;
+}
+
 /** The knot still tied that says most about which keys to work on. */
 function fromKnots(record: LearnerRecord, summary: RunSummary): string | null {
   const unmet = summary.requirements.filter((r) => !r.met);
@@ -167,13 +201,6 @@ function fromKnots(record: LearnerRecord, summary: RunSummary): string | null {
   if (kinds.has('pace'))
     return `Next, keep a gentle, even pace of ${PHASE.levels[summary.level - 1]?.pass.pace} words a minute.`;
   if (kinds.has('fade')) return 'Next, stay steady to the end: shake your hands out between lines.';
-  const short = inOrder(of('total'));
-  if (short.length) {
-    const two = [...short]
-      .sort((a, b) => (record.keys[a]?.clean ?? 0) - (record.keys[b]?.clean ?? 0))
-      .slice(0, 2);
-    return `Give ${names(two)} more turns next: ${fingers(two)}.`;
-  }
   return null;
 }
 
@@ -188,20 +215,22 @@ export function nextUp(
   summary: RunSummary,
   runs: readonly RunLog[],
 ): string {
-  if (summary.outcome === 'phase done')
-    return 'Nothing is owed now. Any isle will keep your keys warm.';
+  const done = 'Nothing is owed now. Any isle will keep your keys warm.';
+  if (summary.outcome === 'phase done') return done;
+  const owed = record.checkPassed && !record.phaseDone ? owedWords(record) : null;
+  if (owed) return owed;
   if (summary.outcome === 'travels on') {
     const carried = inOrder(summary.carried.filter((e) => e.kind === 'key').map((e) => e.id));
     if (carried.length) return sentence(workOn(record, carried));
   }
   const moved = summary.outcome === 'passed' || summary.outcome === 'travels on';
-  if (!moved) {
+  // After the end nothing is being asked for, so no knot or first-days advice is either.
+  if (!moved && !record.phaseDone) {
     const knot = fromKnots(record, summary);
     if (knot) return knot;
   }
   const rough = roughKey(record);
-  if (rough)
-    return `${sentence(keyName(rough.key))} is still a bit wobbly, so work on it next: ${fingers([rough.key])}.`;
+  if (rough) return `Take care with ${keyName(rough.key)} next: ${fingers([rough.key])}.`;
   if (summary.gate) return 'Replay any isle you like to win more stars.';
   if (moved) {
     const coming = newKeys(summary.nextLevel);
@@ -215,6 +244,7 @@ export function nextUp(
   const ahead = moved ? isleFor(summary.nextLevel) : null;
   if (ahead)
     return `Next, ${ahead.name}: ${ahead.skill.charAt(0).toLowerCase()}${ahead.skill.slice(1)}`;
+  if (record.phaseDone) return done;
   const onlyRuns = summary.requirements.every((r) => r.met || r.kind === 'runs');
   if (summary.mode === 'level' && onlyRuns)
     return 'One more crossing like that one and the guardian should go.';

@@ -14,7 +14,7 @@ import {
   setOut,
 } from './driver.ts';
 import { expect, test } from './fixtures.ts';
-import { plant, playedSave } from './seed.ts';
+import { PHASE, plant, playedSave } from './seed.ts';
 
 const saved = savedProfile<Profile>;
 
@@ -79,7 +79,7 @@ test('an isle on the big map can be asked about', async ({ page, baseURL }) => {
   await expect(page.getByRole('button', { name: `Practise at ${ISLES[0]?.name}` })).toBeVisible();
 });
 
-test('the last level stays closed until a new sitting', async ({ page, baseURL }) => {
+test('while the last level waits, stopping is the main choice', async ({ page, baseURL }) => {
   const url = baseURL as string;
   const last = ISLES.at(-1) as (typeof ISLES)[number];
   await plant(
@@ -89,7 +89,10 @@ test('the last level stays closed until a new sitting', async ({ page, baseURL }
   );
   await open(page, url);
   await choose(page, /^Continue$/);
-  await expect(page.getByText(`${last.name}’s check comes first thing`)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Goodbye for now' })).toBeFocused();
+  await choose(page, /^Goodbye for now$/);
+  await expect(page.getByText(`${last.name}’s check opens at`)).toBeVisible();
+  await choose(page, /^Continue$/);
 
   await setOut(page);
   await expect(page.locator('.guardian-knots h2')).not.toHaveText(`${last.guardian.name}'s knots`);
@@ -101,6 +104,36 @@ test('the last level stays closed until a new sitting', async ({ page, baseURL }
   await page.keyboard.press('Escape');
   await choose(page, new RegExp(`^Set out to ${last.name}$`));
   await expect(page.locator('.guardian-knots h2')).toHaveText(`${last.guardian.name}'s knots`);
+});
+
+test('a page left open offers the check once the rest is over', async ({ page, baseURL }) => {
+  const url = baseURL as string;
+  const last = ISLES.at(-1) as (typeof ISLES)[number];
+  const save = playedSave((r) => r.level === last.level && !r.checkPassed);
+  save.learner.lastPressAt = Date.now() - PHASE.sittingGapHours * 3_600_000 + 8000;
+  await plant(page, url, save);
+  await open(page, url);
+  await choose(page, /^Continue$/);
+  await expect(page.getByRole('button', { name: 'Goodbye for now' })).toBeVisible();
+  await expect(page.getByRole('button', { name: `Set out to ${last.name}` })).toBeVisible({
+    timeout: 15_000,
+  });
+});
+
+test('a guardian beaten in practice is announced', async ({ page, baseURL }) => {
+  const url = baseURL as string;
+  const adrift = ISLES[6] as (typeof ISLES)[number];
+  const save = playedSave((r) => r.level >= 9);
+  // Travelled on from: not passed, one star.
+  save.learner.passed = save.learner.passed.filter((level) => level !== adrift.level);
+  save.learner.stars[adrift.level] = 1;
+  await plant(page, url, save);
+  await open(page, url);
+  await choose(page, /^Continue$/);
+  await choose(page, new RegExp(`^Isle ${adrift.level},`));
+  await choose(page, new RegExp(`^Practise at ${adrift.name}$`));
+  await playCrossing(page);
+  await expect(page.locator('.results-head h1')).toHaveText(`${adrift.guardian.name} has gone`);
 });
 
 /** A save one crossing short of the end of the phase, played to where that crossing leaves you. */

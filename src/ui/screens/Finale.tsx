@@ -7,6 +7,7 @@ import { audio, back, go, profile, stage } from '../../app/store.ts';
 import { homeIsles } from '../../content/isles.ts';
 import { LAST_PAGE } from '../../content/pages.ts';
 import { FINALE_MS } from '../../render/api.ts';
+import { phaseProgress } from '../book/analysis.ts';
 import { focusFirst, guardNav, holdNav, setNavEnabled } from '../nav.ts';
 import '../styles/screens.css';
 
@@ -135,6 +136,7 @@ export function Finale({ again = false }: { again?: boolean }) {
     canvas?.setScene({
       name: 'homerow',
       town: p.game.town,
+      kept: phaseProgress(p.learner).kept,
       passed: homeIsles(p.learner),
       stars: p.learner.stars,
       level: p.learner.level,

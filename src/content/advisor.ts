@@ -272,7 +272,7 @@ export const TIPS: readonly Tip[] = [
     90,
     1,
     { signal: 'stuck', levels: [10, 10] },
-    'The check can wait. Practise what is missing and come back to it.',
+    'No hurry with the check. Each try shows what is left, and nothing is lost.',
   ),
   tip(
     'bob-before-stuck-eyes',
@@ -426,7 +426,7 @@ export const TIPS: readonly Tip[] = [
     70,
     6,
     { signal: 'slipped' },
-    '{key} slipped a little. The best keys do. It only needs more turns.',
+    '{key} slipped a little. The best keys do. Go gently and use your {finger}.',
   ),
   tip(
     'bob-results-mixup',
@@ -553,6 +553,8 @@ function fill(text: string, slots: Slots): string {
 /** The best tip for this moment, or null when Bobbin has nothing worth saying. */
 export function pickTip(context: TipContext): { id: string; text: string } | null {
   const { trigger, record, game, summary, seed } = context;
+  // After the end, what is said before and during a crossing is all for a beginner.
+  if (record.phaseDone && (trigger === 'before' || trigger === 'line')) return null;
   if (trigger === 'line' && game.tips.slice(-LINE_GAP).some((id) => id.startsWith('bob-line-'))) {
     return null;
   }
@@ -562,6 +564,7 @@ export function pickTip(context: TipContext): { id: string; text: string } | nul
     const { levels, outcome, signal } = candidate.when;
     if (candidate.trigger !== trigger) continue;
     if (context.quiet && signal !== 'stuck') continue;
+    if (record.phaseDone && signal === 'hand-moved') continue;
     if (levels && (level < levels[0] || level > levels[1])) continue;
     if (outcome && summary?.outcome !== outcome) continue;
     if (candidate.cooldown > 0 && game.tips.slice(-candidate.cooldown).includes(candidate.id)) {

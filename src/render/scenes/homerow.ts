@@ -104,7 +104,7 @@ export function createHomerowScene(
   node.addChild(threads, world.view, marks);
 
   const home = new Container3D();
-  const town = buildTown(request.town);
+  const town = buildTown(request.town, request.kept);
   // Its rock is shallower than a travelling isle's, so the town sits low in the window.
   const rock = world.mesh(buildIsle(3, 'home'), 'wood');
   rock.scale.y = 0.55;
