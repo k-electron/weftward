@@ -8,6 +8,7 @@ import { byWeakness } from '../../core/index.ts';
 import { ALL } from '../../core/layout.ts';
 import { runShare } from '../../core/scorer/measures.ts';
 import type { Key, LearnerRecord, LetterVerdict, RunSummary } from '../../core/types.ts';
+import { checkAhead, checkWords } from '../components/check.ts';
 import { type Rise, rises, riseWords } from '../components/keyrow.ts';
 import { list, sentence } from '../components/words.ts';
 import { dippedKeys, keyName, toldApart } from './analysis.ts';
@@ -295,7 +296,12 @@ export function nextUp(
   if (summary.outcome === 'phase done') return done;
   if (record.checkPassed && !record.phaseDone) return owedWords(record);
   const opened = summary.gateOpened ? isleFor(summary.gateOpened) : null;
-  if (opened) return `You have the stars. ${opened.name} is open now.`;
+  if (opened) {
+    // The check waits for a rest even once the stars are there.
+    const check = checkAhead(record);
+    if (check && !check.open) return `You have the stars. ${checkWords(check)}`;
+    return `You have the stars. ${opened.name} is open now.`;
+  }
   if (summary.outcome === 'travels on') {
     const carried = inOrder(summary.carried.filter((e) => e.kind === 'key').map((e) => e.id));
     if (carried.length) return sentence(workOn(record, carried, praised));

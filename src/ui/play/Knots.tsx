@@ -44,7 +44,7 @@ export function Knots({ view, title }: { view: CrossingView; title: string }) {
         <p>
           {gate
             ? `Isle ${gate.level} opens at ${gate.need} stars. You have ${gate.have}. Clean typing earns more.`
-            : 'No knots to untie. Every letter you get right still counts.'}
+            : 'Every letter you get right counts.'}
         </p>
         {row}
       </section>

@@ -1,5 +1,5 @@
 /** Words after a real crossing, checked against what the next one will in fact be. */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pickTip } from '../../content/advisor.ts';
 import { newRecord, startRun } from '../../core/index.ts';
 import type { LearnerRecord, LinePlan, RunSummary } from '../../core/types.ts';
@@ -59,6 +59,8 @@ describe('the word about a change of practice', () => {
 });
 
 describe('a replay that opens a star gate', () => {
+  afterEach(() => void vi.useRealTimers());
+
   it('says the next isle is open', () => {
     const record: LearnerRecord = {
       ...newRecord(),
@@ -77,5 +79,24 @@ describe('a replay that opens a star gate', () => {
     expect(nextUp(done.record, done.summary, [])).toBe(
       'You have the stars. Buttontin is open now.',
     );
+  });
+
+  it('says when the check opens if a rest is still needed', () => {
+    vi.useFakeTimers({ now: NOW + 60_000 });
+    const record: LearnerRecord = {
+      ...newRecord(),
+      level: 10,
+      passed: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+      stars: { 1: 1, 2: 2, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 1, 9: 1 },
+      sitting: 1,
+      lastPressAt: NOW - 1000,
+    };
+    for (const key of Object.values(record.keys)) {
+      const known = Array(20).fill(true);
+      Object.assign(key, { last: known, sittingFirst: known, solid: true, judged: 40, clean: 40 });
+    }
+    const done = cross(record, false);
+    expect(done.summary.gateOpened).toBe(10);
+    expect(nextUp(done.record, done.summary, [])).toMatch(/check opens at .*without playing/);
   });
 });
